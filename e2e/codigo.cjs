@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
@@ -17,7 +18,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('heading', { name: 'Projeto 1000' }).waitFor();
   });
   await passo('Nova PX: código digitado livremente', async () => {
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Estimativa A1');
     if (!(await p.getByRole('button', { name: 'Criar Mapa' }).isDisabled())) throw new Error('deveria exigir o código');
     await p.getByText('Mapa Padrão', { exact: true }).waitFor();
@@ -30,14 +31,14 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.locator('.px-cab', { hasText: 'PX-A1-1000-G-PB-0001' }).filter({ hasText: 'Rev 0' }).waitFor();
   });
   await passo('código em formato livre e bloqueio de código repetido', async () => {
-    await p.getByRole('button', { name: 'Voltar para Projetos' }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await p.getByRole('button', { name: 'Voltar ao CapEx do projeto' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('ORÇ 2026/15');
     await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Formato livre');
     await p.getByRole('button', { name: 'Criar Mapa' }).click();
     await p.locator('.px-cab', { hasText: 'ORÇ 2026/15' }).filter({ hasText: 'Rev 0' }).waitFor();
-    await p.getByRole('button', { name: 'Voltar para Projetos' }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await p.getByRole('button', { name: 'Voltar ao CapEx do projeto' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('ORÇ 2026/15');
     await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Repetida');
     await p.getByRole('button', { name: 'Criar Mapa' }).click();
@@ -45,12 +46,12 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('button', { name: 'Cancelar' }).click();
   });
   await passo('Parâmetros não tem mais a seção de padrão', async () => {
-    await p.getByRole('link', { name: 'Parâmetros' }).click();
+    await U.aba(p, 'Parâmetros');
     await p.getByRole('heading', { name: 'Moedas e câmbio' }).waitFor();
     if (await p.getByRole('heading', { name: 'Código da PX' }).count()) throw new Error('seção ainda aparece');
-    await p.getByRole('link', { name: 'Projetos' }).click();
   });
   await passo('marcar item como título e voltar, sem perder valores', async () => {
+    await U.capex(p);
     await p.locator('.px-card', { hasText: 'PX-A1-1000-G-PB-0001' }).getByRole('button', { name: 'Editar', exact: true }).click();
     await p.locator('.px-cab', { hasText: 'PX-A1-1000-G-PB-0001' }).filter({ hasText: 'Rev 0' }).waitFor();
     await p.getByRole('button', { name: 'Inserir item' }).click();
@@ -92,8 +93,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('button', { name: 'Fechar' }).click();
   });
   await passo('importar modelo: sem caixas de seleção, colunas vêm do Excel', async () => {
-    await p.getByRole('button', { name: 'Voltar para Projetos' }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await p.getByRole('button', { name: 'Voltar ao CapEx do projeto' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-MODELO-01');
     await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Pelo modelo do cliente');
     await p.getByText('Importar modelo').click();
@@ -111,8 +112,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     const cab = await p.locator('table.grid thead tr.h th').allInnerTexts();
     if (cab.some(h => /^(HH|Pacote|BDI)$/.test(h.trim()))) throw new Error('grade com colunas a mais: ' + cab.join('|'));
     if (!cab.some(h => h.trim() === 'Moeda')) throw new Error('grade sem Moeda: ' + cab.join('|'));
-    await p.getByRole('button', { name: 'Voltar para Projetos' }).click();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await p.getByRole('button', { name: 'Voltar ao CapEx do projeto' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
   });
   await passo('corrigir código e nome pelo lápis do cabeçalho', async () => {
     await p.getByRole('button', { name: 'Corrigir código e nome' }).click();
@@ -134,8 +135,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await cab.getByRole('button', { name: 'Cancelar' }).click();
     await cab.getByText('PX-CORRIGIDA-01').waitFor();
   });
-  await passo('corrigir pelo "Renomear" do cartão na tela Projetos', async () => {
-    await p.getByRole('button', { name: 'Voltar para Projetos' }).click();
+  await passo('corrigir pelo "Renomear" do cartão na aba CapEx', async () => {
+    await p.getByRole('button', { name: 'Voltar ao CapEx do projeto' }).click();
     const card = p.locator('.px-card', { hasText: 'PX-CORRIGIDA-01' });
     await card.getByRole('button', { name: 'Renomear' }).click();
     const aberto = p.locator('.px-card', { has: p.locator('.renomear') });

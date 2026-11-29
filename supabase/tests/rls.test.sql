@@ -182,13 +182,13 @@ reset role;
 -- 17) Tributos detalhados: isolamento, só admin altera, revisão copia ligados/desligados
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 insert into public.tributos (empresa_id, nome, aliquota) select v, 'Taxa municipal X', 0.02 from ids where k='A';
-select pg_temp.confere((select count(*) from public.tributos) = 8, 'admin cria tributo personalizado');
+select pg_temp.confere((select count(*) from public.tributos where projeto_id is null) = 8, 'admin cria tributo personalizado');
 reset role;
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
 select pg_temp.deve_falhar(format($q$insert into public.tributos (empresa_id, nome, aliquota) values (%L, 'y', 0.1)$q$, (select v from ids where k='A')), 'orçamentista criar tributo');
-update public.tributos set aliquota = 0.5 where nome = 'PIS';
+update public.tributos set aliquota = 0.5 where nome = 'PIS' and projeto_id is null;
 reset role;
-select pg_temp.confere((select aliquota from public.tributos where nome = 'PIS' and empresa_id = (select v from ids where k='A')) = 0.0165, 'orçamentista não altera alíquota');
+select pg_temp.confere((select aliquota from public.tributos where nome = 'PIS' and projeto_id is null and empresa_id = (select v from ids where k='A')) = 0.0165, 'orçamentista não altera alíquota');
 insert into auth.users values ('00000000-0000-0000-0000-0000000000ff', 'zed@x');
 select pg_temp.como('00000000-0000-0000-0000-0000000000ff');
 select pg_temp.confere((select count(*) from public.tributos) = 0, 'estranho não vê tributos');
@@ -310,3 +310,35 @@ select pg_temp.confere((select count(*) from public.estudos) = 0 and (select cou
 reset role;
 select pg_temp.deve_falhar(format($q$insert into public.estudos (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$,
   (select v from ids where k='C'), (select v from ids where k='projA')), 'estudo de outra empresa no projeto da A');
+
+-- 22) Parâmetros por projeto: projeto novo recebe cópia do padrão; copiar entre projetos sem vínculo; permissões
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.bdis (empresa_id, nome, lucro) select v, 'BDI padrão', 0.1 from ids where k='A';
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) values ((select v from ids where k='A'), (select v from ids where k='cliA'), 'Projeto copia 1') returning id)
+insert into ids select 'pc1', id from x;
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) values ((select v from ids where k='A'), (select v from ids where k='cliA'), 'Projeto copia 2') returning id)
+insert into ids select 'pc2', id from x;
+select pg_temp.confere((select count(*) from public.tributos where projeto_id = (select v from ids where k='pc1')) = 8, 'projeto novo recebe os tributos do padrão');
+select pg_temp.confere((select count(*) from public.bdis where projeto_id = (select v from ids where k='pc1') and nome = 'BDI padrão') = 1, 'projeto novo recebe os BDIs do padrão');
+select pg_temp.confere((select count(*) from public.moedas where projeto_id = (select v from ids where k='pc1')) = 3, 'projeto novo recebe as moedas do padrão');
+-- orçamentista altera parâmetros do PROJETO, mas não o padrão da empresa
+update public.tributos set aliquota = 0.99 where nome = 'ISS' and projeto_id = (select v from ids where k='pc1');
+select pg_temp.confere((select aliquota from public.tributos where nome = 'ISS' and projeto_id = (select v from ids where k='pc1')) = 0.99, 'orçamentista altera tributo do projeto');
+select pg_temp.deve_falhar(format($q$insert into public.moedas (empresa_id, codigo, nome, simbolo, cambio_brl) values (%L, 'GBP', 'Libra', '£', 7)$q$, (select v from ids where k='A')), 'orçamentista criar moeda no padrão da empresa');
+-- copiar do projeto 1 para o 2: atualiza no lugar, sem vínculo depois
+select public.copiar_parametros((select v from ids where k='pc2'), (select v from ids where k='pc1'), array['tributos']);
+select pg_temp.confere((select aliquota from public.tributos where nome = 'ISS' and projeto_id = (select v from ids where k='pc2')) = 0.99, 'copiar de outro projeto traz os valores');
+update public.tributos set aliquota = 0.07 where nome = 'ISS' and projeto_id = (select v from ids where k='pc2');
+select pg_temp.confere((select aliquota from public.tributos where nome = 'ISS' and projeto_id = (select v from ids where k='pc1')) = 0.99, 'sem vínculo: mudar a cópia não altera o original');
+select pg_temp.confere((select count(*) from public.tributos where projeto_id = (select v from ids where k='pc2')) = 8, 'copiar não duplica linhas de mesmo nome');
+reset role;
+-- outra empresa não copia nem vê
+select pg_temp.como('00000000-0000-0000-0000-0000000000ff');
+select pg_temp.confere((select count(*) from public.tributos where projeto_id is not null) = 0, 'estranho não vê parâmetros de projeto');
+select pg_temp.deve_falhar(format($q$select public.copiar_parametros(%L, %L, array['bdis'])$q$, (select v from ids where k='pc2'), (select v from ids where k='pc1')), 'estranho copiar parâmetros');
+reset role;
+-- excluir o projeto leva os parâmetros dele
+delete from public.projetos where id = (select v from ids where k='pc1');
+select pg_temp.confere((select count(*) from public.tributos where projeto_id = (select v from ids where k='pc1')) = 0, 'excluir projeto apaga os parâmetros dele');

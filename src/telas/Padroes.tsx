@@ -1,0 +1,23 @@
+import { useState } from 'react';
+import { useSessao } from '../app/Sessao';
+import { PaginaBdi } from './Bdi';
+import { Parametros } from './Parametros';
+
+/** Padrões da empresa: o modelo (BDIs, moedas, tributos e fretes) que cada projeto novo recebe de cópia. */
+export function Padroes() {
+  const { ehAdmin } = useSessao();
+  const [aba, setAba] = useState<'bdi' | 'parametros'>('parametros');
+  return (
+    <div className="stack" style={{ maxWidth: 1180 }}>
+      <h1>Padrões da empresa</h1>
+      <p className="note" style={{ maxWidth: 820 }}>Este é o <b>modelo</b>: todo projeto novo nasce com uma cópia destes BDIs, moedas, tributos e fretes.
+        Mudar aqui <b>não altera projetos que já existem</b> — cada projeto tem os seus (aba BDI e Parâmetros do projeto), que podem ser copiados de outro projeto.
+        {!ehAdmin && ' Só o Administrador altera os padrões.'}</p>
+      <nav className="estudo-abas" role="tablist" style={{ padding: 0 }}>
+        <button role="tab" aria-selected={aba === 'parametros'} className={aba === 'parametros' ? 'on' : ''} onClick={() => setAba('parametros')}>Parâmetros</button>
+        <button role="tab" aria-selected={aba === 'bdi'} className={aba === 'bdi' ? 'on' : ''} onClick={() => setAba('bdi')}>BDI</button>
+      </nav>
+      {aba === 'parametros' ? <Parametros projetoId={null} /> : <PaginaBdi projetoId={null} />}
+    </div>
+  );
+}

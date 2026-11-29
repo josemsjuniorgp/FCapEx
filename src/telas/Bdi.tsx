@@ -51,8 +51,10 @@ function paraBdi(r: Rascunho): { bdi?: Omit<Bdi, 'id'>; erro?: string } {
 }
 
 /** Página BDI: cadastro dos BDIs da empresa (composição e BDI final). */
-export function PaginaBdi() {
-  const { empresa, parametros, podeEditar, recarregarParametros } = useSessao();
+export function PaginaBdi({ projetoId = null }: { projetoId?: string | null }) {
+  const { empresa, parametrosDe, podeEditar: pode, ehAdmin, recarregarParametros } = useSessao();
+  const parametros = parametrosDe(projetoId)?.p ?? null;
+  const podeEditar = projetoId ? pode : ehAdmin;
   const acao = useAcao();
   const [novo, setNovo] = useState<Rascunho | null>(null);
   const [uso, setUso] = useState<Record<string, number>>({});
@@ -64,14 +66,14 @@ export function PaginaBdi() {
   async function salvar(r: Rascunho, msg: string): Promise<boolean> {
     const { bdi, erro } = paraBdi(r);
     if (!bdi) { await acao(async () => { throw new Error(erro); }); return false; }
-    const okk = await acao(() => salvarBdi(empresa!.id, { ...bdi, id: r.id }), msg);
+    const okk = await acao(() => salvarBdi(empresa!.id, projetoId, { ...bdi, id: r.id }), msg);
     if (okk) await recarregarParametros();
     return okk;
   }
   async function duplicar(b: Bdi) {
     let nome = `${b.nome} (cópia)`;
     for (let i = 2; bdis.some(x => x.nome === nome); i++) nome = `${b.nome} (cópia ${i})`;
-    if (await acao(() => salvarBdi(empresa!.id, { ...b, id: undefined, nome }), `${nome} criado.`)) await recarregarParametros();
+    if (await acao(() => salvarBdi(empresa!.id, projetoId, { ...b, id: undefined, nome }), `${nome} criado.`)) await recarregarParametros();
   }
   async function excluir(b: Bdi) {
     if (await acao(() => excluirBdi(b.id), `${b.nome} excluído.`)) await recarregarParametros();

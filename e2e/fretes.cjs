@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
@@ -16,7 +17,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('heading', { name: 'Projeto F' }).waitFor();
   });
   await passo('cadastrar fretes nacionais e internacional em Parâmetros', async () => {
-    await p.getByRole('link', { name: 'Parâmetros', exact: true }).click();
+    await U.aba(p, 'Parâmetros');
     const nac = p.locator('section.card', { has: p.getByRole('heading', { name: 'Fretes nacionais' }) });
     await nac.getByPlaceholder('ex.: Rodoviário SP → MG').fill('Rodoviário SP-MG');
     await nac.locator('.group-box select').first().selectOption('MG');
@@ -43,8 +44,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   const td = h => linha.locator('td').nth(cab.indexOf(h));
   const lerCab = async () => { cab = (await p.locator('table.grid thead tr.h th').allInnerTexts()).map(x => x.replace(/fx$/, '').trim()); };
   await passo('PX nova já traz as 4 colunas de frete', async () => {
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-F-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Teste fretes');
     await p.getByRole('button', { name: 'Criar Mapa' }).click(); await p.locator('.px-cab', { hasText: 'PX-F-01' }).waitFor();
     await p.getByRole('button', { name: 'Inserir item' }).click();

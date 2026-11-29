@@ -1,6 +1,7 @@
 // Página BDI: cadastro com composição, duplicar, parcela personalizada; BDI na grade (lista), aplicar em lote,
 // emissão congela o BDI (Comparar), excluir e Excel.
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const ExcelJS = require('exceljs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 const nf = (n, d = 2) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -30,8 +31,8 @@ const final = (ac, s, g, r, extras, df, l) => (1 + ac + s + g + r + extras) * (1
 
   await passo('menu BDI: página vazia e novo BDI com a composição (BDI final calculado)', async () => {
     const menu = await p.locator('nav.side .nav-item').allInnerTexts();
-    if (menu.map(x => x.trim()).join('|') !== 'Projetos|Viabilidade|Biblioteca|BDI|Maturidade|Parâmetros|Equipe') throw new Error('menu: ' + menu.join('|'));
-    await p.getByRole('link', { name: 'BDI', exact: true }).click();
+    if (menu.map(x => x.trim()).join('|') !== 'Projetos|Biblioteca|Modelo de Negócio|Equipe') throw new Error('menu: ' + menu.join('|'));
+    await U.aba(p, 'BDI');
     await p.getByText('Nenhum BDI cadastrado.').waitFor();
     await p.getByRole('button', { name: 'Novo BDI' }).click();
     const c = p.locator('section.bdi-card.novo');
@@ -78,8 +79,8 @@ const final = (ac, s, g, r, extras, df, l) => (1 + ac + s + g + r + extras) * (1
     await l.getByText('OK', { exact: true }).waitFor();
   };
   await passo('PX: coluna BDI é uma lista ("-" ou cadastrados) e BDI (R$) ao lado', async () => {
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-BDI-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Teste BDI');
     await p.getByRole('button', { name: 'Criar Mapa' }).click(); await p.locator('.px-cab', { hasText: 'PX-BDI-01' }).waitFor();
     await p.getByRole('button', { name: 'Inserir item' }).click();
@@ -121,14 +122,14 @@ const final = (ac, s, g, r, extras, df, l) => (1 + ac + s + g + r + extras) * (1
     await p.getByRole('button', { name: 'Emitir nova revisão' }).click();
     await p.getByRole('button', { name: 'Emitir Rev 0' }).click();
     await p.getByText('Rev 0 emitida').waitFor();
-    await p.getByRole('link', { name: 'BDI', exact: true }).click();
+    await U.aba(p, 'BDI');
     const f = card('BDI Fornecimento');
     await f.getByText('Usado em 2 linhas de Mapa em edição').waitFor();
     await f.getByLabel('Lucro (%)').fill('20');
     await f.getByRole('button', { name: 'Salvar' }).click();
     await p.getByText('BDI Fornecimento salvo.').waitFor();
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     linha = p.locator('table.grid tbody tr').first(); await linha.getByText('OK', { exact: true }).waitFor(); await lerCab();
     const v = (await td('BDI (R$)').innerText()).trim();
     if (v !== nf(1000 * forn2)) throw new Error(`revisão em edição deveria usar o BDI novo: ${v} (esperado ${nf(1000 * forn2)})`);
@@ -155,7 +156,7 @@ const final = (ac, s, g, r, extras, df, l) => (1 + ac + s + g + r + extras) * (1
   });
 
   await passo('excluir BDI que não está em uso', async () => {
-    await p.getByRole('link', { name: 'BDI', exact: true }).click();
+    await U.aba(p, 'BDI');
     const c = card('BDI Obras Civis');
     await c.getByText('Não usado em Mapa em edição').waitFor();
     await c.getByRole('button', { name: 'Excluir' }).click();

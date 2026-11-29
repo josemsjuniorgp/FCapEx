@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSessao } from '../app/Sessao';
 import { Dialogo, plural, useAcao } from '../app/ui';
 import { baixarArquivo, excluirItensDaRevisao, inserirItens, listarArquivos, type Arquivo, type ItemPos } from '../dados/api';
 import { COLUNAS, coluna } from '../dominio/colunas';
 import { lerExcel, type AbaLida } from '../dominio/excel';
+import type { Bdi } from '../dominio/tipos';
 import { avaliar, contarZerados, destinosIniciais, paraItens, type SituacaoColuna } from '../dominio/pq';
 
 const TIPOS_PQ = ['Planilha de quantidades', 'Mapa anterior'];
@@ -16,8 +16,8 @@ const SIT: Record<SituacaoColuna, [string, string]> = {
   duplicada: ['p-err', 'Duplicada: escolha só uma'],
 };
 
-export function ImportarPq({ empresaId, revisaoId, modelo, itens, onFechar, onImportado }: {
-  empresaId: string; revisaoId: string; modelo: Set<string>; itens: ItemPos[];
+export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar, onImportado }: {
+  empresaId: string; revisaoId: string; modelo: Set<string>; itens: ItemPos[]; bdis: Bdi[];
   onFechar: () => void; onImportado: (novos: ItemPos[], anteriores: ItemPos[] | null) => void;
 }) {
   const acao = useAcao();
@@ -46,7 +46,6 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, onFechar, onIm
     });
     setLendo(false);
   }
-  const bdis = useSessao().parametros?.bdis ?? [];
   const planilha = abas?.[aba]?.planilha;
   const av = useMemo(() => (planilha ? avaliar(planilha, destinos, modelo) : null), [planilha, destinos, modelo]);
   const previa = useMemo(() => (planilha && av

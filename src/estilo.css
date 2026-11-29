@@ -573,3 +573,16 @@ table.grid td.centro,table.grid td.centro textarea,table.grid td.centro input{te
 :root[data-theme="dark"] .grafico .rotulo-acum{fill:var(--accent)}
 table.grid.estudo-tab thead tr.h th{padding:6px 6px;white-space:normal;text-overflow:clip;line-height:1.2;vertical-align:middle}
 table.grid.estudo-tab td.in-c input{padding:0 6px}
+
+/* ---------- espaço do projeto (abas) e lista de projetos ---------- */
+.projeto-cab{margin:-20px -20px 0;padding:14px 20px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.projeto-cab h1{margin:4px 0 6px}
+.projeto-espaco .estudo-abas{margin:0 -20px}
+.projeto-espaco .estudo-corpo{padding:16px 0 28px}
+.proj-card{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.proj-card h2{margin:0 0 4px}
+.proj-nome{font:inherit;font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:0;text-align:left}
+.proj-nome:hover{color:var(--accent);text-decoration:underline}
+.cfg-linha{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.cfg-linha:last-of-type{border-bottom:0}
+.projeto-espaco .px-card .tot{font-size:20px}

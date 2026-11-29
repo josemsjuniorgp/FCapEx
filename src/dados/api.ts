@@ -92,48 +92,64 @@ export const bdiDoBanco = (b: Bdi): Bdi => ({
   extras: (Array.isArray(b.extras) ? b.extras : []).map(e => ({ nome: String(e.nome ?? ''), pct: Number(e.pct) || 0 })),
 });
 
-export async function carregarParametros(emp: string): Promise<{ p: Parametros; moedas: Moeda[] }> {
+export interface ParametrosEscopo { p: Parametros; moedas: Moeda[] }
+/** Chave do escopo: id do projeto, ou "modelo" para o padrão da empresa. */
+export const ESCOPO_MODELO = 'modelo';
+
+/** Carrega de uma vez os parâmetros de TODOS os projetos da empresa + o padrão (modelo). Chave = id do projeto ou "modelo". */
+export async function carregarTodosParametros(emp: string): Promise<Record<string, ParametrosEscopo>> {
   const [m, tr, fr, bd] = await Promise.all([
-    supabase.from('moedas').select('codigo, nome, simbolo, cambio_brl').eq('empresa_id', emp).order('codigo'),
-    supabase.from('tributos').select('id, nome, aliquota, aplica_fornecimento, aplica_servico, aplica_nacional, aplica_importado')
+    supabase.from('moedas').select('projeto_id, codigo, nome, simbolo, cambio_brl').eq('empresa_id', emp).order('codigo'),
+    supabase.from('tributos').select('projeto_id, id, nome, aliquota, aplica_fornecimento, aplica_servico, aplica_nacional, aplica_importado')
       .eq('empresa_id', emp).order('ordem').order('criado_em'),
-    supabase.from('fretes').select('id, tipo, nome, local, criterio, valor, moeda').eq('empresa_id', emp).order('criado_em'),
-    supabase.from('bdis').select(CAMPOS_BDI).eq('empresa_id', emp).order('nome'),
+    supabase.from('fretes').select('projeto_id, id, tipo, nome, local, criterio, valor, moeda').eq('empresa_id', emp).order('criado_em'),
+    supabase.from('bdis').select(`projeto_id, ${CAMPOS_BDI}`).eq('empresa_id', emp).order('nome'),
   ]);
-  const moedas = (ok(m) as Moeda[]).map(x => ({ ...x, cambio_brl: x.cambio_brl === null ? null : Number(x.cambio_brl) }));
-  return {
-    moedas,
-    p: {
-      cambio: Object.fromEntries(moedas.map(x => [x.codigo, x.cambio_brl])),
-      tributos: (ok(tr) as TributoDb[]).map(tributoDoBanco),
-      fretes: (ok(fr) as Frete[]).map(f => ({ ...f, valor: Number(f.valor) })),
-      bdis: (ok(bd) as Bdi[]).map(bdiDoBanco),
-    },
-  };
+  const chave = (x: { projeto_id: string | null }) => x.projeto_id ?? ESCOPO_MODELO;
+  const out: Record<string, ParametrosEscopo> = {};
+  const get = (k: string) => (out[k] ??= { p: { cambio: {}, tributos: [], fretes: [], bdis: [] }, moedas: [] });
+  get(ESCOPO_MODELO);
+  for (const x of ok(m) as (Moeda & { projeto_id: string | null })[]) {
+    const e = get(chave(x)); const cambio = x.cambio_brl === null ? null : Number(x.cambio_brl);
+    e.moedas.push({ codigo: x.codigo, nome: x.nome, simbolo: x.simbolo, cambio_brl: cambio }); e.p.cambio[x.codigo] = cambio;
+  }
+  for (const x of ok(tr) as (TributoDb & { projeto_id: string | null })[]) get(chave(x)).p.tributos.push(tributoDoBanco(x));
+  for (const x of ok(fr) as (Frete & { projeto_id: string | null })[]) get(chave(x)).p.fretes.push({ id: x.id, tipo: x.tipo, nome: x.nome, local: x.local, criterio: x.criterio, valor: Number(x.valor), moeda: x.moeda });
+  for (const x of ok(bd) as (Bdi & { projeto_id: string | null })[]) get(chave(x)).p.bdis.push(bdiDoBanco(x));
+  return out;
 }
-export const salvarMoeda = async (emp: string, m: Moeda) =>
-  ok(await supabase.from('moedas').upsert({ empresa_id: emp, ...m }));
-export const excluirMoeda = async (emp: string, codigo: string) =>
-  ok(await supabase.from('moedas').delete().eq('empresa_id', emp).eq('codigo', codigo));
-/** Cria ou altera um tributo da empresa. */
-export async function salvarTributo(emp: string, t: Omit<Tributo, 'id'> & { id?: string }) {
+
+/** Escopo dos parâmetros: id do projeto, ou null = padrão da empresa (modelo). */
+export type Escopo = string | null;
+export async function salvarMoeda(emp: string, projeto: Escopo, m: Moeda) {
+  const q = supabase.from('moedas');
+  const ex = ok(await (projeto ? q.select('id').eq('projeto_id', projeto) : q.select('id').is('projeto_id', null)).eq('empresa_id', emp).eq('codigo', m.codigo).maybeSingle()) as { id: string } | null;
+  if (ex) ok(await supabase.from('moedas').update({ nome: m.nome, simbolo: m.simbolo, cambio_brl: m.cambio_brl }).eq('id', ex.id));
+  else ok(await supabase.from('moedas').insert({ empresa_id: emp, projeto_id: projeto, ...m }));
+}
+export async function excluirMoeda(emp: string, projeto: Escopo, codigo: string) {
+  const q = supabase.from('moedas').delete().eq('empresa_id', emp).eq('codigo', codigo);
+  ok(await (projeto ? q.eq('projeto_id', projeto) : q.is('projeto_id', null)));
+}
+/** Cria ou altera um tributo (do projeto, ou do padrão da empresa). */
+export async function salvarTributo(emp: string, projeto: Escopo, t: Omit<Tributo, 'id'> & { id?: string }) {
   const linha = {
-    empresa_id: emp, nome: t.nome.trim(), aliquota: t.aliquota,
+    empresa_id: emp, projeto_id: projeto, nome: t.nome.trim(), aliquota: t.aliquota,
     aplica_fornecimento: t.fornecimento, aplica_servico: t.servico, aplica_nacional: t.nacional, aplica_importado: t.importado,
   };
   if (t.id) ok(await supabase.from('tributos').update(linha).eq('id', t.id));
   else ok(await supabase.from('tributos').insert({ ...linha, ordem: 100 }));
 }
-/** Cria ou altera um frete da empresa. */
-export async function salvarFrete(emp: string, f: Omit<Frete, 'id'> & { id?: string }) {
-  const linha = { empresa_id: emp, tipo: f.tipo, nome: f.nome.trim(), local: f.local.trim(), criterio: f.criterio, valor: f.valor, moeda: f.tipo === 'nacional' ? 'BRL' : f.moeda };
+/** Cria ou altera um frete (do projeto, ou do padrão da empresa). */
+export async function salvarFrete(emp: string, projeto: Escopo, f: Omit<Frete, 'id'> & { id?: string }) {
+  const linha = { empresa_id: emp, projeto_id: projeto, tipo: f.tipo, nome: f.nome.trim(), local: f.local.trim(), criterio: f.criterio, valor: f.valor, moeda: f.tipo === 'nacional' ? 'BRL' : f.moeda };
   if (f.id) ok(await supabase.from('fretes').update(linha).eq('id', f.id));
   else ok(await supabase.from('fretes').insert(linha));
 }
-/** Cria ou altera um BDI da empresa (Administrador e Orçamentista). Devolve o id. */
-export async function salvarBdi(emp: string, b: Omit<Bdi, 'id'> & { id?: string }): Promise<string> {
+/** Cria ou altera um BDI (do projeto, ou do padrão da empresa). Devolve o id. */
+export async function salvarBdi(emp: string, projeto: Escopo, b: Omit<Bdi, 'id'> & { id?: string }): Promise<string> {
   const linha = {
-    empresa_id: emp, nome: b.nome.trim(), administracao: b.administracao, seguros: b.seguros, garantias: b.garantias,
+    empresa_id: emp, projeto_id: projeto, nome: b.nome.trim(), administracao: b.administracao, seguros: b.seguros, garantias: b.garantias,
     riscos: b.riscos, financeiras: b.financeiras, lucro: b.lucro,
     extras: b.extras.filter(e => e.nome.trim() || e.pct).map(e => ({ nome: e.nome.trim(), pct: e.pct })),
   };
@@ -151,6 +167,10 @@ export async function usoDosBdis(emp: string): Promise<Record<string, number>> {
     if (lote.length < 1000) return out;
   }
 }
+export type ParteParametros = 'moedas' | 'tributos' | 'fretes' | 'bdis' | 'maturidade';
+/** Copia VALORES de outro projeto (ou do padrão da empresa, origem = null) para este projeto. Sem vínculo. */
+export const copiarParametros = async (destino: string, origem: string | null, partes: ParteParametros[]) =>
+  ok(await supabase.rpc('copiar_parametros', { destino, origem, partes }));
 export const excluirFrete = async (id: string) => ok(await supabase.from('fretes').delete().eq('id', id));
 export const excluirTributo = async (id: string) => ok(await supabase.from('tributos').delete().eq('id', id));
 

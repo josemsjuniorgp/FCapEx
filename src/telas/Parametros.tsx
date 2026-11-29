@@ -7,8 +7,10 @@ import type { Frete, Tributo } from '../dominio/tipos';
 import { Confirmar } from '../app/ui';
 
 /** Parâmetros de cálculo da empresa: câmbio, tributos e fretes. */
-export function Parametros() {
-  const { empresa, parametros, moedas, ehAdmin, recarregarParametros } = useSessao();
+export function Parametros({ projetoId = null }: { projetoId?: string | null }) {
+  const { empresa, parametrosDe, podeEditar, ehAdmin: admin, recarregarParametros } = useSessao();
+  const par = parametrosDe(projetoId), parametros = par?.p ?? null, moedas = par?.moedas ?? [];
+  const ehAdmin = projetoId ? podeEditar : admin;
   const acao = useAcao();
   const [nova, setNova] = useState({ codigo: '', nome: '', simbolo: '', cambio: '' });
   if (!empresa || !parametros) return <p className="note">Carregando…</p>;
@@ -30,10 +32,10 @@ export function Parametros() {
               <tr key={m.codigo}>
                 <td className="mono">{m.codigo}</td><td>{m.nome}</td><td>{m.simbolo}</td>
                 <td className="num">{ehAdmin && m.codigo !== 'BRL'
-                  ? <input className="in num" style={{ width: 120 }} defaultValue={m.cambio_brl === null ? '' : nf(m.cambio_brl, 4)}
-                      onBlur={e => { const v = parseNum(e.target.value); exec(() => salvarMoeda(empresa.id, { ...m, cambio_brl: Number.isNaN(v) ? null : v }), `Câmbio de ${m.codigo} salvo.`); }} />
+                  ? <input key={String(m.cambio_brl)} className="in num" style={{ width: 120 }} defaultValue={m.cambio_brl === null ? '' : nf(m.cambio_brl, 4)}
+                      onBlur={e => { const v = parseNum(e.target.value); exec(() => salvarMoeda(empresa.id, projetoId, { ...m, cambio_brl: Number.isNaN(v) ? null : v }), `Câmbio de ${m.codigo} salvo.`); }} />
                   : m.cambio_brl === null ? '—' : nf(m.cambio_brl, 4)}</td>
-                <td>{ehAdmin && m.codigo !== 'BRL' && <button className="btn small danger" onClick={() => exec(() => excluirMoeda(empresa.id, m.codigo))}>Excluir</button>}</td>
+                <td>{ehAdmin && m.codigo !== 'BRL' && <button className="btn small danger" onClick={() => exec(() => excluirMoeda(empresa.id, projetoId, m.codigo))}>Excluir</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -53,7 +55,7 @@ export function Parametros() {
                 <input className="in num" style={{ width: 150 }} placeholder="7,1000" value={nova.cambio} onChange={e => setNova({ ...nova, cambio: e.target.value })} /></label>
               <button className="btn primary" disabled={!/^[A-Z]{3}$/.test(nova.codigo) || !nova.nome.trim() || moedas.some(m => m.codigo === nova.codigo)}
                 onClick={async () => { const v = parseNum(nova.cambio);
-                  await exec(() => salvarMoeda(empresa.id, { codigo: nova.codigo, nome: nova.nome.trim(), simbolo: nova.simbolo.trim() || nova.codigo, cambio_brl: Number.isNaN(v) ? null : v }), `Moeda ${nova.codigo} adicionada.`);
+                  await exec(() => salvarMoeda(empresa.id, projetoId, { codigo: nova.codigo, nome: nova.nome.trim(), simbolo: nova.simbolo.trim() || nova.codigo, cambio_brl: Number.isNaN(v) ? null : v }), `Moeda ${nova.codigo} adicionada.`);
                   setNova({ codigo: '', nome: '', simbolo: '', cambio: '' }); }}>Adicionar moeda</button>
             </div>
             {moedas.some(m => m.codigo === nova.codigo) && <span className="note">A moeda {nova.codigo} já está cadastrada: altere o câmbio dela na tabela acima.</span>}
@@ -61,9 +63,9 @@ export function Parametros() {
         )}
       </section>
 
-      <Tributos />
-      <Fretes tipo="nacional" />
-      <Fretes tipo="internacional" />
+      <Tributos projetoId={projetoId} />
+      <Fretes tipo="nacional" projetoId={projetoId} />
+      <Fretes tipo="internacional" projetoId={projetoId} />
     </div>
   );
 }
@@ -74,8 +76,10 @@ const APLICA: [keyof Pick<Tributo, 'fornecimento' | 'servico' | 'nacional' | 'im
 const novoTributo = (): Omit<Tributo, 'id'> => ({ nome: '', aliquota: 0, fornecimento: true, servico: true, nacional: true, importado: true });
 
 /** Tributos da empresa: nome, alíquota e onde se aplicam. Personalizados entram no cálculo igual aos padrões. */
-function Tributos() {
-  const { empresa, parametros, ehAdmin, recarregarParametros } = useSessao();
+function Tributos({ projetoId }: { projetoId: string | null }) {
+  const { empresa, parametrosDe, podeEditar, ehAdmin: admin, recarregarParametros } = useSessao();
+  const parametros = parametrosDe(projetoId)?.p ?? null;
+  const ehAdmin = projetoId ? podeEditar : admin;
   const acao = useAcao();
   const [novo, setNovo] = useState(novoTributo());
   const [aliqNovo, setAliqNovo] = useState('');
@@ -97,13 +101,13 @@ function Tributos() {
             <tr key={t.id}>
               <td><b>{t.nome}</b></td>
               <td className="num">{ehAdmin
-                ? <input className="in num" style={{ width: 100 }} defaultValue={pctTxt(t.aliquota)} aria-label={`Alíquota de ${t.nome}`}
-                    onBlur={e => { const v = parseNum(e.target.value); if (!Number.isNaN(v) && v >= 0 && v < 100 && v / 100 !== t.aliquota) exec(() => salvarTributo(empresa.id, { ...t, aliquota: v / 100 }), `Alíquota de ${t.nome} salva.`); }} />
+                ? <input key={String(t.aliquota)} className="in num" style={{ width: 100 }} defaultValue={pctTxt(t.aliquota)} aria-label={`Alíquota de ${t.nome}`}
+                    onBlur={e => { const v = parseNum(e.target.value); if (!Number.isNaN(v) && v >= 0 && v < 100 && v / 100 !== t.aliquota) exec(() => salvarTributo(empresa.id, projetoId, { ...t, aliquota: v / 100 }), `Alíquota de ${t.nome} salva.`); }} />
                 : pctTxt(t.aliquota)}</td>
               {APLICA.map(([k, n]) => (
                 <td key={k} style={{ textAlign: 'center' }}>
                   <input type="checkbox" checked={t[k]} disabled={!ehAdmin} aria-label={`${t.nome} se aplica a ${n}`}
-                    onChange={e => exec(() => salvarTributo(empresa.id, { ...t, [k]: e.target.checked }))} />
+                    onChange={e => exec(() => salvarTributo(empresa.id, projetoId, { ...t, [k]: e.target.checked }))} />
                 </td>
               ))}
               <td>{ehAdmin && (perguntar === t.id
@@ -128,7 +132,7 @@ function Tributos() {
               <label key={k} className="row" style={{ gap: 4 }}><input type="checkbox" checked={novo[k]} onChange={e => setNovo({ ...novo, [k]: e.target.checked })} />{n}</label>
             ))}
             <button className="btn primary" disabled={!novo.nome.trim() || Number.isNaN(parseNum(aliqNovo)) || parseNum(aliqNovo) < 0 || parseNum(aliqNovo) >= 100}
-              onClick={async () => { await exec(() => salvarTributo(empresa.id, { ...novo, aliquota: parseNum(aliqNovo) / 100 }), `Tributo ${novo.nome.trim()} criado.`); setNovo(novoTributo()); setAliqNovo(''); }}>
+              onClick={async () => { await exec(() => salvarTributo(empresa.id, projetoId, { ...novo, aliquota: parseNum(aliqNovo) / 100 }), `Tributo ${novo.nome.trim()} criado.`); setNovo(novoTributo()); setAliqNovo(''); }}>
               Adicionar tributo</button>
           </div>
         </div>
@@ -141,8 +145,10 @@ const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', '
 const CRITERIOS: [Frete['criterio'], string][] = [['valor', 'Valor por linha'], ['percentual', '% do valor líquido']];
 
 /** Fretes nacionais ou internacionais: nome, UF/país, critério (valor por linha ou % do líquido) e moeda. */
-function Fretes({ tipo }: { tipo: Frete['tipo'] }) {
-  const { empresa, parametros, moedas, ehAdmin, recarregarParametros } = useSessao();
+function Fretes({ tipo, projetoId }: { tipo: Frete['tipo']; projetoId: string | null }) {
+  const { empresa, parametrosDe, podeEditar, ehAdmin: admin, recarregarParametros } = useSessao();
+  const par = parametrosDe(projetoId), parametros = par?.p ?? null, moedas = par?.moedas ?? [];
+  const ehAdmin = projetoId ? podeEditar : admin;
   const acao = useAcao();
   const nac = tipo === 'nacional';
   const vazio = { nome: '', local: nac ? 'SP' : '', criterio: 'valor' as Frete['criterio'], valor: '', moeda: nac ? 'BRL' : 'USD' };
@@ -151,7 +157,7 @@ function Fretes({ tipo }: { tipo: Frete['tipo'] }) {
   if (!empresa || !parametros) return null;
   const lista = parametros.fretes.filter(f => f.tipo === tipo);
   const exec = async (fn: () => Promise<unknown>, msg?: string) => { if (await acao(fn, msg)) await recarregarParametros(); };
-  const salvar = (f: Frete, mud: Partial<Frete>, msg?: string) => exec(() => salvarFrete(empresa.id, { ...f, ...mud }), msg);
+  const salvar = (f: Frete, mud: Partial<Frete>, msg?: string) => exec(() => salvarFrete(empresa.id, projetoId, { ...f, ...mud }), msg);
   const mostra = (f: Pick<Frete, 'criterio' | 'valor'>) => (f.criterio === 'percentual' ? nf(f.valor * 100, 2) : nf(f.valor, 2));
   const lerValor = (txt: string, criterio: Frete['criterio']) => { const v = parseNum(txt); return Number.isNaN(v) || v < 0 ? null : criterio === 'percentual' ? (v < 100 ? v / 100 : null) : v; };
   const moedasFrete = moedas.filter(m => m.codigo !== 'BRL');
@@ -172,7 +178,7 @@ function Fretes({ tipo }: { tipo: Frete['tipo'] }) {
               <td>{ehAdmin
                 ? (nac
                   ? <select value={f.local} aria-label={`UF de ${f.nome}`} onChange={e => salvar(f, { local: e.target.value })}>{UFS.map(u => <option key={u}>{u}</option>)}</select>
-                  : <input className="in" style={{ width: 150 }} defaultValue={f.local} aria-label={`País de ${f.nome}`} onBlur={e => { if (e.target.value.trim() !== f.local) salvar(f, { local: e.target.value }); }} />)
+                  : <input key={f.local} className="in" style={{ width: 150 }} defaultValue={f.local} aria-label={`País de ${f.nome}`} onBlur={e => { if (e.target.value.trim() !== f.local) salvar(f, { local: e.target.value }); }} />)
                 : f.local}</td>
               <td>{ehAdmin
                 ? <select value={f.criterio} aria-label={`Critério de ${f.nome}`} onChange={e => salvar(f, { criterio: e.target.value as Frete['criterio'], valor: 0 }, 'Critério alterado: informe o novo valor.')}>
@@ -221,7 +227,7 @@ function Fretes({ tipo }: { tipo: Frete['tipo'] }) {
             )}
             <button className="btn primary" disabled={!novo.nome.trim() || valorNovo === null}
               onClick={async () => {
-                await exec(() => salvarFrete(empresa.id, { tipo, nome: novo.nome, local: novo.local, criterio: novo.criterio, valor: valorNovo!, moeda: nac ? 'BRL' : novo.moeda }), `Frete ${novo.nome.trim()} criado.`);
+                await exec(() => salvarFrete(empresa.id, projetoId, { tipo, nome: novo.nome, local: novo.local, criterio: novo.criterio, valor: valorNovo!, moeda: nac ? 'BRL' : novo.moeda }), `Frete ${novo.nome.trim()} criado.`);
                 setNovo(vazio);
               }}>Adicionar frete</button>
           </div>

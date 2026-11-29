@@ -1,5 +1,6 @@
 // Importar PQ sem linhas de quantidade zero/vazia; desfazer/refazer (até 3 ações) com botões e Ctrl+Z / Ctrl+Y.
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
@@ -25,8 +26,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('link', { name: 'Biblioteca' }).click();
     await p.locator('input[type=file]').setInputFiles(`${S}/PQ-Zerados.xlsx`);
     await p.getByText('PQ-Zerados.xlsx', { exact: true }).waitFor();
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-DES-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Teste desfazer');
     await p.getByRole('button', { name: 'Criar Mapa' }).click(); await p.locator('.px-cab', { hasText: 'PX-DES-01' }).waitFor();
     if (!(await desfazer.isDisabled()) || !(await refazer.isDisabled())) throw new Error('desfazer/refazer deveriam começar desligados');

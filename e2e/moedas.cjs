@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
@@ -15,14 +16,14 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByPlaceholder('Nome do cliente').fill('Cliente M'); await p.getByRole('button', { name: 'Criar cliente' }).click();
     await p.getByRole('button', { name: 'Novo projeto' }).click();
     await p.getByPlaceholder('Nome do projeto').fill('Projeto M'); await p.getByRole('button', { name: 'Criar projeto' }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-M-01');
     await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Teste moedas');
     await p.getByRole('button', { name: 'Criar Mapa' }).click();
     await p.locator('.px-cab', { hasText: 'PX-M-01' }).filter({ hasText: 'Rev 0' }).waitFor();
   });
   await passo('adicionar a moeda Libra (GBP) em Parâmetros', async () => {
-    await p.getByRole('link', { name: 'Parâmetros', exact: true }).click();
+    await U.aba(p, 'Parâmetros');
     await p.getByText('Nova moeda', { exact: true }).waitFor();
     await p.getByPlaceholder('GBP').fill('gbp');
     await p.getByPlaceholder('Libra esterlina').fill('Libra esterlina');
@@ -34,8 +35,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.screenshot({ path: `${S}/shots/13-nova-moeda.png` });
   });
   await passo('item em libras: conversões nos 4 indicadores', async () => {
-    await p.getByRole('link', { name: 'Projetos' }).click();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await p.getByRole('button', { name: 'Inserir item' }).click();
     const cab = await p.locator('table.grid thead tr.h th').allInnerTexts();
     const col = h => cab.findIndex(x => x.replace(/fx$/, '').trim() === h);
@@ -63,22 +64,22 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.screenshot({ path: `${S}/shots/14-indicadores.png` });
   });
   await passo('mudar o câmbio da libra atualiza os indicadores', async () => {
-    await p.getByRole('link', { name: 'Parâmetros', exact: true }).click();
+    await U.aba(p, 'Parâmetros');
     const campo = p.getByRole('row', { name: /GBP/ }).locator('input, textarea');
     await campo.fill('8'); await campo.blur();
     await p.getByText('Câmbio de GBP salvo.').waitFor();
-    await p.getByRole('link', { name: 'Projetos' }).click();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await p.locator('table.grid tbody tr').first().getByText('OK', { exact: true }).waitFor();
     await p.locator('.kpi', { hasText: 'Total Geral Líquido (R$)' }).locator('b').filter({ hasText: /8\.000,00/ }).waitFor();
   });
   await passo('moeda sem câmbio aparece em vermelho; botão Editar câmbio leva aos Parâmetros', async () => {
-    await p.getByRole('link', { name: 'Parâmetros', exact: true }).click();
+    await U.aba(p, 'Parâmetros');
     await p.getByPlaceholder('GBP').fill('JPY'); await p.getByPlaceholder('Libra esterlina').fill('Iene'); await p.getByPlaceholder('£').fill('¥');
     await p.getByRole('button', { name: 'Adicionar moeda' }).click();
     await p.getByText('Moeda JPY adicionada.').waitFor();
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     const sem = p.locator('.cambio-moeda.sem', { hasText: 'JPY' });
     await sem.getByText('sem câmbio').waitFor();
     await p.locator('.cambio').screenshot({ path: `${S}/shots/18-cambio.png` });

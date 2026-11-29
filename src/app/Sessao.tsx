@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, tipoLinkInicial } from '../dados/supabase';
-import { carregarParametros, minhasEmpresas, type Empresa, type Moeda } from '../dados/api';
+import { carregarTodosParametros, ESCOPO_MODELO, minhasEmpresas, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
 import type { Parametros } from '../dominio/tipos';
 
 interface Ctx {
@@ -11,8 +11,11 @@ interface Ctx {
   empresa: Empresa | null;
   escolherEmpresa: (id: string | null) => void;
   recarregarEmpresas: () => Promise<void>;
+  /** parâmetros do PADRÃO DA EMPRESA (modelo copiado para cada projeto novo) */
   parametros: Parametros | null;
   moedas: Moeda[];
+  /** parâmetros de um projeto (null/undefined = padrão da empresa); null enquanto carrega */
+  parametrosDe: (projetoId: string | null | undefined) => ParametrosEscopo | null;
   recarregarParametros: () => Promise<void>;
   podeEditar: boolean;
   ehAdmin: boolean;
@@ -36,8 +39,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresaId, setEmpresaId] = useState<string | null>(() => localStorage.getItem(CHAVE));
-  const [parametros, setParametros] = useState<Parametros | null>(null);
-  const [moedas, setMoedas] = useState<Moeda[]>([]);
+  const [todos, setTodos] = useState<Record<string, ParametrosEscopo> | null>(null);
   const [definirSenha, setDefinirSenha] = useState<'invite' | 'recovery' | null>(
     tipoLinkInicial === 'invite' || tipoLinkInicial === 'recovery' ? tipoLinkInicial : null);
 
@@ -59,12 +61,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const empresa = empresas.find(e => e.id === empresaId) ?? (empresas.length === 1 ? empresas[0] : null);
 
   const recarregarParametros = useCallback(async () => {
-    if (!empresa) { setParametros(null); return; }
-    const r = await carregarParametros(empresa.id);
-    setParametros(r.p); setMoedas(r.moedas);
+    if (!empresa) { setTodos(null); return; }
+    setTodos(await carregarTodosParametros(empresa.id));
   }, [empresa?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { recarregarParametros(); }, [recarregarParametros]);
+
+  const parametrosDe = useCallback((id: string | null | undefined) => (todos ? todos[id ?? ESCOPO_MODELO] ?? null : null), [todos]);
 
   const escolherEmpresa = (id: string | null) => {
     if (id) localStorage.setItem(CHAVE, id); else localStorage.removeItem(CHAVE);
@@ -76,7 +79,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   return (
     <C.Provider value={{
       sessao, carregando, empresas, empresa, escolherEmpresa, recarregarEmpresas,
-      parametros, moedas, recarregarParametros,
+      parametros: todos?.[ESCOPO_MODELO]?.p ?? null, moedas: todos?.[ESCOPO_MODELO]?.moedas ?? [],
+      parametrosDe,
+      recarregarParametros,
       podeEditar: empresa?.papel === 'admin' || empresa?.papel === 'orcamentista',
       ehAdmin: empresa?.papel === 'admin',
       sair,

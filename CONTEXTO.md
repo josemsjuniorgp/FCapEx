@@ -33,6 +33,20 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 
 ## Regras de negócio (estado atual)
 
+### Estrutura por projeto (menu: Projetos · Biblioteca · Modelo de Negócio · Equipe)
+- **Projeto é um espaço de trabalho** (`/projeto/:id/:aba`) com abas: Visão geral · CapEx · OpEx · Cronograma · BDI ·
+  Parâmetros · Maturidade · Modelo de Negócio. OpEx e Cronograma ainda são "próxima etapa" (placeholder).
+- A aba CapEx lista os Mapas de Preços do projeto (o editor continua em `/px/:id`). "Modelo de Negócio" no menu é a
+  carteira (todos os estudos); por projeto, é a aba. Os estudos continuam em `/estudo/:id`.
+- **Moedas, tributos, fretes e BDIs são por projeto** (`projeto_id` nas 4 tabelas; `null` = padrão da empresa, editável
+  só pelo administrador em "Padrões da empresa", `/padroes`). Projeto novo **nasce com cópia** dos padrões (trigger
+  `projeto_recebe_padroes`); mudar o padrão depois não altera projetos existentes. Orçamentista/administrador alteram
+  os parâmetros do projeto. Sessão: `parametrosDe(projetoId)` (chave `'modelo'` = padrão da empresa).
+- **"Copiar de outro projeto"** (RPC `copiar_parametros`): copia VALORES, sem vínculo, do padrão ou de outro projeto
+  (moedas, tributos, fretes, BDIs, fase/classe). Itens de mesmo nome são atualizados no lugar (ids mantidos: Mapas
+  existentes não perdem referências); os que faltam são criados; nada é apagado.
+- Telas com `defaultValue` precisam de `key` ligada ao valor, senão não refletem a cópia.
+
 ### Empresas, equipe e acesso
 - Cadastro com confirmação por e-mail; "Esqueci minha senha"; convite por e-mail (função `convidar`):
   conta ativa entra direto, conta nova recebe convite e cria a senha. Equipe mostra "convite pendente".
@@ -167,9 +181,9 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 8 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 12 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
-Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, convite (~66 passos).
+Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 
 ## Plano comercial (em pausa, retomar depois)
 Documento com o checklist completo (fases 0 a 5, decisões, preços, custos):

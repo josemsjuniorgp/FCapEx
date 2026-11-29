@@ -1,6 +1,7 @@
 // Maturidade: classe AACE e fase no projeto, coluna "Origem do preço", cartão compacto na PX,
 // página Maturidade (lista + detalhe), troca de classe e Excel.
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const ExcelJS = require('exceljs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
@@ -32,7 +33,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   };
   const cartao = () => p.locator('.kpi.maturidade');
   await passo('coluna "Origem do preço" (grupo Cotação) e cartão compacto na PX: 60% firme = dentro da meta', async () => {
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-MAT-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Teste maturidade');
     await p.getByRole('button', { name: 'Criar Mapa' }).click(); await p.locator('.px-cab', { hasText: 'PX-MAT-01' }).waitFor();
     if (!(await cartao().innerText()).includes('Projeto Básico · Classe 3')) throw new Error('cartão sem fase: ' + await cartao().innerText());
@@ -62,22 +63,19 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     if (!(await det.locator('.mat-big').innerText()).startsWith('60,0%')) throw new Error(await det.locator('.mat-big').innerText());
     for (const t of ['Cotação firme 60%', 'Orçamentária 40%', 'Dentro da meta']) if (!(await det.innerText()).replace(/\s+/g, ' ').includes(t)) throw new Error('falta ' + t);
     const menu = (await p.locator('nav.side .nav-item').allInnerTexts()).map(x => x.trim()).join('|');
-    if (menu !== 'Projetos|Viabilidade|Biblioteca|BDI|Maturidade|Parâmetros|Equipe') throw new Error('menu: ' + menu);
+    if (menu !== 'Projetos|Biblioteca|Modelo de Negócio|Equipe') throw new Error('menu: ' + menu);
     await p.getByRole('button', { name: 'Maturidade de PX-MAT-01' }).waitFor();
     await p.screenshot({ path: `${S}/shots/41-maturidade-pagina.png` });
   });
-  await passo('editar projeto para Classe 2: 60% fica abaixo da meta (70% a 90%)', async () => {
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Editar projeto' }).click();
-    await p.getByLabel('Classe AACE').selectOption('2');
+  await passo('trocar a classe do projeto para 2 (aba Maturidade): 60% fica abaixo da meta (70% a 90%)', async () => {
+    await U.aba(p, 'Maturidade');
+    await p.getByLabel('Classe AACE', { exact: true }).selectOption('2');
     await p.getByRole('button', { name: 'Salvar' }).click(); await p.getByText('Projeto salvo.').waitFor();
-    await p.locator('.fase-chip', { hasText: 'Classe 2' }).waitFor();
-    await p.getByRole('link', { name: 'Maturidade', exact: true }).click();
     await p.getByRole('button', { name: 'Maturidade de PX-MAT-01' }).getByText('Abaixo da meta').waitFor();
   });
   await passo('Excel: origem na linha, quadro de maturidade e valor por origem', async () => {
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await p.locator('table.grid tbody tr').first().getByText('OK', { exact: true }).waitFor();
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar Excel' }).click()]);
     const arq = `${S}/maturidade.xlsx`; await dl.saveAs(arq);

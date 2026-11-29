@@ -22,10 +22,14 @@ const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefi
 /** Tela de um Estudo de Viabilidade: premissas, CapEx, OpEx, Receitas/Economias, Resultados, Risco e Relatório. */
 export function Estudo() {
   const { id = '' } = useParams();
-  const { empresa, parametros, moedas, podeEditar } = useSessao();
+  const { empresa, parametrosDe, podeEditar } = useSessao();
   const acao = useAcao();
   const ir = useNavigate();
   const [estudo, setEstudo] = useState<EstudoDb | null>(null);
+  // parâmetros do PROJETO deste estudo
+  const par = estudo ? parametrosDe(estudo.projeto_id) : null;
+  const parametros = par?.p ?? null;
+  const moedas = par?.moedas ?? [];
   const [linhas, setLinhas] = useState<LinhaEstudo[]>([]);
   const [projeto, setProjeto] = useState<Projeto | null>(null);
   const [cliente, setCliente] = useState<Cliente | null>(null);
@@ -37,7 +41,7 @@ export function Estudo() {
   const [apagar, setApagar] = useState(false);
 
   const carregar = useCallback(async () => {
-    if (!empresa || !parametros) return;
+    if (!empresa || !parametrosDe(null)) return;
     try {
       const e = await lerEstudo(id);
       const [l, pj, cl, px, revs, est] = await Promise.all([listarLinhasEstudo(id), listarProjetos(empresa.id), listarClientes(empresa.id),
@@ -46,9 +50,9 @@ export function Estudo() {
       const doProjeto = px.filter(x => x.projeto_id === e.projeto_id);
       setEstudo(e); setLinhas(l); setProjeto(p); setCliente(cl.find(c => c.id === p?.cliente_id) ?? null);
       setMapas(doProjeto); setOutros(est.filter(x => x.projeto_id === e.projeto_id && x.id !== e.id));
-      setTotaisMapas(await totaisDosMapas(doProjeto, revs, parametros));
+      setTotaisMapas(await totaisDosMapas(doProjeto, revs, parametrosDe));
     } catch (x) { setErro(x instanceof Error ? x.message : String(x)); }
-  }, [id, empresa, parametros]);
+  }, [id, empresa, parametrosDe]);
   useEffect(() => { carregar(); }, [carregar]);
 
   const premissas = useMemo(() => normalizarPremissas(estudo?.premissas), [estudo]);
@@ -99,16 +103,16 @@ export function Estudo() {
   return (
     <div className="estudo">
       <header className="px-cab">
-        <button className="voltar" title="Voltar para Viabilidade" aria-label="Voltar para Viabilidade" onClick={() => ir('/viabilidade')}>
+        <button className="voltar" title="Voltar ao Modelo de Negócio do projeto" aria-label="Voltar ao Modelo de Negócio do projeto" onClick={() => ir(`/projeto/${estudo.projeto_id}/negocio`)}>
           <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
         </button>
         <div className="px-cab-txt">
           <nav className="trilha" aria-label="Trilha">
-            <Link to="/viabilidade">Viabilidade</Link>
+            <Link to="/negocio">Modelo de Negócio</Link>
             {cliente && <><span className="sep">›</span><span>{cliente.nome}</span></>}
-            {projeto && <><span className="sep">›</span><span className="atual">{projeto.nome}</span></>}
+            {projeto && <><span className="sep">›</span><Link to={`/projeto/${projeto.id}/negocio`} className="atual">{projeto.nome}</Link></>}
           </nav>
-          <div className="px-cab-linha"><h1>Estudo de Viabilidade · {estudo.nome}</h1></div>
+          <div className="px-cab-linha"><h1>Modelo de Negócio · {estudo.nome}</h1></div>
           <div className="estudo-chips">
             <span className="chip estudo-tipo-chip">{estudo.tipo === 'economia' ? 'Redução de custo' : 'Com receita'}</span>
             <span className="chip">Horizonte {premissas.anosObra + premissas.anosOperacao} anos ({premissas.anosObra} obra + {premissas.anosOperacao} operação)</span>
@@ -136,7 +140,7 @@ export function Estudo() {
         {aba === 'premissas' && (
           <AbaPremissas estudo={estudo} p={premissas} editavel={editavel} onEstudo={salvarEstudo} onPremissas={salvarPremissas}
             apagar={apagar} setApagar={setApagar}
-            onExcluir={async () => { if (await acao(() => excluirEstudo(estudo.id), 'Estudo excluído.')) ir('/viabilidade'); }} />
+            onExcluir={async () => { if (await acao(() => excluirEstudo(estudo.id), 'Estudo excluído.')) ir(`/projeto/${estudo.projeto_id}/negocio`); }} />
         )}
         {aba === 'capex' && <AbaCapex c={capex} p={premissas} mapas={mapas} totais={totaisMapas} r={r} editavel={editavel} onCapex={salvarCapex} />}
         {aba === 'opex' && (
@@ -380,13 +384,15 @@ function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, onCen
   base: ResultadoEstudo; entrada: ReturnType<typeof entradaDoEstudo>; p: Premissas; editavel: boolean; nome: string;
   outros: EstudoDb[]; totaisMapas: Record<string, number>; onCenarios: (c: Premissas['cenarios']) => void;
 }) {
-  const { parametros } = useSessao();
+  const { parametrosDe } = useSessao();
   const pess = cenario(entrada, p.cenarios.pessimista), otim = cenario(entrada, p.cenarios.otimista);
   const [comp, setComp] = useState<{ nome: string; r: ResultadoEstudo }[]>([]);
   useEffect(() => {
-    if (!parametros) return;
-    Promise.all(outros.map(async e => ({ nome: e.nome, r: calcularEstudo(await entradaCompleta(e, totaisMapas, parametros)) }))).then(setComp).catch(() => setComp([]));
-  }, [outros, totaisMapas, parametros]);
+    Promise.all(outros.map(async e => {
+      const p = parametrosDe(e.projeto_id)?.p;
+      return p ? { nome: e.nome, r: calcularEstudo(await entradaCompleta(e, totaisMapas, p)) } : null;
+    })).then(l => setComp(l.filter((x): x is NonNullable<typeof x> => !!x))).catch(() => setComp([]));
+  }, [outros, totaisMapas, parametrosDe]);
   const ajuste = (qual: 'pessimista' | 'otimista', k: keyof AjusteCenario, v: number) =>
     onCenarios({ ...p.cenarios, [qual]: { ...p.cenarios[qual], [k]: v } });
   const card = (rot: string, r: ResultadoEstudo, cls = '') => (
@@ -414,7 +420,7 @@ function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, onCen
       </section>
       <section className="card estudo-bloco">
         <h2>Comparar alternativas</h2>
-        <p className="note">Os outros estudos do mesmo projeto, lado a lado. Crie outra alternativa em Viabilidade → Novo estudo.</p>
+        <p className="note">Os outros estudos do mesmo projeto, lado a lado. Crie outra alternativa em Modelo de Negócio → Novo estudo.</p>
         <div className="scroll-x">
           <table className="t">
             <thead><tr><th /> {linhasComp.map(c => <th key={c.nome} className="num">{c.nome}</th>)}</tr></thead>

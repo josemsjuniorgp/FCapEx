@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { brlCurto, Confirmar, dataHora, iniciais, plural, useAcao, Vazio } from '../app/ui';
+import { Confirmar, iniciais, plural, useAcao, Vazio } from '../app/ui';
 import {
-  atualizarProjeto, criarCliente, criarProjeto, excluirCliente, excluirProjeto, excluirPx, listarClientes, listarItens,
-  listarProjetos, listarPxs, revisoesDaEmpresa, type Cliente, type Projeto, type Px, type Revisao,
+  criarCliente, criarProjeto, excluirCliente, excluirProjeto, listarClientes, listarEstudos,
+  listarProjetos, listarPxs, type Cliente, type Estudo, type Projeto, type Px,
 } from '../dados/api';
-import { totais, type Totais } from '../dominio/calculo';
-import { NovaPx } from './NovaPx';
-import { RenomearPx } from './RenomearPx';
 
 export function Projetos() {
-  const { empresa, podeEditar, ehAdmin, parametros } = useSessao();
+  const { empresa, podeEditar, ehAdmin, recarregarParametros } = useSessao();
   const acao = useAcao();
   const ir = useNavigate();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [pxs, setPxs] = useState<Px[]>([]);
-  const [revs, setRevs] = useState<Revisao[]>([]);
-  const [resumo, setResumo] = useState<Record<string, Totais>>({});
+  const [estudos, setEstudos] = useState<Estudo[]>([]);
   const [qs] = useSearchParams();
   const [cliente, setCliente] = useState<string | null>(qs.get('cliente'));
   const [novoCliente, setNovoCliente] = useState('');
@@ -26,34 +22,17 @@ export function Projetos() {
   const [novoProjeto, setNovoProjeto] = useState<string | null>(null);
   const [novaFase, setNovaFase] = useState('');
   const [novaClasse, setNovaClasse] = useState<number | null>(null);
-  const [editProj, setEditProj] = useState<{ id: string; nome: string; fase: string; classe: number | null } | null>(null);
   const [perguntar, setPerguntar] = useState<string | null>(null);
-  const [novaPx, setNovaPx] = useState<string | null>(null);
-  const [renomear, setRenomear] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     if (!empresa) return;
-    const [c, p, x, r] = await Promise.all([listarClientes(empresa.id), listarProjetos(empresa.id), listarPxs(empresa.id), revisoesDaEmpresa(empresa.id)]);
-    setClientes(c); setProjetos(p); setPxs(x); setRevs(r);
+    const [c, p, x, e] = await Promise.all([listarClientes(empresa.id), listarProjetos(empresa.id), listarPxs(empresa.id), listarEstudos(empresa.id)]);
+    setClientes(c); setProjetos(p); setPxs(x); setEstudos(e);
     setCliente(atual => (atual && c.some(k => k.id === atual) ? atual : c[0]?.id ?? null));
   }, [empresa]);
   useEffect(() => { carregar(); }, [carregar]);
 
   const projsDoCliente = useMemo(() => projetos.filter(p => p.cliente_id === cliente), [projetos, cliente]);
-  const pxsDoCliente = useMemo(() => pxs.filter(x => projsDoCliente.some(p => p.id === x.projeto_id)), [pxs, projsDoCliente]);
-
-  // totais da revisão em edição das PX do cliente aberto
-  useEffect(() => {
-    if (!parametros) return;
-    let vivo = true;
-    Promise.all(pxsDoCliente.map(async x => {
-      const r = revs.find(v => v.px_id === x.id && !v.emitida_em);
-      return [x.id, r ? totais(await listarItens(r.id), parametros, new Set(x.colunas)) : null] as const;
-    })).then(l => { if (vivo) setResumo(Object.fromEntries(l.filter(([, t]) => t)) as Record<string, Totais>); });
-    return () => { vivo = false; };
-  }, [pxsDoCliente, revs, parametros]);
-
-  const revAtual = (pxId: string) => revs.filter(r => r.px_id === pxId).reduce((m, r) => Math.max(m, r.numero), 0);
   const nPx = (projIds: string[]) => pxs.filter(x => projIds.includes(x.projeto_id)).length;
 
   async function addCliente() {
@@ -64,6 +43,7 @@ export function Projetos() {
     if (!empresa || !cliente || !novoProjeto?.trim()) return;
     if (await acao(() => criarProjeto(empresa.id, cliente, novoProjeto, novaFase, novaClasse), 'Projeto criado.')) {
       setNovoProjeto(null); setNovaFase(''); setNovaClasse(null); carregar();
+      await recarregarParametros();   // o projeto novo já nasce com a cópia dos padrões da empresa
     }
   }
   const apagar = async (fn: () => Promise<unknown>, msg: string) => { setPerguntar(null); if (await acao(fn, msg)) carregar(); };
@@ -119,6 +99,7 @@ export function Projetos() {
       <section className="stack">
         <div className="row">
           <h1>{clientes.find(c => c.id === cliente)?.nome ?? 'Projetos'}</h1><span className="spacer" />
+          {ehAdmin && <button className="btn" onClick={() => ir('/padroes')} title="BDIs, moedas, tributos e fretes que cada projeto novo recebe de cópia">Padrões da empresa</button>}
           {podeEditar && cliente && <button className="btn" onClick={() => setNovoProjeto('')}>Novo projeto</button>}
         </div>
         {novoProjeto !== null && (
@@ -134,74 +115,25 @@ export function Projetos() {
         )}
         {!cliente && <Vazio>{ehAdmin ? 'Crie o primeiro cliente no botão "+ Novo cliente", à esquerda.' : 'Nenhum cliente cadastrado.'}</Vazio>}
         {cliente && !projsDoCliente.length && <Vazio>Este cliente ainda não tem projetos.</Vazio>}
-        {projsDoCliente.map(p => {
-          const lista = pxs.filter(x => x.projeto_id === p.id);
-          return (
-            <article className="card proj" key={p.id}>
-              <div className="row">
-                <h2>{p.nome}</h2>
-                <span className="chip fase-chip" title="Fase e classe AACE do projeto (usadas na maturidade)">
-                  {p.fase || 'fase não informada'}{p.classe ? ` · Classe ${p.classe}` : ' · sem classe'}</span>
-                <span className="note">{plural(lista.length, 'Mapa', 'Mapas')}</span><span className="spacer" />
-                {podeEditar && <button className="btn small" onClick={() => setEditProj({ id: p.id, nome: p.nome, fase: p.fase, classe: p.classe })}>Editar projeto</button>}
-                {podeEditar && <button className="btn small primary" onClick={() => setNovaPx(p.id)}>Novo Mapa de Preços</button>}
-                {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('p:' + p.id)}>Excluir projeto</button>}
-              </div>
-              {editProj?.id === p.id && (
-                <div className="row group-box" style={{ alignItems: 'flex-end' }}>
-                  <label className="stack" style={{ gap: 3, flex: 1 }}><span className="note">Nome</span>
-                    <input className="in" aria-label="Nome do projeto" value={editProj.nome} onChange={e => setEditProj({ ...editProj, nome: e.target.value })} /></label>
-                  <label className="stack" style={{ gap: 3 }}><span className="note">Fase</span>
-                    <input className="in" style={{ width: 200 }} aria-label="Fase do projeto" maxLength={120} placeholder="ex.: FEL 2, Projeto Básico"
-                      value={editProj.fase} onChange={e => setEditProj({ ...editProj, fase: e.target.value })} /></label>
-                  <label className="stack" style={{ gap: 3 }}><span className="note">Classe AACE</span>
-                    <SeletorClasse valor={editProj.classe} onMudar={c => setEditProj({ ...editProj, classe: c })} /></label>
-                  <button className="btn" onClick={() => setEditProj(null)}>Cancelar</button>
-                  <button className="btn primary" disabled={!editProj.nome.trim()} onClick={async () => {
-                    if (await acao(() => atualizarProjeto(editProj.id, { nome: editProj.nome, fase: editProj.fase, classe: editProj.classe }), 'Projeto salvo.')) { setEditProj(null); carregar(); }
-                  }}>Salvar</button>
-                </div>
-              )}
-              {perguntar === 'p:' + p.id && (
-                <Confirmar msg={<>Excluir o projeto <b>{p.nome}</b> e {plural(lista.length, 'Mapa', 'Mapas')}?</>} sim="Excluir projeto"
-                  onNao={() => setPerguntar(null)} onSim={() => apagar(() => excluirProjeto(p.id), 'Projeto excluído.')} />
-              )}
-              <div className="cards">
-                {lista.map(x => {
-                  const t = resumo[x.id];
-                  return (
-                    <article className="card px-card" key={x.id}>
-                      {renomear === x.id
-                        ? <RenomearPx compacto px={x} onCancelar={() => setRenomear(null)} onSalvo={() => { setRenomear(null); carregar(); }} />
-                        : <div><strong>{x.nome}</strong><div className="note mono">{x.codigo} · Rev {revAtual(x.id)}</div></div>}
-                      <div className="tot">{t ? brlCurto(t.ger) : '—'}</div>
-                      <div className="meta">
-                        <span className="pill p-mut">{x.modelo_nome}</span>
-                        {t && t.ok > 0 && <span className="pill p-ok"><i />{t.ok} ok</span>}
-                        {t && t.inc > 0 && <span className="pill p-warn"><i />{t.inc} incompleta{t.inc === 1 ? '' : 's'}</span>}
-                        {t && t.err > 0 && <span className="pill p-err"><i />{t.err} com erro</span>}
-                        {t && !t.ok && !t.inc && !t.err && <span className="pill p-mut">Sem itens</span>}
-                      </div>
-                      {perguntar === 'x:' + x.id
-                        ? <Confirmar msg={<>Excluir o Mapa <b>{x.codigo}</b> e todas as revisões dele?</>} sim="Excluir Mapa"
-                            onNao={() => setPerguntar(null)} onSim={() => apagar(() => excluirPx(x.id), `Mapa ${x.codigo} excluído.`)} />
-                        : <div className="row"><span className="note">Atualizada {dataHora(x.atualizado_em)}</span><span className="spacer" />
-                            {podeEditar && <button className="btn small" onClick={() => setRenomear(x.id)}>Renomear</button>}
-                            {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('x:' + x.id)}>Excluir</button>}
-                            <button className="btn small primary" onClick={() => ir(`/px/${x.id}`)}>{podeEditar ? 'Editar' : 'Abrir'}</button></div>}
-                    </article>
-                  );
-                })}
-                {!lista.length && <span className="note">Nenhum Mapa neste projeto.</span>}
-              </div>
-            </article>
-          );
-        })}
+        <div className="cards">
+          {projsDoCliente.map(p => {
+            const nMapas = pxs.filter(x => x.projeto_id === p.id).length, nEst = estudos.filter(e => e.projeto_id === p.id).length;
+            return (
+              <article className="card proj-card" key={p.id}>
+                <div><h2><button className="linkbtn proj-nome" onClick={() => ir(`/projeto/${p.id}`)}>{p.nome}</button></h2>
+                  <span className="chip fase-chip" title="Fase e classe AACE do projeto">{p.fase || 'fase não informada'}{p.classe ? ` · Classe ${p.classe}` : ' · sem classe'}</span></div>
+                <div className="note">{plural(nMapas, 'Mapa de Preços', 'Mapas de Preços')} · {plural(nEst, 'estudo', 'estudos')}</div>
+                {perguntar === 'p:' + p.id
+                  ? <Confirmar msg={<>Excluir o projeto <b>{p.nome}</b>, os {plural(nMapas, 'Mapa', 'Mapas')} e os {plural(nEst, 'estudo', 'estudos')} dele?</>} sim="Excluir projeto"
+                      onNao={() => setPerguntar(null)} onSim={() => apagar(() => excluirProjeto(p.id), 'Projeto excluído.')} />
+                  : <div className="row"><span className="spacer" />
+                      {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('p:' + p.id)}>Excluir projeto</button>}
+                      <button className="btn small primary" onClick={() => ir(`/projeto/${p.id}`)}>Abrir projeto</button></div>}
+              </article>
+            );
+          })}
+        </div>
       </section>
-      {novaPx && (
-        <NovaPx projetos={projsDoCliente} pxs={pxs} projetoInicial={novaPx}
-          onFechar={() => setNovaPx(null)} onCriada={id => ir(`/px/${id}`)} />
-      )}
     </div>
   );
 }

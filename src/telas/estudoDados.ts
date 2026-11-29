@@ -5,11 +5,12 @@ import type { Parametros } from '../dominio/tipos';
 import { normalizarCapex, normalizarPremissas, type EntradaEstudo, type LinhaEstudo } from '../dominio/viabilidade';
 
 /** Total geral (R$) de cada Mapa, pela revisão em edição (ou a última emitida, se não houver em edição). */
-export async function totaisDosMapas(pxs: Px[], revs: Revisao[], p: Parametros): Promise<Record<string, number>> {
+export async function totaisDosMapas(pxs: Px[], revs: Revisao[], parametrosDe: (projetoId: string) => { p: Parametros } | null): Promise<Record<string, number>> {
   const pares = await Promise.all(pxs.map(async x => {
     const dele = revs.filter(r => r.px_id === x.id);
     const rev = dele.find(r => !r.emitida_em) ?? dele.sort((a, b) => b.numero - a.numero)[0];
-    if (!rev) return [x.id, 0] as const;
+    const p = parametrosDe(x.projeto_id)?.p;
+    if (!rev || !p) return [x.id, 0] as const;
     return [x.id, totais(await listarItens(rev.id), p, new Set(x.colunas)).ger] as const;
   }));
   return Object.fromEntries(pares);

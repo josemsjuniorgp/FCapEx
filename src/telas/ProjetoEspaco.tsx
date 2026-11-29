@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useSessao } from '../app/Sessao';
+import { brlCurto, Confirmar, dataHora, nf, plural, useAcao } from '../app/ui';
+import {
+  atualizarProjeto, excluirPx, listarClientes, listarEstudos, listarItens, listarProjetos, listarPxs, revisoesDaEmpresa,
+  type Cliente, type Estudo, type Projeto, type Px, type Revisao,
+} from '../dados/api';
+import { calcular, totais, type Totais } from '../dominio/calculo';
+import { calcularMaturidade, CLASSES, faixaTxt, pctTxt, aderencia, ROTULO_ADERENCIA, type Maturidade } from '../dominio/maturidade';
+import { calcularEstudo } from '../dominio/viabilidade';
+import { PaginaBdi } from './Bdi';
+import { CopiarDeProjeto } from './CopiarDeProjeto';
+import { entradaCompleta, totaisDosMapas } from './estudoDados';
+import { PaginaMaturidade } from './Maturidade';
+import { NovaPx } from './NovaPx';
+import { Parametros } from './Parametros';
+import { SeletorClasse } from './Projetos';
+import { RenomearPx } from './RenomearPx';
+import { Viabilidade } from './Viabilidade';
+
+export type AbaProjeto = 'visao' | 'capex' | 'opex' | 'cronograma' | 'bdi' | 'parametros' | 'maturidade' | 'negocio';
+const ABAS: [AbaProjeto, string][] = [['visao', 'Visão geral'], ['capex', 'CapEx'], ['opex', 'OpEx'], ['cronograma', 'Cronograma'],
+  ['bdi', 'BDI'], ['parametros', 'Parâmetros'], ['maturidade', 'Maturidade'], ['negocio', 'Modelo de Negócio']];
+
+/** Espaço de trabalho de um projeto: abas com CapEx, OpEx, Cronograma, BDI, Parâmetros, Maturidade e Modelo de Negócio. */
+export function ProjetoEspaco() {
+  const { id = '', aba: abaUrl } = useParams();
+  const aba = (ABAS.some(([k]) => k === abaUrl) ? abaUrl : 'visao') as AbaProjeto;
+  const { empresa, podeEditar, parametrosDe, recarregarParametros } = useSessao();
+  const ir = useNavigate();
+  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [projetos, setProjetos] = useState<Projeto[]>([]);
+  const [pxs, setPxs] = useState<Px[]>([]);
+  const [revs, setRevs] = useState<Revisao[]>([]);
+  const [estudos, setEstudos] = useState<Estudo[]>([]);
+  const [resumo, setResumo] = useState<Record<string, { t: Totais; m: Maturidade }>>({});
+  const [vplMelhor, setVplMelhor] = useState<{ vpl: number; tir: number | null } | null>(null);
+  const [carregado, setCarregado] = useState(false);
+
+  const projeto = projetos.find(p => p.id === id) ?? null;
+  const meus = useMemo(() => pxs.filter(x => x.projeto_id === id), [pxs, id]);
+
+  const carregar = useCallback(async () => {
+    if (!empresa) return;
+    const [cl, pj, px, rv, es] = await Promise.all([listarClientes(empresa.id), listarProjetos(empresa.id), listarPxs(empresa.id), revisoesDaEmpresa(empresa.id), listarEstudos(empresa.id)]);
+    const p = pj.find(x => x.id === id);
+    setProjetos(pj); setPxs(px); setRevs(rv); setEstudos(es.filter(e => e.projeto_id === id)); setCliente(cl.find(c => c.id === p?.cliente_id) ?? null);
+    setCarregado(true);
+  }, [empresa, id]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  // totais e maturidade de cada Mapa (revisão em edição) e VPL do melhor estudo
+  useEffect(() => {
+    const par = parametrosDe(id)?.p;
+    if (!par) return;
+    let vivo = true;
+    (async () => {
+      const pares = await Promise.all(meus.map(async x => {
+        const r = revs.find(v => v.px_id === x.id && !v.emitida_em);
+        if (!r) return null;
+        const itens = await listarItens(r.id), cols = new Set(x.colunas);
+        const res = new Map(itens.map(i => [i.id, calcular(i, par, cols)]));
+        return [x.id, { t: totais(itens, par, cols), m: calcularMaturidade(itens, res) }] as const;
+      }));
+      if (vivo) setResumo(Object.fromEntries(pares.filter((q): q is NonNullable<typeof q> => !!q)));
+      if (estudos.length) {
+        const tot = await totaisDosMapas(meus, revs, parametrosDe);
+        const rs = await Promise.all(estudos.map(async e => calcularEstudo(await entradaCompleta(e, tot, par))));
+        const melhor = rs.sort((a, b) => b.vpl - a.vpl)[0];
+        if (vivo) setVplMelhor({ vpl: melhor.vpl, tir: melhor.tir });
+      } else if (vivo) setVplMelhor(null);
+    })().catch(() => {});
+    return () => { vivo = false; };
+  }, [meus, revs, estudos, id, parametrosDe]);
+
+  // projeto aberto direto pelo link (ou criado agora): garante que os parâmetros dele estão carregados
+  const semParametros = !parametrosDe(id);
+  useEffect(() => { if (semParametros && carregado) recarregarParametros(); }, [semParametros, carregado]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!empresa) return null;
+  if (carregado && !projeto) return <div className="banner">Projeto não encontrado. <Link to="/">Voltar aos projetos</Link></div>;
+  if (!projeto) return <p className="note">Carregando…</p>;
+  const params = parametrosDe(id);
+  const irAba = (a: AbaProjeto) => ir(`/projeto/${id}${a === 'visao' ? '' : '/' + a}`);
+
+  return (
+    <div className="projeto-espaco">
+      <header className="projeto-cab">
+        <nav className="trilha" aria-label="Trilha">
+          <Link to="/">Projetos</Link>{cliente && <><span className="sep">›</span><Link to={`/?cliente=${cliente.id}`}>{cliente.nome}</Link></>}
+        </nav>
+        <h1>{projeto.nome}</h1>
+        <div className="estudo-chips">
+          <span className="chip estudo-tipo-chip">{projeto.fase || 'fase não informada'}{projeto.classe ? ` · Classe ${projeto.classe}` : ' · sem classe'}</span>
+          <span className="chip">{plural(meus.length, 'Mapa de Preços', 'Mapas de Preços')}</span>
+          <span className="chip">{plural(estudos.length, 'estudo', 'estudos')}</span>
+        </div>
+      </header>
+      <nav className="estudo-abas" role="tablist">
+        {ABAS.map(([k, n]) => <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'on' : ''} onClick={() => irAba(k)}>{n}</button>)}
+      </nav>
+      <div className="estudo-corpo">
+        {!params ? <p className="note">Carregando parâmetros…</p> : (
+          <>
+            {aba === 'visao' && <VisaoGeral projeto={projeto} projetos={projetos} pxs={meus} resumo={resumo} estudos={estudos} vpl={vplMelhor} podeEditar={podeEditar} onAba={irAba} onSalvo={carregar} />}
+            {aba === 'capex' && <AbaCapex projeto={projeto} pxs={meus} revs={revs} resumo={resumo} podeEditar={podeEditar} onMudou={carregar} />}
+            {aba === 'opex' && <EmConstrucao titulo="OpEx — custos de operação" texto="O montador de OpEx, nos moldes do montador de CapEx, é a próxima etapa. Por enquanto o OpEx é preenchido dentro de cada estudo, na aba Modelo de Negócio." />}
+            {aba === 'cronograma' && <EmConstrucao titulo="Cronograma — EAP e atividades" texto="O montador de cronograma, com EAP, atividades, dependências término-início e caminho crítico, é uma etapa seguinte. Ele vai alimentar o desembolso do CapEx e a data de partida." />}
+            {aba === 'bdi' && <Cadastro projeto={projeto} projetos={projetos} partes={['bdis']} podeEditar={podeEditar}><PaginaBdi projetoId={id} /></Cadastro>}
+            {aba === 'parametros' && <Cadastro projeto={projeto} projetos={projetos} partes={['moedas', 'tributos', 'fretes']} podeEditar={podeEditar}><Parametros projetoId={id} /></Cadastro>}
+            {aba === 'maturidade' && (
+              <Cadastro projeto={projeto} projetos={projetos} partes={['maturidade']} podeEditar={podeEditar}>
+                <FaseEClasse projeto={projeto} podeEditar={podeEditar} onSalvo={carregar} />
+                <PaginaMaturidade key={`${projeto.fase}|${projeto.classe}`} projetoId={id} />
+              </Cadastro>
+            )}
+            {aba === 'negocio' && <Viabilidade projetoId={id} />}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmConstrucao({ titulo, texto }: { titulo: string; texto: string }) {
+  return <section className="card estudo-bloco" style={{ maxWidth: 720 }}><h2>{titulo}</h2><p className="note">{texto}</p><span className="pill p-info">próxima etapa</span></section>;
+}
+
+/** Cabeçalho com o botão "Copiar de outro projeto" + a tela de cadastro. */
+function Cadastro({ projeto, projetos, partes, podeEditar, children }: {
+  projeto: Projeto; projetos: Projeto[]; partes: Parameters<typeof CopiarDeProjeto>[0]['partes']; podeEditar: boolean; children: React.ReactNode;
+}) {
+  const [copiar, setCopiar] = useState(false);
+  return (
+    <div className="stack">
+      {podeEditar && (
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn" onClick={() => setCopiar(true)}>Copiar de outro projeto…</button>
+        </div>
+      )}
+      {children}
+      {copiar && <CopiarDeProjeto destino={projeto} projetos={projetos} partes={partes} onFechar={() => setCopiar(false)} />}
+    </div>
+  );
+}
+
+function FaseEClasse({ projeto, podeEditar, onSalvo }: { projeto: Projeto; podeEditar: boolean; onSalvo: () => void }) {
+  const acao = useAcao();
+  const [fase, setFase] = useState(projeto.fase);
+  const [classe, setClasse] = useState<number | null>(projeto.classe);
+  useEffect(() => { setFase(projeto.fase); setClasse(projeto.classe); }, [projeto]);
+  const mudou = fase !== projeto.fase || classe !== projeto.classe;
+  return (
+    <section className="card estudo-bloco">
+      <h2>Fase e classe do projeto</h2>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <label className="fld" style={{ flex: 1 }}>Fase (texto livre)
+          <input className="in" value={fase} disabled={!podeEditar} maxLength={120} placeholder="ex.: FEL 2, Projeto Básico" onChange={e => setFase(e.target.value)} /></label>
+        <label className="fld">Classe AACE<SeletorClasse valor={classe} onMudar={setClasse} /></label>
+        {podeEditar && <button className="btn primary" disabled={!mudou}
+          onClick={async () => { if (await acao(() => atualizarProjeto(projeto.id, { fase, classe }), 'Projeto salvo.')) onSalvo(); }}>Salvar</button>}
+      </div>
+      {projeto.classe && <span className="note">Classe {projeto.classe}: maturidade do projeto {faixaTxt(CLASSES[projeto.classe].maturidade)} · meta de cotações firmes {faixaTxt(CLASSES[projeto.classe].meta)}.</span>}
+    </section>
+  );
+}
+
+function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, podeEditar, onAba, onSalvo }: {
+  projeto: Projeto; projetos: Projeto[]; pxs: Px[]; resumo: Record<string, { t: Totais; m: Maturidade }>; estudos: Estudo[];
+  vpl: { vpl: number; tir: number | null } | null; podeEditar: boolean; onAba: (a: AbaProjeto) => void; onSalvo: () => void;
+}) {
+  const [copiar, setCopiar] = useState<null | ('moedas' | 'tributos' | 'fretes' | 'bdis' | 'maturidade')[]>(null);
+  const itens = Object.values(resumo);
+  const capex = itens.reduce((s, r) => s + r.t.ger, 0);
+  const pend = itens.reduce((s, r) => s + r.t.inc + r.t.err, 0);
+  const firme = itens.reduce((s, r) => s + r.m.firme, 0), total = itens.reduce((s, r) => s + r.m.total, 0);
+  const pctFirme = total > 0 ? firme / total : null;
+  const ad = aderencia(pctFirme, projeto.classe);
+  const linha = (rot: string, qtd: string, aba: AbaProjeto, sit: React.ReactNode) => (
+    <tr><td><b>{rot}</b></td><td>{sit}</td><td className="num">{qtd}</td><td><button className="btn small primary" onClick={() => onAba(aba)}>Abrir</button></td></tr>
+  );
+  return (
+    <div className="stack">
+      <div className="kpis" style={{ background: 'none', border: 0, padding: 0 }}>
+        <div className="kpi moldura brl"><small>CapEx</small><b>{brlCurto(capex)}</b><span className="kpi-sub">{plural(pxs.length, 'Mapa de Preços', 'Mapas de Preços')}</span></div>
+        <div className="kpi moldura neutro"><small>Itens com pendência</small><b>{pend}</b><span className="kpi-sub">incompletos ou com erro</span></div>
+        <div className="kpi moldura usd"><small>Modelo de Negócio</small><b>{vpl ? brlCurto(vpl.vpl) : '—'}</b><span className="kpi-sub">{vpl ? `VPL · TIR ${vpl.tir === null ? '—' : nf(vpl.tir * 100, 1) + '%'}` : 'nenhum estudo ainda'}</span></div>
+        <div className={'kpi moldura maturidade ' + (ad ?? 'sem')}><small>Maturidade · {projeto.fase || 'fase não informada'}</small>
+          <b>{pctFirme === null ? '—' : `${pctTxt(pctFirme)} firme`}</b><span className="mat-selo">{ad ? ROTULO_ADERENCIA[ad] : projeto.classe ? 'sem valores' : 'informe a classe'}</span></div>
+      </div>
+      <div className="estudo-premissas">
+        <section className="card estudo-bloco">
+          <h2>Montadores deste projeto</h2>
+          <table className="t">
+            <thead><tr><th>Montador</th><th>Situação</th><th className="num">Itens</th><th /></tr></thead>
+            <tbody>
+              {linha('CapEx — Mapas de Preços', plural(pxs.length, 'Mapa', 'Mapas'), 'capex', <>{itens.reduce((s, r) => s + r.t.ok, 0)} ok · {pend} pendentes</>)}
+              {linha('OpEx — custos de operação', '—', 'opex', <span className="note">próxima etapa</span>)}
+              {linha('Cronograma — EAP', '—', 'cronograma', <span className="note">próxima etapa</span>)}
+              {linha('Modelo de Negócio', plural(estudos.length, 'estudo', 'estudos'), 'negocio', vpl ? <>VPL {brlCurto(vpl.vpl)}</> : <span className="note">sem estudos</span>)}
+            </tbody>
+          </table>
+        </section>
+        <section className="card estudo-bloco">
+          <h2>Configuração própria do projeto</h2>
+          <p className="note">Valem só para este projeto. Dá para <b>copiar de outro projeto</b> e depois ajustar à vontade — a cópia é independente.</p>
+          {([['BDI', ['bdis'], 'bdi'], ['Parâmetros', ['moedas', 'tributos', 'fretes'], 'parametros'], ['Maturidade', ['maturidade'], 'maturidade']] as const).map(([rot, partes, aba]) => (
+            <div key={rot} className="cfg-linha">
+              <button className="linkbtn" onClick={() => onAba(aba)}><b>{rot}</b></button>
+              <span className="spacer" />
+              {podeEditar && <button className="btn small" onClick={() => setCopiar([...partes])}>Copiar de outro projeto…</button>}
+            </div>
+          ))}
+          <span className="note">Projeto novo já nasce com uma cópia dos padrões da empresa.</span>
+        </section>
+      </div>
+      <EditarProjeto projeto={projeto} podeEditar={podeEditar} onSalvo={onSalvo} />
+      {copiar && <CopiarDeProjeto destino={projeto} projetos={projetos} partes={copiar} onFechar={() => setCopiar(null)} />}
+    </div>
+  );
+}
+
+function EditarProjeto({ projeto, podeEditar, onSalvo }: { projeto: Projeto; podeEditar: boolean; onSalvo: () => void }) {
+  const acao = useAcao();
+  const [nome, setNome] = useState(projeto.nome);
+  useEffect(() => setNome(projeto.nome), [projeto.nome]);
+  if (!podeEditar) return null;
+  return (
+    <section className="card estudo-bloco" style={{ maxWidth: 560 }}>
+      <h2>Nome do projeto</h2>
+      <div className="row"><input className="in" aria-label="Nome do projeto" value={nome} maxLength={120} onChange={e => setNome(e.target.value)} style={{ flex: 1 }} />
+        <button className="btn primary" disabled={!nome.trim() || nome === projeto.nome}
+          onClick={async () => { if (await acao(() => atualizarProjeto(projeto.id, { nome }), 'Projeto salvo.')) onSalvo(); }}>Salvar</button></div>
+    </section>
+  );
+}
+
+/** Aba CapEx: os Mapas de Preços do projeto. */
+function AbaCapex({ projeto, pxs, revs, resumo, podeEditar, onMudou }: {
+  projeto: Projeto; pxs: Px[]; revs: Revisao[]; resumo: Record<string, { t: Totais; m: Maturidade }>; podeEditar: boolean; onMudou: () => void;
+}) {
+  const acao = useAcao();
+  const ir = useNavigate();
+  const [novaPx, setNovaPx] = useState(false);
+  const [renomear, setRenomear] = useState<string | null>(null);
+  const [perguntar, setPerguntar] = useState<string | null>(null);
+  const revAtual = (pxId: string) => revs.filter(r => r.px_id === pxId).reduce((m, r) => Math.max(m, r.numero), 0);
+  return (
+    <div className="stack">
+      <div className="row"><h2 style={{ margin: 0 }}>Mapas de Preços (CapEx)</h2><span className="spacer" />
+        {podeEditar && <button className="btn primary" onClick={() => setNovaPx(true)}>Novo Mapa de Preços</button>}</div>
+      <div className="cards">
+        {pxs.map(x => {
+          const t = resumo[x.id]?.t;
+          return (
+            <article className="card px-card" key={x.id}>
+              {renomear === x.id
+                ? <RenomearPx compacto px={x} onCancelar={() => setRenomear(null)} onSalvo={() => { setRenomear(null); onMudou(); }} />
+                : <div><strong>{x.nome}</strong><div className="note mono">{x.codigo} · Rev {revAtual(x.id)}</div></div>}
+              <div className="tot">{t ? brlCurto(t.ger) : '—'}</div>
+              <div className="meta">
+                <span className="pill p-mut">{x.modelo_nome}</span>
+                {t && t.ok > 0 && <span className="pill p-ok"><i />{t.ok} ok</span>}
+                {t && t.inc > 0 && <span className="pill p-warn"><i />{t.inc} incompleta{t.inc === 1 ? '' : 's'}</span>}
+                {t && t.err > 0 && <span className="pill p-err"><i />{t.err} com erro</span>}
+                {t && !t.ok && !t.inc && !t.err && <span className="pill p-mut">Sem itens</span>}
+              </div>
+              {perguntar === 'x:' + x.id
+                ? <Confirmar msg={<>Excluir o Mapa <b>{x.codigo}</b> e todas as revisões dele?</>} sim="Excluir Mapa"
+                    onNao={() => setPerguntar(null)} onSim={async () => { setPerguntar(null); if (await acao(() => excluirPx(x.id), `Mapa ${x.codigo} excluído.`)) onMudou(); }} />
+                : <div className="row"><span className="note">Atualizada {dataHora(x.atualizado_em)}</span><span className="spacer" />
+                    {podeEditar && <button className="btn small" onClick={() => setRenomear(x.id)}>Renomear</button>}
+                    {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('x:' + x.id)}>Excluir</button>}
+                    <button className="btn small primary" onClick={() => ir(`/px/${x.id}`)}>{podeEditar ? 'Editar' : 'Abrir'}</button></div>}
+            </article>
+          );
+        })}
+        {!pxs.length && <span className="note">Nenhum Mapa neste projeto.</span>}
+      </div>
+      {novaPx && <NovaPx projetos={[projeto]} pxs={pxs} projetoInicial={projeto.id} onFechar={() => setNovaPx(false)} onCriada={id => ir(`/px/${id}`)} />}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 const num = t => parseFloat(t.replace(/[^\d,-]/g, '').replace(',', '.'));
 (async () => {
@@ -14,12 +15,12 @@ const num = t => parseFloat(t.replace(/[^\d,-]/g, '').replace(',', '.'));
     await p.getByPlaceholder('Nome da empresa').fill('Empresa Tributos'); await p.getByRole('button', { name: 'Criar', exact: true }).click();
     await p.getByRole('button', { name: '+ Novo cliente' }).click(); await p.getByPlaceholder('Nome do cliente').fill('Cliente T'); await p.getByRole('button', { name: 'Criar cliente' }).click();
     await p.getByRole('button', { name: 'Novo projeto' }).click(); await p.getByPlaceholder('Nome do projeto').fill('Projeto T'); await p.getByRole('button', { name: 'Criar projeto' }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-T-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Teste tributos');
     await p.getByRole('button', { name: 'Criar Mapa' }).click(); await p.locator('.px-cab', { hasText: 'PX-T-01' }).waitFor();
   });
   await passo('Parâmetros: 7 tributos padrão e criar CSLL 1% só para serviço', async () => {
-    await p.getByRole('link', { name: 'Parâmetros', exact: true }).click();
+    await U.aba(p, 'Parâmetros');
     await p.getByRole('heading', { name: 'Tributos' }).waitFor();
     for (const t of ['II', 'IPI', 'PIS', 'COFINS', 'ICMS', 'ISS', 'IRRF']) await p.getByRole('cell', { name: t, exact: true }).waitFor();
     if (await p.getByRole('heading', { name: /Pacotes de serviço|Alíquotas por regime/ }).count()) throw new Error('seções antigas ainda aparecem');
@@ -39,8 +40,8 @@ const num = t => parseFloat(t.replace(/[^\d,-]/g, '').replace(',', '.'));
     return cab;
   };
   await passo('inserir colunas ISS e CSLL na PX', async () => {
-    await p.getByRole('link', { name: 'Projetos', exact: true }).click();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await p.getByRole('button', { name: 'Gerenciar colunas' }).click();
     await p.locator('.side-panel').getByLabel('ISS (R$)').first().check(); await p.getByText('Coluna inserida.').waitFor();
     await p.locator('.side-panel').getByLabel('CSLL (R$)').first().check(); await p.waitForTimeout(600);

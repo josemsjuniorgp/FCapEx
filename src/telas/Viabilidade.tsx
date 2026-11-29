@@ -10,8 +10,8 @@ import { calcularEstudo, normalizarPremissas, PREMISSAS_PADRAO, CAPEX_PADRAO, ty
 import { entradaCompleta, totaisDosMapas } from './estudoDados';
 
 /** Página Viabilidade: estudos de todos os projetos (VPL, TIR, payback) e criação de um estudo novo. */
-export function Viabilidade() {
-  const { empresa, parametros, podeEditar } = useSessao();
+export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
+  const { empresa, parametrosDe, podeEditar } = useSessao();
   const ir = useNavigate();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
@@ -22,28 +22,31 @@ export function Viabilidade() {
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
-    if (!empresa || !parametros) return;
+    if (!empresa || !parametrosDe(null)) return;
     let vivo = true;
     (async () => {
       const [c, p, x, e, r] = await Promise.all([listarClientes(empresa.id), listarProjetos(empresa.id), listarPxs(empresa.id), listarEstudos(empresa.id), revisoesDaEmpresa(empresa.id)]);
       if (!vivo) return;
       setClientes(c); setProjetos(p); setPxs(x); setEstudos(e); setCarregando(false);
       const usados = x.filter(px => e.some(s => (s.capex?.mapas ?? []).includes(px.id)));
-      const tot = await totaisDosMapas(usados, r, parametros);
-      const pares = await Promise.all(e.map(async s => [s.id, calcularEstudo(await entradaCompleta(s, tot, parametros))] as const));
-      if (vivo) setRes(Object.fromEntries(pares));
+      const tot = await totaisDosMapas(usados, r, parametrosDe);
+      const pares = await Promise.all(e.map(async s => {
+        const p = parametrosDe(s.projeto_id)?.p;
+        return p ? [s.id, calcularEstudo(await entradaCompleta(s, tot, p))] as const : null;
+      }));
+      if (vivo) setRes(Object.fromEntries(pares.filter((x): x is NonNullable<typeof x> => !!x)));
     })().catch(() => setCarregando(false));
     return () => { vivo = false; };
-  }, [empresa, parametros]);
+  }, [empresa, parametrosDe]);
 
   const grupos = useMemo(() => clientes.map(c => ({
-    c, projs: projetos.filter(p => p.cliente_id === c.id).map(p => ({ p, lista: estudos.filter(e => e.projeto_id === p.id) })).filter(g => g.lista.length),
-  })).filter(g => g.projs.length), [clientes, projetos, estudos]);
+    c, projs: projetos.filter(p => p.cliente_id === c.id && (!projetoId || p.id === projetoId)).map(p => ({ p, lista: estudos.filter(e => e.projeto_id === p.id) })).filter(g => g.lista.length),
+  })).filter(g => g.projs.length), [clientes, projetos, estudos, projetoId]);
 
   if (!empresa) return null;
   return (
     <div className="stack" style={{ maxWidth: 1180 }}>
-      <div className="row"><h1>Viabilidade</h1><span className="spacer" />
+      <div className="row">{projetoId ? <h2 style={{ margin: 0 }}>Estudos de Modelo de Negócio deste projeto</h2> : <h1>Modelo de Negócio</h1>}<span className="spacer" />
         {podeEditar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!projetos.length}
           title={projetos.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}</div>
       <p className="note" style={{ maxWidth: 860 }}>
@@ -82,17 +85,17 @@ export function Viabilidade() {
           ))}
         </section>
       ))}
-      {novo && <NovoEstudo clientes={clientes} projetos={projetos} pxs={pxs} onFechar={() => setNovo(false)} onCriado={id => ir(`/estudo/${id}`)} />}
+      {novo && <NovoEstudo clientes={clientes} projetos={projetos} pxs={pxs} projetoInicial={projetoId} onFechar={() => setNovo(false)} onCriado={id => ir(`/estudo/${id}`)} />}
     </div>
   );
 }
 
-function NovoEstudo({ clientes, projetos, pxs, onFechar, onCriado }: {
-  clientes: Cliente[]; projetos: Projeto[]; pxs: Px[]; onFechar: () => void; onCriado: (id: string) => void;
+function NovoEstudo({ clientes, projetos, pxs, projetoInicial, onFechar, onCriado }: {
+  clientes: Cliente[]; projetos: Projeto[]; pxs: Px[]; projetoInicial?: string; onFechar: () => void; onCriado: (id: string) => void;
 }) {
   const { empresa } = useSessao();
   const acao = useAcao();
-  const [projeto, setProjeto] = useState(projetos[0]?.id ?? '');
+  const [projeto, setProjeto] = useState(projetoInicial ?? projetos[0]?.id ?? '');
   const [nome, setNome] = useState('Alternativa A');
   const [tipo, setTipo] = useState<TipoEstudo>('receita');
   const mapas = pxs.filter(x => x.projeto_id === projeto);

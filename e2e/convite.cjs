@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173', MP = 'http://127.0.0.1:54324/api/v1';
 const sufixo = Date.now(), alice = `alice${sufixo}@teste.dev`, bob = `bob${sufixo}@teste.dev`;
 async function email(para, assunto) {

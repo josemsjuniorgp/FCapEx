@@ -11,8 +11,8 @@ import {
 } from '../dominio/maturidade';
 
 /** Página Maturidade: todas as PX com % de preço firme × meta da classe AACE, e o detalhe da PX escolhida. */
-export function PaginaMaturidade() {
-  const { empresa, parametros } = useSessao();
+export function PaginaMaturidade({ projetoId }: { projetoId?: string } = {}) {
+  const { empresa, parametrosDe } = useSessao();
   const [qs, setQs] = useSearchParams();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
@@ -21,7 +21,7 @@ export function PaginaMaturidade() {
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
-    if (!empresa || !parametros) return;
+    if (!empresa || !parametrosDe(null)) return;
     let vivo = true;
     (async () => {
       const [c, p, x, r] = await Promise.all([listarClientes(empresa.id), listarProjetos(empresa.id), listarPxs(empresa.id), revisoesDaEmpresa(empresa.id)]);
@@ -31,36 +31,38 @@ export function PaginaMaturidade() {
         const rev = r.find(v => v.px_id === px.id && !v.emitida_em);
         const itens = rev ? await listarItens(rev.id) : [];
         const cols = new Set(px.colunas);
+        const parametros = parametrosDe(px.projeto_id)?.p;
+        if (!parametros) return [px.id, calcularMaturidade([], new Map())] as const;
         const res = new Map(itens.map(i => [i.id, calcular(i, parametros, cols)]));
         return [px.id, calcularMaturidade(itens, res)] as const;
       }));
       if (vivo) { setMats(Object.fromEntries(pares)); setCarregando(false); }
     })().catch(() => setCarregando(false));
     return () => { vivo = false; };
-  }, [empresa, parametros]);
+  }, [empresa, parametrosDe]);
 
   const sel = qs.get('px');
   const pxSel = pxs.find(x => x.id === sel);
   const projSel = projetos.find(p => p.id === pxSel?.projeto_id);
   const grupos = useMemo(() => clientes.map(c => ({
-    c, projs: projetos.filter(p => p.cliente_id === c.id).map(p => ({ p, lista: pxs.filter(x => x.projeto_id === p.id) })).filter(g => g.lista.length),
-  })).filter(g => g.projs.length), [clientes, projetos, pxs]);
+    c, projs: projetos.filter(p => p.cliente_id === c.id && (!projetoId || p.id === projetoId)).map(p => ({ p, lista: pxs.filter(x => x.projeto_id === p.id) })).filter(g => g.lista.length),
+  })).filter(g => g.projs.length), [clientes, projetos, pxs, projetoId]);
 
   if (!empresa) return null;
   return (
     <div className="stack" style={{ maxWidth: 1180 }}>
-      <h1>Maturidade</h1>
+      {projetoId ? <h2>Maturidade dos Mapas deste projeto</h2> : <h1>Maturidade</h1>}
       <p className="note" style={{ maxWidth: 860 }}>
         Maturidade = parte do <b>Total geral</b> do Mapa com <b>preço firme</b> (contrato ou pedido de compra emitido, ou cotação firme
         de fornecedor), comparada com a meta de cotações firmes da <b>classe AACE</b> do projeto. A origem do preço é escolhida em cada
-        linha do Mapa (coluna "Origem do preço"); a classe e a fase ficam no cadastro do projeto ("Editar projeto").
+        linha do Mapa (coluna "Origem do preço"); a classe e a fase ficam na aba Maturidade do projeto.
       </p>
 
       {pxSel && mats[pxSel.id] && <CartaoMaturidade px={pxSel} projeto={projSel} m={mats[pxSel.id]} onFechar={() => setQs({})} />}
 
       <div className="mat-lado">
         <section className="card mat-lista">
-          <h2>Mapas de Preços da empresa</h2>
+          <h2>{projetoId ? 'Mapas de Preços do projeto' : 'Mapas de Preços da empresa'}</h2>
           {carregando && <p className="note">Calculando…</p>}
           {!carregando && !grupos.length && <Vazio>Nenhum Mapa de Preços cadastrado ainda.</Vazio>}
           {grupos.map(({ c, projs }) => (
@@ -126,7 +128,7 @@ function CartaoMaturidade({ px, projeto, m, onFechar }: { px: Px; projeto?: Proj
           <h2>{projeto?.fase || 'Fase não informada'}{classe ? ` · Classe ${classe} (AACE)` : ''}</h2>
           <span className="note">{classe
             ? <>maturidade do projeto {faixaTxt(CLASSES[classe].maturidade)} · meta de cotações firmes <b>{faixaTxt(CLASSES[classe].meta)}</b></>
-            : <>Informe a classe AACE do projeto em Projetos → "Editar projeto" para comparar com a meta.</>}</span>
+            : <>Informe a classe AACE na aba Maturidade do projeto para comparar com a meta.</>}</span>
         </div>
         <span className={'mat-st ' + (ad ?? '')}>{ad ? ROTULO_ADERENCIA[ad] : classe ? 'sem valores' : 'sem classe'}</span>
       </div>

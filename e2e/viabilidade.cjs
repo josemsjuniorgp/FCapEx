@@ -1,6 +1,7 @@
 // Viabilidade: novo estudo, premissas, CapEx, receitas, OpEx → VPL/TIR/payback iguais ao exemplo da britagem;
 // resultados (gráficos e tabela), cenários, comparação de alternativas, lista e Excel.
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const ExcelJS = require('exceljs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
@@ -21,12 +22,12 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('heading', { name: 'Unidade de Britagem' }).waitFor();
   });
   await passo('menu Viabilidade e novo estudo "com receita"', async () => {
-    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Viabilidade' }).click();
+    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Modelo de Negócio' }).click();
     await p.getByText('Nenhum estudo ainda.').waitFor();
     await p.getByRole('button', { name: 'Novo estudo' }).click();
     await p.getByLabel('Nome da alternativa').fill('Britagem nova');
     await p.getByRole('button', { name: 'Criar estudo' }).click();
-    await p.locator('.px-cab', { hasText: 'Estudo de Viabilidade · Britagem nova' }).waitFor();
+    await p.locator('.px-cab', { hasText: 'Modelo de Negócio · Britagem nova' }).waitFor();
     const abas = (await p.locator('.estudo-abas button').allInnerTexts()).join('|');
     if (abas !== 'Premissas|CapEx|OpEx|Receitas|Resultados|Risco e cenários|Relatório') throw new Error('abas: ' + abas);
   });
@@ -93,7 +94,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('tab', { name: 'Risco e cenários' }).click();
     const cards = (await p.locator('.estudo-cenario').allInnerTexts()).map(x => x.replace(/\s+/g, ' '));
     if (cards.length !== 3 || !cards[1].includes('R$ 28,8 mi')) throw new Error('cenários: ' + cards.join(' | '));
-    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Viabilidade' }).click();
+    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Modelo de Negócio' }).click();
     await p.getByRole('button', { name: 'Novo estudo' }).click();
     await p.getByLabel('Nome da alternativa').fill('Reformar atual');
     await p.getByRole('button', { name: 'Criar estudo' }).click();
@@ -102,7 +103,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.locator('table th', { hasText: 'Britagem nova' }).waitFor();
   });
   await passo('lista de estudos com VPL e Excel do estudo', async () => {
-    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Viabilidade' }).click();
+    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Modelo de Negócio' }).click();
     await p.locator('.estudo-lista tr', { hasText: 'Britagem nova' }).getByText('R$ 28,82 mi').waitFor();
     await p.locator('.estudo-lista tr', { hasText: 'Britagem nova' }).getByRole('button', { name: 'Abrir' }).click();
     await p.getByRole('tab', { name: 'Relatório' }).click();

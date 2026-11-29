@@ -10,8 +10,9 @@ import type { Parametros } from '../dominio/tipos';
 export function Comparar() {
   const { id = '' } = useParams();
   const [qs] = useSearchParams();
-  const { parametros } = useSessao();
+  const { parametrosDe } = useSessao();
   const [px, setPx] = useState<Px | null>(null);
+  const parametros = px ? parametrosDe(px.projeto_id)?.p ?? null : null;
   const [revs, setRevs] = useState<Revisao[]>([]);
   const [de, setDe] = useState<number | null>(null);
   const [para, setPara] = useState<number | null>(null);

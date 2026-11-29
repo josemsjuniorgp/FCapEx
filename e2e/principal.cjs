@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2];
 (async () => {
   const b = await chromium.launch();
@@ -41,8 +42,8 @@ const S = process.argv[2];
     await p.screenshot({ path: `${S}/shots/2-biblioteca.png` });
   });
   await passo('criar PX', async () => {
-    await p.getByRole('link', { name: 'Projetos' }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
+    await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-0001');
     await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Estimativa classe 3');
     await p.getByRole('button', { name: 'Criar Mapa' }).click();
@@ -53,7 +54,7 @@ const S = process.argv[2];
     await trilha.getByText('Planta Piloto').waitFor();
     await trilha.getByRole('link', { name: 'Siderúrgica Exemplo' }).click();
     await p.getByRole('heading', { name: 'Siderúrgica Exemplo' }).waitFor();
-    await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await p.locator('.px-cab').getByText('Rev 0 · em edição').waitFor();
     await p.screenshot({ path: `${S}/shots/15-cabecalho.png` });
   });
@@ -176,11 +177,11 @@ const S = process.argv[2];
     await p.screenshot({ path: `${S}/shots/5-comparar.png` });
   });
   await passo('parâmetros por empresa', async () => {
-    await p.getByRole('link', { name: 'Parâmetros' }).click();
+    await U.aba(p, 'Parâmetros');
     await p.getByRole('cell', { name: 'COFINS', exact: true }).waitFor();
     await p.screenshot({ path: `${S}/shots/6-parametros.png` });
   });
-  await p.getByRole('link', { name: 'Projetos' }).click();
+  await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();
   await p.getByText('Estimativa classe 3').waitFor();
   await p.waitForTimeout(800);
   await p.screenshot({ path: `${S}/shots/1-projetos.png` });

@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
@@ -18,7 +19,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByPlaceholder('Nome da empresa').fill('Empresa Larguras'); await p.getByRole('button', { name: 'Criar', exact: true }).click();
     await p.getByRole('button', { name: '+ Novo cliente' }).click(); await p.getByPlaceholder('Nome do cliente').fill('C'); await p.getByRole('button', { name: 'Criar cliente' }).click();
     await p.getByRole('button', { name: 'Novo projeto' }).click(); await p.getByPlaceholder('Nome do projeto').fill('P'); await p.getByRole('button', { name: 'Criar projeto' }).click();
-    await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click(); await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-L-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Larguras');
+    await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click(); await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-L-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Larguras');
     await p.getByRole('button', { name: 'Criar Mapa' }).click(); await p.locator('.px-cab', { hasText: 'PX-L-01' }).waitFor();
     await p.getByRole('button', { name: 'Inserir item' }).click();
     linha = p.locator('table.grid tbody tr').first(); await linha.waitFor(); await lerCab();

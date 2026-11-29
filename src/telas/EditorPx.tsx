@@ -24,11 +24,15 @@ const ROT_CHECK = { OK: 'OK', INCOMPLETO: 'Incompleto', ERRO: 'Erro de classific
 
 export function EditorPx() {
   const { id = '' } = useParams();
-  const { empresa, parametros, moedas, podeEditar, ehAdmin } = useSessao();
+  const { empresa, parametrosDe, podeEditar } = useSessao();
   const acao = useAcao();
   const avisar = useAviso();
   const ir = useNavigate();
   const [px, setPx] = useState<Px | null>(null);
+  // parâmetros (moedas, tributos, fretes, BDIs) do PROJETO desta PX
+  const par = px ? parametrosDe(px.projeto_id) : null;
+  const parametros = par?.p ?? null;
+  const moedas = par?.moedas ?? [];
   const [revs, setRevs] = useState<Revisao[]>([]);
   const [itens, setItens] = useState<ItemPos[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
@@ -306,14 +310,14 @@ export function EditorPx() {
   return (
     <div id="pxEdit">
       <header className="px-cab">
-        <button className="voltar" title="Voltar para Projetos" aria-label="Voltar para Projetos" onClick={() => ir(cliente ? `/?cliente=${cliente.id}` : '/')}>
+        <button className="voltar" title="Voltar ao CapEx do projeto" aria-label="Voltar ao CapEx do projeto" onClick={() => ir(projeto ? `/projeto/${projeto.id}/capex` : '/')}>
           <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
         </button>
         <div className="px-cab-txt">
           <nav className="trilha" aria-label="Trilha">
             <Link to="/">Projetos</Link>
             {cliente && <><span className="sep">›</span><Link to={`/?cliente=${cliente.id}`}>{cliente.nome}</Link></>}
-            {projeto && <><span className="sep">›</span><span className="atual">{projeto.nome}</span></>}
+            {projeto && <><span className="sep">›</span><Link to={`/projeto/${projeto.id}`}>{projeto.nome}</Link><span className="sep">›</span><Link to={`/projeto/${projeto.id}/capex`} className="atual">CapEx</Link></>}
           </nav>
           {editandoCab ? (
             <RenomearPx px={px} onCancelar={() => setEditandoCab(false)} onSalvo={() => { setEditandoCab(false); carregar(); }} />
@@ -349,7 +353,7 @@ export function EditorPx() {
         {(() => {
           const ad = aderencia(mat.pct, projeto?.classe);
           return (
-            <Link to={`/maturidade?px=${px.id}`} className={'kpi moldura maturidade ' + (ad ?? 'sem')} title="Ver a maturidade em detalhe">
+            <Link to={`/projeto/${px.projeto_id}/maturidade?px=${px.id}`} className={'kpi moldura maturidade ' + (ad ?? 'sem')} title="Ver a maturidade em detalhe">
               <small>Maturidade · {projeto?.fase || 'fase não informada'}{projeto?.classe ? ` · Classe ${projeto.classe}` : ''}</small>
               <span className="mat-kpi-linha"><b>{mat.pct === null ? '—' : `${pctTxt(mat.pct)} firme`}</b>
                 <span className="mat-selo">{ad ? ROTULO_ADERENCIA[ad] : projeto?.classe ? 'sem valores' : 'informe a classe'}</span></span>
@@ -371,8 +375,8 @@ export function EditorPx() {
             </span>
           ))}
           {!moedas.some(m => m.codigo !== 'BRL') && <span className="note">só Real (R$)</span>}
-          {ehAdmin && (
-            <Link to="/parametros" className="cambio-editar" title="Editar câmbio em Parâmetros">
+          {podeEditar && (
+            <Link to={`/projeto/${px.projeto_id}/parametros`} className="cambio-editar" title="Editar câmbio nos Parâmetros do projeto">
               <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>Editar câmbio
             </Link>
           )}
@@ -555,7 +559,7 @@ export function EditorPx() {
         <ExcluirPq itens={itens} res={res} onFechar={() => setExcluirPq(false)} onExcluir={excluirPqs} />
       )}
       {importar && revAtual && empresa && (
-        <ImportarPq empresaId={empresa.id} revisaoId={revAtual.id} modelo={modelo} itens={itens}
+        <ImportarPq empresaId={empresa.id} revisaoId={revAtual.id} modelo={modelo} itens={itens} bdis={parametros.bdis}
           onFechar={() => setImportar(false)} onImportado={importado} />
       )}
     </div>
