@@ -1,0 +1,30 @@
+/**
+ * Termos de Uso e Política de Privacidade: versão vigente e dados do responsável.
+ * Os campos "PENDENTE" aparecem destacados nas páginas até serem preenchidos aqui (CNPJ, endereço, encarregado, foro).
+ * Ao mudar o texto de forma relevante, troque `VERSAO_TERMOS`: o aceite de cada conta guarda a versão aceita.
+ */
+export const VERSAO_TERMOS = '2026-11-30';
+export const PENDENTE = '[a preencher]';
+
+export const RESPONSAVEL = {
+  razaoSocial: PENDENTE,        // razão social da empresa que opera o FCapEx
+  cnpj: PENDENTE,
+  endereco: PENDENTE,
+  emailContato: PENDENTE,       // atendimento e suporte
+  emailPrivacidade: PENDENTE,   // encarregado pelo tratamento de dados pessoais (LGPD)
+  encarregado: PENDENTE,        // nome do encarregado
+  foro: PENDENTE,               // comarca para eventuais disputas
+};
+
+/** Metadados gravados na conta ao criar o cadastro: qual versão dos Termos foi aceita e quando. */
+export const metadadosAceite = (agora: Date = new Date()) => ({ termos_versao: VERSAO_TERMOS, termos_aceito_em: agora.toISOString() });
+
+/** "2026-11-30" → "30 de novembro de 2026". */
+export function dataPorExtenso(iso: string): string {
+  const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const [a, m, d] = iso.split('-').map(Number);
+  return `${d} de ${meses[m - 1]} de ${a}`;
+}
+
+/** Campos do responsável que ainda estão pendentes (para avisar antes de publicar de verdade). */
+export const camposPendentes = () => Object.entries(RESPONSAVEL).filter(([, v]) => v === PENDENTE).map(([k]) => k);

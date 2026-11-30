@@ -11,6 +11,7 @@ import { EditorPx } from './telas/EditorPx';
 import { Empresas } from './telas/Empresas';
 import { Entrar } from './telas/Entrar';
 import { Equipe } from './telas/Equipe';
+import { Privacidade, Termos } from './telas/Legal';
 import { Padroes } from './telas/Padroes';
 import { ProjetoEspaco } from './telas/ProjetoEspaco';
 import { Projetos } from './telas/Projetos';
@@ -26,6 +27,9 @@ const MENU: [string, string, string][] = [
 function Shell() {
   const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha } = useSessao();
   const local = useLocation();
+  // documentos legais: públicos, abrem com ou sem login
+  if (local.pathname === '/termos') return <Termos />;
+  if (local.pathname === '/privacidade') return <Privacidade />;
   if (carregando) return <p className="note" style={{ padding: 20 }}>Carregando…</p>;
   if (!sessao) return <Entrar />;
   if (definirSenha) return <DefinirSenha />;
@@ -50,6 +54,7 @@ function Shell() {
             {empresas.length > 1 && <button onClick={() => escolherEmpresa(null)}>Trocar empresa</button>}
             <button onClick={sair}>Sair</button>
           </div>
+          <div className="rodape-legal"><a href="/termos" target="_blank" rel="noopener">Termos de Uso</a><span>·</span><a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></div>
         </div>
       </nav>
       <main className="main">

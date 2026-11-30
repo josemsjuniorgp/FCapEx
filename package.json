@@ -13,6 +13,7 @@
     "test:e2e": "bash e2e/rodar.sh"
   },
   "dependencies": {
+    "@sentry/browser": "^11.21.0",
     "@supabase/supabase-js": "^2.119.2",
     "exceljs": "^4.4.0",
     "react": "^19.3.1",

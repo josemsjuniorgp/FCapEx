@@ -733,3 +733,20 @@ table.ct-rk{border-collapse:collapse;width:100%;font-size:12.5px}
 .lt-marca{position:absolute;top:62px;font-size:11.5px;white-space:nowrap}.lt-marca b{display:block}
 .aviso-transicao{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:12.5px;margin:8px 0}
 table.estudo-comp td{padding:6px 4px;border-bottom:1px solid var(--line)}
+
+/* ---------- Termos de Uso e Política de Privacidade ---------- */
+.legal{max-width:820px;margin:0 auto;padding:28px 22px 60px}
+.legal-topo{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.legal h1{font-size:26px;margin:6px 0 4px}
+.legal h2{font-size:17px;margin:26px 0 6px;color:var(--ink)}
+.legal p,.legal li{line-height:1.6;color:var(--ink)}
+.legal ul{padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.legal .meta{color:var(--muted);font-size:13px}
+.legal-aviso{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:13px;margin:12px 0}
+.legal-pendente{background:var(--warn-soft);color:var(--warn);border-radius:4px;padding:0 4px;font-weight:600;white-space:nowrap}
+.legal-nav{display:flex;gap:14px;margin-top:30px;padding-top:14px;border-top:1px solid var(--line)}
+.aceite{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted);line-height:1.4}
+.aceite input{margin-top:2px}
+.rodape-legal{display:flex;gap:10px;justify-content:center;font-size:12px;color:var(--muted);padding:4px 0}
+.rodape-legal a{color:var(--muted)}
+.legal-nav a{color:var(--accent)}

@@ -13,6 +13,7 @@ const S = process.argv[2];
   await passo('criar conta', async () => {
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(email); await p.getByLabel('Senha').fill('senha-teste-123');
+    await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();
     await p.getByText('Cadastre sua empresa').waitFor();
   });

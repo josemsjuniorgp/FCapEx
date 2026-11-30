@@ -11,6 +11,7 @@ const num = t => parseFloat(t.replace(/[^\d,-]/g, '').replace(',', '.'));
     await p.goto(SITE);
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`trib${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
+    await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();
     await p.getByPlaceholder('Nome da empresa').fill('Empresa Tributos'); await p.getByRole('button', { name: 'Criar', exact: true }).click();
     await p.getByRole('button', { name: '+ Novo cliente' }).click(); await p.getByPlaceholder('Nome do cliente').fill('Cliente T'); await p.getByRole('button', { name: 'Criar cliente' }).click();

@@ -25,6 +25,16 @@ Atualizado em 25/11/2026. O protótipo original (HTML único) está em `prototip
 (`supabase/functions/convidar`) são aplicadas no Supabase à parte. Quando uma migração **remove**
 algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o site, depois remove).
 
+### Fase 1 do plano comercial (fundação técnica)
+- **Termos de Uso e Política de Privacidade:** páginas públicas `/termos` e `/privacidade` (`src/telas/Legal.tsx`, dados em `src/dominio/legal.ts`).
+  Rascunho em revisão jurídica: razão social, CNPJ, endereço, encarregado, e-mails e foro estão como `[a preencher]` (destacados) até
+  preencher `RESPONSAVEL`. Cadastro exige "Li e aceito"; o aceite grava `termos_versao` e `termos_aceito_em` nos metadados da conta
+  (mude `VERSAO_TERMOS` ao alterar o texto de forma relevante). O texto diz que o banco fica em São Paulo: só publicar depois da migração.
+- **Monitoramento de erros** (`src/app/monitoramento.ts`): Sentry, só liga com `VITE_SENTRY_DSN` (chunk separado, carregado sob demanda).
+  Coleta de usuário, cookies, cabeçalhos, corpos e parâmetros desligada; trilha de cliques desligada; `limparEvento` é a segunda camada.
+  `VITE_AMBIENTE` nomeia o ambiente (producao/homologacao). `ErroGeral` mostra uma tela amigável se uma tela quebrar.
+- Falta (depende de contas): Supabase Pro e banco em São Paulo, Vercel Pro, `app.fcapex.com.br`, projeto de testes, conta no Sentry.
+
 ## Arquitetura
 - `src/dominio/` — regras puras, testadas: `calculo.ts` (cálculo e Check), `colunas.ts`, `pq.ts` (leitura de PQ),
   `excel.ts` (ExcelJS sob demanda), `exportar.ts` (Excel profissional), `normalizacao.ts`.
@@ -209,9 +219,9 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 15 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 16 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
-Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
+Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, legal, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 
 ## Plano comercial (em pausa, retomar depois)
 Documento com o checklist completo (fases 0 a 5, decisões, preços, custos):
