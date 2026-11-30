@@ -678,3 +678,58 @@ table.cg tr.pac .ico{color:inherit}
 .cg-res span{display:block;color:var(--muted);font-size:11.5px}
 .cg-res b{font-size:15px;font-variant-numeric:tabular-nums}
 .cg-res b.c{color:var(--err)}
+
+/* ---------- Carteira de estudos ---------- */
+.ct-duas{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+@media (max-width:1200px){.ct-duas{grid-template-columns:1fr}}
+.ct-orc{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start;margin-top:8px}
+@media (max-width:1000px){.ct-orc{grid-template-columns:1fr}}
+.ct-t{width:100%;border-collapse:collapse}
+.ct-t th{font-size:11.5px;color:var(--muted);font-weight:600;text-align:right;padding:4px 8px;border-bottom:1px solid var(--line)}
+.ct-t th:first-child,.ct-t td:first-child{text-align:left}
+.ct-t td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.ct-t tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+.ct-t td.n{text-align:right}.ct-t td.neg{color:var(--err);font-weight:600}.ct-t td.bom{color:var(--ok)}
+.ct-in{width:96px;text-align:right}
+.ct-regras{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.ct-sug{border-color:#b9dcdf;background:var(--accent-soft)}
+.ct-troca{display:grid;grid-template-columns:54px 1fr;gap:6px 8px;margin:8px 0}
+.ct-troca b.s{color:var(--err)}.ct-troca b.e{color:var(--ok)}
+.ct-graf .gl{stroke:var(--line)}
+.ct-graf .tx{fill:var(--muted);font-size:12.5px}
+.ct-graf .ta{fill:var(--ink);font-size:13.5px;font-weight:600}
+.ct-graf .tb{fill:#fff;font-size:12.5px;font-weight:600}
+.ct-graf .tf{fill:var(--err);font-size:11.5px}
+.ct-graf .to{fill:var(--ink);font-size:13px;font-weight:600}
+.ct-graf .orc{stroke:var(--ink);stroke-width:2;stroke-dasharray:6 3}
+.ct-graf .fantasma{fill:none;stroke:var(--err);stroke-dasharray:4 3}
+.ct-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.ct-leg span{display:inline-flex;gap:5px;align-items:center}
+.ct-leg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.ct-leg i.fant{border:1px dashed var(--err);background:var(--surface)}
+.ct-rank{padding:0;overflow:hidden}
+table.ct-rk{border-collapse:collapse;width:100%;font-size:12.5px}
+.ct-rk thead th{padding:0 8px;height:30px;font-size:11.5px;white-space:nowrap;font-weight:600}
+.ct-rk thead tr.g th{background:var(--cab-g);color:var(--cab-g-ink);text-align:center;border-left:1px solid var(--cab-g-sep)}
+.ct-rk thead tr.h th{background:var(--cab-h);color:var(--cab-h-ink);text-align:center;border-left:1px solid var(--cab-h-sep)}
+.ct-rk tbody td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+.ct-rk tbody td.n{text-align:right;font-variant-numeric:tabular-nums}.ct-rk tbody td.c{text-align:center}.ct-rk td.neg,.ct-rk b.neg{color:var(--err)}
+.ct-rk tbody tr.fin td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
+.ct-rk tbody tr.fora td{color:var(--muted)}
+.ct-rk tbody tr.total td{background:var(--calc);font-weight:600}
+.ct-rk-n{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;align-items:center;justify-content:center;font-size:11.5px}
+.fora .ct-rk-n{background:var(--calc);color:var(--muted)}
+.ct-ilbar{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+.ct-ilbar .b{display:inline-block;height:8px;border-radius:3px;background:var(--accent)}
+.fora .ct-ilbar .b{background:#9aa9b5}
+.ct-sel{border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--surface);color:var(--ink);font-size:12px}
+.kpi.moldura.aviso::before{background:var(--warn)}.kpi.moldura.aviso b{color:var(--warn)}
+
+/* ---------- Estudo: linha do tempo e partida no meio do ano ---------- */
+.lt{position:relative;height:96px;margin:10px 4px 4px}
+.lt-ano{position:absolute;top:0;height:96px;border-left:1px dashed var(--line);color:var(--muted);font-size:11px;padding:2px 6px;white-space:nowrap}
+.lt-faixa{position:absolute;top:30px;height:26px;border-radius:5px;color:#fff;font-weight:600;font-size:12px;display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden}
+.lt-faixa.obra{background:var(--accent)}.lt-faixa.oper{background:var(--ok)}
+.lt-marca{position:absolute;top:62px;font-size:11.5px;white-space:nowrap}.lt-marca b{display:block}
+.aviso-transicao{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:12.5px;margin:8px 0}
+table.estudo-comp td{padding:6px 4px;border-bottom:1px solid var(--line)}

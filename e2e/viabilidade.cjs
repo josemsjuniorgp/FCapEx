@@ -104,8 +104,11 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   });
   await passo('lista de estudos com VPL e Excel do estudo', async () => {
     await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Modelo de Negócio' }).click();
-    await p.locator('.estudo-lista tr', { hasText: 'Britagem nova' }).getByText('R$ 28,82 mi').waitFor();
-    await p.locator('.estudo-lista tr', { hasText: 'Britagem nova' }).getByRole('button', { name: 'Abrir' }).click();
+    // o menu Modelo de Negócio é a Carteira: o estudo aparece no ranking com VPL e índice de lucratividade (VPL ÷ VP do CapEx)
+    const linha = p.locator('.ct-rk tbody tr', { hasText: 'Britagem nova' });
+    await linha.getByText('28,8', { exact: true }).waitFor();
+    await linha.getByText('0,71', { exact: true }).waitFor();
+    await linha.getByRole('button', { name: 'Abrir Britagem nova' }).click();
     await p.getByRole('tab', { name: 'Relatório' }).click();
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar Excel' }).click()]);
     if (dl.suggestedFilename() !== 'Viabilidade_Britagem nova.xlsx') throw new Error('arquivo: ' + dl.suggestedFilename());

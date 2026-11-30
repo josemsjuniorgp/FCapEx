@@ -10,12 +10,12 @@ import {
 } from '../dados/api';
 import { parseNum } from '../dominio/normalizacao';
 import {
-  calcularEstudo, cenario, normalizarCapex, normalizarOpex, normalizarPremissas, opexAnualBase, tornado,
+  calcularEstudo, capexIniPorAno, cenario, indiceLucratividade, normalizarCapex, normalizarOpex, normalizarPremissas, opexAnualBase, tornado,
   type AjusteCenario, type CapexEstudo, type LinhaEstudo, type OpexEstudo, type Premissas, type ResultadoEstudo, type Secao,
 } from '../dominio/viabilidade';
 import { GradeEstudo } from './GradeEstudo';
 import { comCronograma, entradaCompleta, entradaDoEstudo, resumoDoCronograma, totaisDosMapas } from './estudoDados';
-import type { ResumoCrono } from '../dominio/cronograma';
+import { capexPorAnoCalendario, dataBrCompleta, somarDias, type ResumoCrono } from '../dominio/cronograma';
 
 type Aba = 'premissas' | 'capex' | 'opex' | 'receitas' | 'resultados' | 'risco' | 'relatorio';
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? '—' : nf(f * 100, d) + '%');
@@ -73,6 +73,15 @@ export function Estudo() {
   const linhasOrcSel = useMemo(() => opexSel.flatMap(id => linhasOrc[id] ?? []), [opexSel, linhasOrc]);
   const entrada = useMemo(() => (estudo && parametros ? entradaDoEstudo(estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono) : null), [estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono]);
   const r = useMemo(() => (entrada ? calcularEstudo(entrada) : null), [entrada]);
+  // CapEx por ano-calendário: exato (atividade a atividade) quando vinculado ao cronograma; senão, proporcional aos dias a partir da partida
+  const calendario = useMemo(() => {
+    if (!entrada || !r || !projeto) return {} as Record<number, number>;
+    if (vinculado && crono && crono.custoTotal > 0) return Object.fromEntries(Object.entries(crono.calendario).map(([a, v]) => [Number(a), v * r.capexTotal / crono.custoTotal])) as Record<number, number>;
+    return capexPorAnoCalendario(capexIniPorAno(entrada), projeto.data_partida);
+  }, [entrada, r, projeto, vinculado, crono]);
+  // VPL do outro modo (com ↔ sem ano de transição), para mostrar o que a data de partida da operação muda
+  const vplOutro = useMemo(() => (entrada && vinculado && crono && crono.fracaoTransicao > 0
+    ? calcularEstudo({ ...entrada, fracaoTransicao: entrada.fracaoTransicao ? 0 : crono.fracaoTransicao }).vpl : null), [entrada, vinculado, crono]);
 
   if (erro) return <div className="banner">Não foi possível abrir o estudo: {erro}</div>;
   if (!estudo || !entrada || !r || !parametros) return <p className="note">Carregando…</p>;
@@ -137,6 +146,7 @@ export function Estudo() {
             <span className="chip estudo-tipo-chip">{estudo.tipo === 'economia' ? 'Redução de custo' : 'Com receita'}</span>
             <span className="chip">Horizonte {premissas.anosObra + premissas.anosOperacao} anos ({premissas.anosObra} obra + {premissas.anosOperacao} operação)</span>
             <span className="chip">Valores reais · R$</span>
+            {vinculado && crono && projeto && <span className="chip estudo-tipo-chip" title="Anos de obra, ano 1 e desembolso vêm do Cronograma do projeto">🔗 Cronograma · partida {dataBrCompleta(projeto.data_partida)} → operação {dataBrCompleta(somarDias(projeto.data_partida, crono.totalDias))}</span>}
             <span className="chip">Taxa {pct(premissas.taxa)} a.a.</span>
             <span className="chip">IR+CSLL {pct(premissas.ir, 0)} · depreciação linear {premissas.depreciacaoAnos} anos</span>
           </div>
@@ -149,6 +159,7 @@ export function Estudo() {
         <Kpi rot="Payback" val={r.payback ? `ano ${r.payback}` : 'não paga'} sub={opNoAno ? `${opNoAno} anos após a partida` : 'no horizonte do estudo'} tom={r.payback ? 'bom' : 'ruim'} />
         <Kpi rot="CapEx" val={`R$ ${nf(r.capexTotal / 1e6, 1)} mi`} sub={`${capex.mapas.length} ${capex.mapas.length === 1 ? 'Mapa de Preços' : 'Mapas de Preços'}${capex.adicional ? ' + adicional' : ''}`} />
         <Kpi rot="OpEx anual (ano cheio)" val={`R$ ${nf(r.opexAnoCheio / 1e6, 1)} mi`} sub={estudo.tipo === 'economia' ? `economia R$ ${nf(r.receitaAnoCheio / 1e6, 1)} mi/ano` : `receita R$ ${nf(r.receitaAnoCheio / 1e6, 1)} mi/ano`} />
+        <Kpi rot="Índice de lucratividade" val={indiceLucratividade(r) === null ? '—' : nf(indiceLucratividade(r)!, 2)} sub={`VPL ÷ VP do CapEx (R$ ${nf(r.vpCapex / 1e6, 1)} mi) · ver na Carteira`} />
         <Kpi rot="Custo do ciclo de vida" val={`R$ ${nf(r.lcc / 1e6, 0)} mi`} sub={`CapEx + OpEx em ${premissas.anosObra + premissas.anosOperacao} anos`} />
       </div>
 
@@ -202,7 +213,9 @@ export function Estudo() {
               editavel={editavel} onSalvar={salvarLinha} onInserir={d => inserirLinha(secaoReceita, d)} onExcluir={excluirLinha} />
           </>
         )}
-        {aba === 'resultados' && <AbaResultados r={r} p={premissas} tipo={estudo.tipo} torn={tornado(entrada)} />}
+        {aba === 'resultados' && <AbaResultados r={r} p={premissas} tipo={estudo.tipo} torn={tornado(entrada)} editavel={editavel} calendario={calendario}
+          ligacao={vinculado && crono && projeto ? { partida: projeto.data_partida, dias: crono.totalDias, fracaoCrono: crono.fracaoTransicao, ativa: !!entrada.fracaoTransicao, vplOutro, capexTransicao: r.anos.find(a => a.fase === 'transicao')?.capex ?? null } : null}
+          onTransicao={usar => salvarCapex({ semTransicao: !usar })} />}
         {aba === 'risco' && (
           <AbaRisco base={r} entrada={entrada} p={premissas} editavel={editavel} nome={estudo.nome} outros={outros} totaisMapas={totaisMapas} crono={crono}
             onCenarios={c => salvarPremissas({ cenarios: c })} />
@@ -392,10 +405,44 @@ function AbaCapex({ c, p, vinculado, onDesvincular, mapas, totais, r, editavel, 
   );
 }
 
-function AbaResultados({ r, p, tipo, torn }: { r: ResultadoEstudo; p: Premissas; tipo: string; torn: ReturnType<typeof tornado> }) {
+interface LigacaoCrono { partida: string; dias: number; fracaoCrono: number; ativa: boolean; vplOutro: number | null; capexTransicao: number | null }
+
+function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTransicao }: {
+  r: ResultadoEstudo; p: Premissas; tipo: string; torn: ReturnType<typeof tornado>; editavel: boolean; calendario: Record<number, number>;
+  ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void;
+}) {
   const m = (v: number) => (Math.abs(v) < 0.5 ? '' : nf(v / 1e6, 2));
+  const anosCal = Object.keys(calendario).map(Number).sort((a, b) => a - b);
+  const vplCom = ligacao ? (ligacao.ativa ? r.vpl : ligacao.vplOutro) : null, vplSem = ligacao ? (ligacao.ativa ? ligacao.vplOutro : r.vpl) : null;
   return (
     <div className="estudo-resultados">
+      {ligacao && <LinhaDoTempo l={ligacao} p={p} />}
+      {ligacao && ligacao.fracaoCrono > 0 && vplCom !== null && vplSem !== null && (
+        <section className="card estudo-bloco">
+          <h2>Partida no meio do ano <small className="note">o que muda com o cronograma</small></h2>
+          <p className="aviso-transicao">A operação começa em <b>{dataBrCompleta(somarDias(ligacao.partida, ligacao.dias))}</b>, com <b>{nf(ligacao.fracaoCrono * 100, 0)}%</b> do ano {p.anosObra} ainda pela frente.
+            O ano {p.anosObra} vira um <b>ano de transição</b>: ainda recebe CapEx{ligacao.capexTransicao !== null ? ` (R$ ${nf(ligacao.capexTransicao / 1e6, 1)} mi)` : ''} e já opera {nf(ligacao.fracaoCrono * 100, 0)}% do ano (receita e OpEx proporcionais, com a rampa de partida).</p>
+          <table className="t estudo-comp">
+            <tbody>
+              <tr><td>Modelo sem transição: obra em anos inteiros (a operação só começa no ano {p.anosObra + 1})</td><td className="num"><b>VPL {brlCurto(vplSem)}</b></td></tr>
+              <tr><td><b>Com a data real da partida (ano de transição)</b></td><td className="num"><b>VPL {brlCurto(vplCom)}</b></td></tr>
+              <tr><td>Diferença</td><td className={'num' + (vplCom - vplSem < 0 ? ' neg' : '')}><b>{vplCom - vplSem >= 0 ? '+ ' : '− '}{brlCurto(Math.abs(vplCom - vplSem))}</b></td></tr>
+            </tbody>
+          </table>
+          <label className="note" style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+            <input type="checkbox" checked={ligacao.ativa} disabled={!editavel} aria-label="Usar a data de partida da operação" onChange={e => onTransicao(e.target.checked)} />
+            Usar a data de partida da operação do cronograma (recomendado). Desmarcado: a operação só começa no 1º ano inteiro depois da obra.</label>
+        </section>
+      )}
+      {anosCal.length > 0 && (
+        <section className="card estudo-bloco">
+          <h2>CapEx por ano-calendário <small className="note">alimenta o orçamento da Carteira</small></h2>
+          <table className="t estudo-comp"><tbody>
+            {anosCal.map(a => <tr key={a}><td>{a}</td><td className="num"><b>R$ {nf(calendario[a] / 1e6, 2)} mi</b></td></tr>)}
+          </tbody></table>
+          <span className="note">{ligacao ? 'Exato: vem das atividades do cronograma, na escala do CapEx do estudo.' : 'Proporcional aos dias: o desembolso de cada ano de obra é espalhado pelo calendário a partir da data de partida do projeto.'}</span>
+        </section>
+      )}
       <section className="card estudo-bloco">
         <h2>Fluxo de caixa do projeto</h2>
         <p className="note">Barras = caixa de cada ano (vermelho = investimento) · linha = caixa acumulado. Valores reais, R$ milhões.</p>
@@ -417,7 +464,7 @@ function AbaResultados({ r, p, tipo, torn }: { r: ResultadoEstudo; p: Premissas;
             <tbody>
               {r.anos.map(a => (
                 <tr key={a.ano} className={a.ano === r.payback ? 'sel' : ''}>
-                  <td>{a.ano} <span className="note">({p.anoBase + a.ano - 1})</span></td><td>{a.fase === 'obra' ? 'Obra' : 'Operação'}</td>
+                  <td>{a.ano} <span className="note">({p.anoBase + a.ano - 1})</span></td><td>{a.fase === 'obra' ? 'Obra' : a.fase === 'transicao' ? `Transição (${nf(a.fracaoOperacao * 100, 0)}% em operação)` : 'Operação'}</td>
                   <td className="num">{m(a.receita + a.economia)}</td><td className="num">{m(-a.opex)}</td><td className="num">{m(a.ebitda)}</td>
                   <td className="num">{m(a.depreciacao)}</td><td className="num">{m(-a.ir)}</td><td className="num">{m(-a.capex)}</td>
                   <td className={'num' + (a.caixa < 0 ? ' neg' : '')}><b>{m(a.caixa)}</b></td><td className="num">{m(a.acumulado)}</td><td className="num">{m(a.acumuladoDescontado)}</td>
@@ -508,6 +555,24 @@ function AbaRelatorio({ onExportar }: { onExportar: () => void }) {
       <p className="note">Planilha Excel com resumo e indicadores, premissas, CapEx, OpEx, receitas ou economias, fluxo de caixa ano a ano, sensibilidade e cenários — pronta para o comitê de investimento.</p>
       <div><button className="btn primary" onClick={onExportar}>Exportar Excel</button></div>
       <p className="note">Relatório em PDF: próxima etapa.</p>
+    </section>
+  );
+}
+
+/** Linha do tempo do projeto (vem do cronograma): obra, partida da operação e os anos do estudo. */
+function LinhaDoTempo({ l, p }: { l: LigacaoCrono; p: Premissas }) {
+  const span = Math.max(l.dias * 1.6, 3 * 365), pc = (d: number) => `${(d / span * 100).toFixed(2)}%`;
+  const rampa = p.rampa.length ? `rampa ${p.rampa.map(x => nf(x * 100, 0) + '%').join(' → ')} → 100%` : 'produção plena';
+  return (
+    <section className="card estudo-bloco estudo-largo">
+      <h2>Linha do tempo <small className="note">vem do Cronograma do projeto</small></h2>
+      <div className="lt">
+        {[0, 1, 2].map(i => <div key={i} className="lt-ano" style={{ left: pc(365 * i) }}>Ano {i + 1} · {dataBrCompleta(somarDias(l.partida, 365 * i)).slice(3)}</div>)}
+        <div className="lt-faixa obra" style={{ left: 0, width: pc(l.dias) }}>Obra · {l.dias} dias ({nf(l.dias / 30.44, 1)} meses)</div>
+        <div className="lt-faixa oper" style={{ left: pc(l.dias), width: pc(span - l.dias) }}>Operação · {rampa}</div>
+        <div className="lt-marca" style={{ left: 0 }}><b>{dataBrCompleta(l.partida)}</b>partida do projeto</div>
+        <div className="lt-marca" style={{ left: pc(l.dias) }}><b>{dataBrCompleta(somarDias(l.partida, l.dias))}</b>início da operação{l.fracaoCrono > 0 ? ` (dentro do ano ${p.anosObra})` : ''}</div>
+      </div>
     </section>
   );
 }

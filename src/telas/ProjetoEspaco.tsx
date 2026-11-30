@@ -232,14 +232,21 @@ function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, opex, crono,
 function EditarProjeto({ projeto, podeEditar, onSalvo }: { projeto: Projeto; podeEditar: boolean; onSalvo: () => void }) {
   const acao = useAcao();
   const [nome, setNome] = useState(projeto.nome);
-  useEffect(() => setNome(projeto.nome), [projeto.nome]);
+  const [partida, setPartida] = useState(projeto.data_partida);
+  useEffect(() => { setNome(projeto.nome); setPartida(projeto.data_partida); }, [projeto.nome, projeto.data_partida]);
   if (!podeEditar) return null;
+  const mudou = (nome.trim() && nome !== projeto.nome) || (partida && partida !== projeto.data_partida);
   return (
-    <section className="card estudo-bloco" style={{ maxWidth: 560 }}>
-      <h2>Nome do projeto</h2>
-      <div className="row"><input className="in" aria-label="Nome do projeto" value={nome} maxLength={120} onChange={e => setNome(e.target.value)} style={{ flex: 1 }} />
-        <button className="btn primary" disabled={!nome.trim() || nome === projeto.nome}
-          onClick={async () => { if (await acao(() => atualizarProjeto(projeto.id, { nome }), 'Projeto salvo.')) onSalvo(); }}>Salvar</button></div>
+    <section className="card estudo-bloco" style={{ maxWidth: 760 }}>
+      <h2>Nome e data de partida</h2>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <label className="fld" style={{ flex: 1 }}>Nome do projeto
+          <input className="in" aria-label="Nome do projeto" value={nome} maxLength={120} onChange={e => setNome(e.target.value)} style={{ maxWidth: 'none' }} /></label>
+        <label className="fld">Data de partida
+          <input className="in" type="date" aria-label="Data de partida do projeto" value={partida} onChange={e => setPartida(e.target.value)} /></label>
+        <button className="btn primary" disabled={!mudou || !nome.trim() || !partida}
+          onClick={async () => { if (await acao(() => atualizarProjeto(projeto.id, { nome, data_partida: partida }), 'Projeto salvo.')) onSalvo(); }}>Salvar</button></div>
+      <span className="note">A data de partida é o início da obra: dia 0 do cronograma e base dos anos de obra e do orçamento por ano-calendário da Carteira.</span>
     </section>
   );
 }

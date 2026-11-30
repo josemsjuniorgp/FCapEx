@@ -1,6 +1,7 @@
 /** Dados de apoio dos estudos: total geral dos Mapas de Preços (revisão em edição) e entrada do cálculo. */
 import { listarCronograma, listarItens, listarLinhasEstudo, listarLinhasOpex, type Estudo, type Projeto, type Px, type Revisao } from '../dados/api';
 import { calcular, totais } from '../dominio/calculo';
+import { calcularMaturidade, type Maturidade } from '../dominio/maturidade';
 import { resumoParaEstudo, type AreasDosMapas, type ResumoCrono } from '../dominio/cronograma';
 import type { Parametros } from '../dominio/tipos';
 import { normalizarCapex, normalizarOpex, normalizarPremissas, type EntradaEstudo, type LinhaEstudo } from '../dominio/viabilidade';
@@ -33,6 +34,31 @@ export async function areasDosMapas(pxs: Px[], revs: Revisao[], parametrosDe: (p
   return Object.fromEntries(pares);
 }
 
+/** Num passe só por Mapa: total geral, total por Área e maturidade (preço firme) da revisão em edição (ou da última emitida). */
+export interface DadosDoMapa { total: number; areas: Record<string, number>; mat: Maturidade }
+export async function dadosDosMapas(pxs: Px[], revs: Revisao[], parametrosDe: (projetoId: string) => { p: Parametros } | null): Promise<Record<string, DadosDoMapa>> {
+  const pares = await Promise.all(pxs.map(async x => {
+    const dele = revs.filter(r => r.px_id === x.id);
+    const rev = dele.find(r => !r.emitida_em) ?? dele.sort((a, b) => b.numero - a.numero)[0];
+    const p = parametrosDe(x.projeto_id)?.p;
+    const vazio: DadosDoMapa = { total: 0, areas: {}, mat: { total: 0, firme: 0, pct: null, porOrigem: {}, linhas: 0, semOrigem: 0 } };
+    if (!rev || !p) return [x.id, vazio] as const;
+    const cols = new Set(x.colunas), itens = await listarItens(rev.id);
+    const res = new Map(itens.map(i => [i.id, calcular(i, p, cols)]));
+    const areas: Record<string, number> = {};
+    let total = 0;
+    for (const it of itens) { const g = res.get(it.id)!.ger; if (g) { total += g; const a = it.area || '(sem área)'; areas[a] = (areas[a] ?? 0) + g; } }
+    return [x.id, { total, areas, mat: calcularMaturidade(itens, res) }] as const;
+  }));
+  return Object.fromEntries(pares);
+}
+
+/** Resumo do cronograma de um projeto, com as áreas dos Mapas já calculadas (evita ler os itens de novo). */
+export async function resumoComAreas(projeto: Projeto, areas: AreasDosMapas): Promise<ResumoCrono | null> {
+  const { itens, deps } = await listarCronograma(projeto.id);
+  return itens.length ? resumoParaEstudo(itens, deps, areas, projeto.data_partida) : null;
+}
+
 /** O que o cronograma do projeto dá ao estudo (anos de obra, ano 1 e desembolso); null se o projeto não tem cronograma calculável. */
 export async function resumoDoCronograma(projeto: Projeto, pxs: Px[], revs: Revisao[], parametrosDe: (projetoId: string) => { p: Parametros } | null): Promise<ResumoCrono | null> {
   const { itens, deps } = await listarCronograma(projeto.id);
@@ -44,9 +70,9 @@ export async function resumoDoCronograma(projeto: Projeto, pxs: Px[], revs: Revi
 
 /** `linhasOrcamentos`: linhas dos orçamentos de OpEx do projeto que o estudo usa (somam-se ao OpEx próprio do estudo). */
 export function entradaDoEstudo(e: Estudo, linhas: LinhaEstudo[], totaisMapas: Record<string, number>, p: Parametros, linhasOrcamentos: LinhaEstudo[] = [], crono: ResumoCrono | null = null): EntradaEstudo {
-  const { premissas, capex } = comCronograma(e, crono);
+  const { premissas, capex, fracaoTransicao } = comCronograma(e, crono);
   return {
-    tipo: e.tipo, premissas, capex, linhas: [...linhasOrcamentos, ...linhas], cambio: p.cambio,
+    tipo: e.tipo, premissas, capex, linhas: [...linhasOrcamentos, ...linhas], cambio: p.cambio, fracaoTransicao,
     capexMapas: capex.mapas.reduce((s, id) => s + (totaisMapas[id] ?? 0), 0),
   };
 }
@@ -61,11 +87,12 @@ export async function linhasDosOrcamentos(e: Estudo): Promise<LinhaEstudo[]> {
 /** Premissas e CapEx "efetivos" do estudo: se está vinculado ao cronograma, anos de obra, ano 1 e desembolso vêm dele. */
 export function comCronograma(e: Estudo, crono: ResumoCrono | null) {
   const premissas = normalizarPremissas(e.premissas), capex = normalizarCapex(e.capex);
-  if (!capex.vinculoCronograma || !crono) return { premissas, capex, vinculado: false };
+  if (!capex.vinculoCronograma || !crono) return { premissas, capex, vinculado: false, fracaoTransicao: 0 };
   return {
     premissas: { ...premissas, anosObra: crono.anosObra, anoBase: crono.anoBase },
     capex: crono.fracoes.length ? { ...capex, desembolso: crono.fracoes } : capex,
     vinculado: true,
+    fracaoTransicao: capex.semTransicao ? 0 : crono.fracaoTransicao,   // 0 = sem ano de transição
   };
 }
 

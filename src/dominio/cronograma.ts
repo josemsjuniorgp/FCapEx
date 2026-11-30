@@ -197,13 +197,51 @@ export interface ResumoCrono {
   fracoes: number[];         // desembolso do CapEx por ano de obra, em fração (vazio = cronograma sem custo)
   anoBase: number;           // ano-calendário da data de partida
   totalDias: number;
+  fracaoTransicao: number;   // 0 = a operação começa no início de um ano; senão, a parte do último ano de obra que já está em operação
+  calendario: Record<number, number>; // custo do cronograma por ano-calendário (R$, exato, dia a dia)
+  custoTotal: number;        // soma dos custos das atividades (R$)
+}
+
+/** Parte do último ano de obra em que a operação já está rodando (0 se a obra termina em ano inteiro). */
+export const fracaoTransicaoDe = (totalDias: number) => (totalDias <= 0 || totalDias % DIAS_ANO === 0 ? 0 : (DIAS_ANO - (totalDias % DIAS_ANO)) / DIAS_ANO);
+
+/** Soma `valor` em `acc` por ano-calendário, espalhado linearmente nos dias [de, ate) contados da data de partida (ate ≤ de: cai no dia `de`). */
+export function repartirNoCalendario(valor: number, de: number, ate: number, partida: string, acc: Record<number, number>) {
+  if (!valor) return;
+  if (ate <= de) { const y = anoDe(somarDias(partida, de)); acc[y] = (acc[y] ?? 0) + valor; return; }
+  const total = ate - de;
+  for (let y = anoDe(somarDias(partida, de)); y <= anoDe(somarDias(partida, ate - 1)); y++) {
+    const a = Math.max(de, diasEntre(partida, `${y}-01-01`)), b = Math.min(ate, diasEntre(partida, `${y + 1}-01-01`));
+    if (b > a) acc[y] = (acc[y] ?? 0) + valor * (b - a) / total;
+  }
+}
+
+/** CapEx por ano-calendário a partir do desembolso por ano de obra (janelas de 365 dias da partida), proporcional aos dias. */
+export function capexPorAnoCalendario(porAnoDeObra: number[], partida: string): Record<number, number> {
+  const acc: Record<number, number> = {};
+  porAnoDeObra.forEach((v, i) => repartirNoCalendario(v, DIAS_ANO * i, DIAS_ANO * (i + 1), partida, acc));
+  return acc;
+}
+
+/** CapEx do cronograma por ano-calendário, atividade a atividade (exato). */
+export function desembolsoPorAnoCalendario(itens: ItemCrono[], r: ResultadoCrono, areas: AreasDosMapas, partida: string): Record<number, number> {
+  const acc: Record<number, number> = {};
+  if (r.ciclo) return acc;
+  for (const it of itens) {
+    const l = r.linhas.get(it.id);
+    if (l) repartirNoCalendario(custoDoItem(it, areas), l.es, l.ef, partida, acc);
+  }
+  return acc;
 }
 /** O que o estudo herda do cronograma; null se o cronograma está vazio ou em círculo. */
 export function resumoParaEstudo(itens: ItemCrono[], deps: DepCrono[], areas: AreasDosMapas, partida: string): ResumoCrono | null {
   const r = calcularCronograma(itens, deps);
   if (r.ciclo || r.total <= 0) return null;
   const d = desembolsoPorAno(itens, r, areas);
-  return { anosObra: d.anosObra, fracoes: d.fracoes, anoBase: anoDe(partida), totalDias: r.total };
+  return {
+    anosObra: d.anosObra, fracoes: d.fracoes, anoBase: anoDe(partida), totalDias: r.total, fracaoTransicao: fracaoTransicaoDe(r.total),
+    calendario: desembolsoPorAnoCalendario(itens, r, areas, partida), custoTotal: d.total,
+  };
 }
 /** Dias corridos de `de` até `ate` (datas ISO). */
 export const diasEntre = (de: string, ate: string) => Math.round((paraMs(ate) - paraMs(de)) / MS);

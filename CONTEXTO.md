@@ -60,6 +60,19 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 - **Ligação cronograma → estudo:** "Aplicar a todos os estudos" copia anos de obra, ano 1 e desembolso; com "manter vinculado"
   (`estudos.capex.vinculoCronograma`) o estudo usa o cronograma ao vivo (`comCronograma` em `estudoDados.ts`) e trava esses campos
   até "Desvincular e digitar à mão". Sem linha de base nem realizado por enquanto.
+- **Ano de transição** (estudo vinculado ao cronograma, ligado por padrão; `capex.semTransicao` desliga): se a operação começa no meio do
+  ano de obra (`fracaoTransicaoDe(totalDias)`), esse ano recebe CapEx e já opera a fração do ano (receita e OpEx proporcionais; rampa conta
+  esse ano como o 1º de operação; depreciação começa nele, proporcional). Fase `transicao` no fluxo. Linhas com ano inicial explícito
+  na obra não são reduzidas. Estudo digitado à mão não tem transição.
+- **Carteira** (menu Modelo de Negócio, `/negocio`, `src/telas/Carteira.tsx`; regras puras em `src/dominio/carteira.ts`): uma por
+  empresa (`carteiras`: orçamento por ano-calendário em R$, taxa única opcional, decisões por estudo `forcar`/`excluir`). **IL = VPL ÷ VP do
+  CapEx inicial** (`vpCapex`, sem reinvestimentos; taxa do estudo, ou taxa única escolhida para comparar). Seleção por IL, do maior para o
+  menor, enquanto couber no orçamento **de cada ano-calendário**; um estudo por projeto (as outras alternativas ficam "Alternativa");
+  VPL ≤ 0 fica de fora (salvo "forçar"). "Melhor combinação" (`melhorCombinacao`): busca em profundidade com corte, maximiza o VPL
+  respeitando as decisões; limite de 200 mil nós (marca `limitada`); "Aplicar" fixa as decisões. CapEx por ano-calendário: exato quando
+  vinculado ao cronograma (atividade a atividade, na escala do CapEx do estudo); senão, o desembolso de cada ano de obra (janela de 365
+  dias da partida) é espalhado proporcional aos dias. Excel: Ranking · Orçamento por ano · CapEx por ano. Data de partida do projeto:
+  Visão geral › "Nome e data de partida".
 - Telas com `defaultValue` precisam de `key` ligada ao valor, senão não refletem a cópia.
 
 ### Empresas, equipe e acesso
@@ -196,9 +209,9 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 14 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 15 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
-Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
+Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 
 ## Plano comercial (em pausa, retomar depois)
 Documento com o checklist completo (fases 0 a 5, decisões, preços, custos):

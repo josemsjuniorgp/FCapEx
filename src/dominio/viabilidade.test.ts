@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calcularEstudo, cenario, normalizarCapex, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
+  calcularEstudo, cenario, indiceLucratividade, normalizarCapex, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
   type EntradaEstudo, type LinhaEstudo,
 } from './viabilidade';
 
@@ -155,5 +155,82 @@ describe('OpEx do projeto (orçamentos)', () => {
     const com = calcularEstudo({ ...base, linhas: [receita, l({ quantidade: 1, preco: 100 }), l({ quantidade: 1, preco: 50 })] });
     expect(so.opexAnoCheio).toBe(100);
     expect(com.opexAnoCheio).toBe(150);
+  });
+});
+
+describe('ano de transição (partida da operação no meio do ano)', () => {
+  const base = (f?: number, extra: Partial<EntradaEstudo> = {}): EntradaEstudo => ({
+    tipo: 'receita',
+    premissas: normalizarPremissas({ anosObra: 2, anosOperacao: 5, taxa: 0.10, ir: 0, depreciacaoAnos: 10, valorResidual: 0, rampa: [0.5, 0.8] }),
+    capexMapas: 1000, capex: normalizarCapex({ desembolso: [0.6, 0.4] }), cambio: { BRL: 1 },
+    linhas: [L({ secao: 'receita', comportamento: 'variavel', quantidade: 1, preco: 1000 }), L({ quantidade: 1, preco: 100 })],
+    fracaoTransicao: f, ...extra,
+  });
+  it('sem fração, nada muda: ano 3 é o 1º de operação, rampa 50%', () => {
+    const r = calcularEstudo(base());
+    expect(r.anos.map(a => a.fase)).toEqual(['obra', 'obra', 'operacao', 'operacao', 'operacao', 'operacao', 'operacao']);
+    expect(r.anos[2].receita).toBe(500);
+    expect(r.anos[3].receita).toBe(800);
+    expect(r.anos.every(a => a.fracaoOperacao === (a.fase === 'obra' ? 0 : 1))).toBe(true);
+  });
+  it('com fração 0,4: o ano 2 é de transição, recebe CapEx e opera 40% do ano (receita e OpEx proporcionais, rampa 50%)', () => {
+    const r = calcularEstudo(base(0.4));
+    expect(r.anos[1].fase).toBe('transicao');
+    expect(r.anos[1].fracaoOperacao).toBe(0.4);
+    expect(r.anos[1].capex).toBeCloseTo(400, 9);
+    expect(r.anos[1].receita).toBeCloseTo(1000 * 0.5 * 0.4, 9);        // rampa do 1º ano de operação × parte do ano
+    expect(r.anos[1].opex).toBeCloseTo(100 * 0.4, 9);
+    expect(r.anos[2].receita).toBeCloseTo(1000 * 0.8, 9);              // o ano 3 é o 2º da rampa
+    expect(r.anos[3].receita).toBe(1000);                              // plena a partir do 3º
+    expect(r.anos[2].fase).toBe('operacao');
+  });
+  it('a depreciação começa no ano de transição, proporcional, e fecha o CapEx inteiro', () => {
+    const r = calcularEstudo(base(0.4, { premissas: normalizarPremissas({ anosObra: 2, anosOperacao: 20, taxa: 0.1, ir: 0, depreciacaoAnos: 10, valorResidual: 0, rampa: [] }) }));
+    expect(r.anos[0].depreciacao).toBe(0);
+    expect(r.anos[1].depreciacao).toBeCloseTo(100 * 0.4, 9);
+    expect(r.anos[2].depreciacao).toBeCloseTo(100, 9);
+    expect(r.anos.reduce((s, a) => s + a.depreciacao, 0)).toBeCloseTo(1000, 6);
+    expect(r.anos[11].depreciacao).toBeCloseTo(60, 9);                  // 40 + 9×100 + 60: o último ano é o que sobra
+    expect(r.anos[12].depreciacao).toBe(0);
+  });
+  it('linhas que começam na obra (ano inicial explícito) não são reduzidas pela transição', () => {
+    const e = base(0.4); e.linhas = [L({ quantidade: 1, preco: 100, anoInicio: 1 })];
+    const r = calcularEstudo(e);
+    expect(r.anos[0].opex).toBe(100); expect(r.anos[1].opex).toBe(100);
+  });
+  it('transição vale mais que obra em anos inteiros (a operação começa antes)', () => {
+    const a = calcularEstudo(base(0.4)).vpl, b = calcularEstudo(base()).vpl;
+    expect(a).toBeGreaterThan(b);
+  });
+  it('fração fora de (0, 1) é ignorada', () => {
+    const ref = calcularEstudo(base()).vpl;
+    expect(calcularEstudo(base(0)).vpl).toBe(ref);
+    expect(calcularEstudo(base(1)).vpl).toBe(ref);
+    expect(calcularEstudo(base(1.5)).vpl).toBe(ref);
+  });
+  it('OpEx de ano cheio vem do primeiro ano pleno, não do de transição', () => {
+    expect(calcularEstudo(base(0.4)).opexAnoCheio).toBe(100);
+  });
+});
+
+describe('VP do CapEx e índice de lucratividade', () => {
+  const e = (): EntradaEstudo => ({
+    tipo: 'receita', premissas: normalizarPremissas({ anosObra: 2, anosOperacao: 3, taxa: 0.10, ir: 0, depreciacaoAnos: 5, valorResidual: 0, rampa: [] }),
+    capexMapas: 1000, capex: normalizarCapex({ desembolso: [0.5, 0.5], reinvestimentos: [{ ano: 4, descricao: 'troca', valor: 200 }] }),
+    cambio: { BRL: 1 }, linhas: [L({ secao: 'receita', quantidade: 1, preco: 600 })],
+  });
+  it('VP do CapEx: desembolso descontado ao fim de cada ano de obra, sem reinvestimentos', () => {
+    const r = calcularEstudo(e());
+    expect(r.vpCapex).toBeCloseTo(500 / 1.1 + 500 / 1.21, 9);
+  });
+  it('IL = VPL ÷ VP do CapEx; sem CapEx não há IL', () => {
+    const r = calcularEstudo(e());
+    expect(indiceLucratividade(r)).toBeCloseTo(r.vpl / r.vpCapex, 12);
+    expect(indiceLucratividade({ vpl: 10, vpCapex: 0 })).toBeNull();
+  });
+  it('taxa menor aumenta o VP do CapEx e o VPL (a sensibilidade de taxa soma pontos percentuais)', () => {
+    const a = calcularEstudo(e()), b = calcularEstudo(e(), { taxa: -0.05 });
+    expect(b.vpCapex).toBeGreaterThan(a.vpCapex);
+    expect(b.vpl).toBeGreaterThan(a.vpl);
   });
 });

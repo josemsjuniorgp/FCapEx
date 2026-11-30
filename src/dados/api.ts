@@ -2,6 +2,7 @@
 import { supabase } from './supabase';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { DepCrono, ItemCrono } from '../dominio/cronograma';
+import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 
 export type Papel = 'admin' | 'orcamentista' | 'revisor' | 'leitura';
@@ -419,3 +420,19 @@ export const inserirDepCrono = async (emp: string, projeto: string, d: DepCrono)
   ok(await supabase.from('cronograma_deps').insert({ id: d.id, empresa_id: emp, projeto_id: projeto, atividade_id: d.atividade, predecessora_id: d.predecessora, defasagem: d.defasagem }));
 export const atualizarDepCrono = async (id: string, defasagem: number) => ok(await supabase.from('cronograma_deps').update({ defasagem }).eq('id', id));
 export const excluirDepsCrono = async (ids: string[]) => ok(await supabase.from('cronograma_deps').delete().in('id', ids));
+
+// ------------------------------------------------------------------ carteira da empresa (uma por empresa)
+export interface Carteira { orcamento: OrcamentoAnual; taxaUnica: number | null; decisoes: Record<string, Decisao> }
+export async function lerCarteira(emp: string): Promise<Carteira> {
+  const r = ok(await supabase.from('carteiras').select('orcamento, taxa_unica, decisoes').eq('empresa_id', emp).maybeSingle()) as
+    { orcamento: unknown; taxa_unica: number | null; decisoes: unknown } | null;
+  return { orcamento: normalizarOrcamento(r?.orcamento), taxaUnica: num(r?.taxa_unica ?? null), decisoes: normalizarDecisoes(r?.decisoes) };
+}
+/** Grava só os campos informados (cria a carteira da empresa na primeira vez). */
+export async function salvarCarteira(emp: string, c: Partial<Carteira>) {
+  const o: Record<string, unknown> = { empresa_id: emp, atualizado_em: new Date().toISOString() };
+  if (c.orcamento !== undefined) o.orcamento = Object.fromEntries(Object.entries(c.orcamento).map(([k, v]) => [String(k), v]));
+  if (c.taxaUnica !== undefined) o.taxa_unica = c.taxaUnica;
+  if (c.decisoes !== undefined) o.decisoes = c.decisoes;
+  return ok(await supabase.from('carteiras').upsert(o, { onConflict: 'empresa_id' }));
+}

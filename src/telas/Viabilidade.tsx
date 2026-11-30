@@ -96,7 +96,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
   );
 }
 
-function NovoEstudo({ clientes, projetos, pxs, projetoInicial, onFechar, onCriado }: {
+export function NovoEstudo({ clientes, projetos, pxs, projetoInicial, onFechar, onCriado }: {
   clientes: Cliente[]; projetos: Projeto[]; pxs: Px[]; projetoInicial?: string; onFechar: () => void; onCriado: (id: string) => void;
 }) {
   const { empresa } = useSessao();

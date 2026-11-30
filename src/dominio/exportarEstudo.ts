@@ -94,7 +94,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
       ['TOTAL', '', r.capexTotal]], [null, null, BRL], [28, 48, 22]);
   lc += 1;
   lc = tabela(cx, lc + 1, ['Ano de obra', 'Ano', 'Desembolso (R$)'],
-    r.anos.filter(a => a.fase === 'obra').map(a => [`Ano ${a.ano}`, p.anoBase + a.ano - 1, a.capex]), [null, null, BRL]);
+    r.anos.filter(a => a.fase !== 'operacao').map(a => [`Ano ${a.ano}`, p.anoBase + a.ano - 1, a.capex]), [null, null, BRL]);
   if (e.capex.reinvestimentos.length)
     tabela(cx, lc + 2, ['Reinvestimento (ano do projeto)', 'Descrição', 'Valor (R$)'], e.capex.reinvestimentos.map(x => [x.ano, x.descricao, x.valor]), [null, null, BRL]);
 
@@ -123,7 +123,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
   cabecalho(fx, 'FLUXO DE CAIXA (valores reais, R$)', d, quando);
   tabela(fx, 4, ['Ano', 'Calendário', 'Fase', d.tipo === 'economia' ? 'Economia' : 'Receita líquida', 'OpEx', 'EBITDA', 'Depreciação', 'IR+CSLL', 'CapEx',
     'Caixa do ano', 'Acumulado', 'Descontado', 'Acumulado descontado'],
-  r.anos.map(a => [a.ano, p.anoBase + a.ano - 1, a.fase === 'obra' ? 'Obra' : 'Operação', a.receita + a.economia, -a.opex, a.ebitda, a.depreciacao, -a.ir, -a.capex,
+  r.anos.map(a => [a.ano, p.anoBase + a.ano - 1, a.fase === 'obra' ? 'Obra' : a.fase === 'transicao' ? 'Transição' : 'Operação', a.receita + a.economia, -a.opex, a.ebitda, a.depreciacao, -a.ir, -a.capex,
     a.caixa, a.acumulado, a.descontado, a.acumuladoDescontado]),
   [null, null, null, BRL, BRL, BRL, BRL, BRL, BRL, BRL, BRL, BRL, BRL], [7, 11, 11, 18, 18, 18, 16, 16, 18, 18, 18, 18, 20]);
   r.anos.forEach((a, i) => { const c = fx.getCell(5 + i, 10); c.font = { name: F, size: 10, bold: true, color: { argb: a.caixa < 0 ? COR.ruim : COR.tinta } }; });

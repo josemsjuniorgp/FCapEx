@@ -3,6 +3,8 @@
  * ciclo de vida, sensibilidade (tornado) e cenários. Valores em termos reais (moeda de hoje), fim de ano.
  *
  * Anos do projeto: 1..anosObra = obra (CapEx); anosObra+1..anosObra+anosOperacao = operação.
+ * Ano de transição (estudo ligado ao Cronograma): se a operação começa no meio do ano `anosObra`, esse ano recebe CapEx e já opera
+ * `fracaoTransicao` do ano (receita e OpEx proporcionais, com a rampa de partida; depreciação do CapEx começa nele, proporcional).
  * Linha (OpEx/receita/economia): quantidade × preço × câmbio da moeda, por ano, entre ano_inicio e ano_fim,
  *   × rampa (só linhas variáveis, nos primeiros anos de operação) × (1 + reajuste real)^(anos desde o início);
  *   receita: menos a dedução sobre a venda (impostos sobre receita).
@@ -34,6 +36,7 @@ export interface CapexEstudo {
   desembolso: number[];      // fração do CapEx em cada ano de obra (normalizada)
   reinvestimentos: Reinvestimento[];
   vinculoCronograma?: boolean; // anos de obra, ano 1 e desembolso vêm do Cronograma do projeto
+  semTransicao?: boolean;      // vinculado, mas sem ano de transição: a operação só começa no 1º ano inteiro depois da obra
 }
 
 /** Orçamentos de OpEx do projeto que o estudo usa (o OpEx próprio do estudo fica em estudo_linhas). */
@@ -100,6 +103,7 @@ export function normalizarCapex(c: Partial<CapexEstudo> | null | undefined): Cap
     adicionalDescricao: typeof q.adicionalDescricao === 'string' ? q.adicionalDescricao : '',
     desembolso: Array.isArray(q.desembolso) ? q.desembolso.map(x => num(x, 0)) : CAPEX_PADRAO.desembolso,
     vinculoCronograma: q.vinculoCronograma === true,
+    semTransicao: q.semTransicao === true,
     reinvestimentos: Array.isArray(q.reinvestimentos)
       ? q.reinvestimentos.map(r => ({ ano: Math.round(num(r?.ano, 1)), descricao: String(r?.descricao ?? ''), valor: num(r?.valor, 0) })) : [],
   };
@@ -117,7 +121,8 @@ export function opexAnualBase(linhas: LinhaEstudo[], cambio: Record<string, numb
 }
 
 export interface AnoFluxo {
-  ano: number; fase: 'obra' | 'operacao';
+  ano: number; fase: 'obra' | 'transicao' | 'operacao';
+  fracaoOperacao: number;             // parte do ano em operação: 0 na obra, a fração no ano de transição, 1 na operação
   receita: number; economia: number; opex: number; ebitda: number; depreciacao: number; ir: number;
   capex: number; caixa: number; acumulado: number; descontado: number; acumuladoDescontado: number;
 }
@@ -128,6 +133,7 @@ export interface ResultadoEstudo {
   payback: number | null;            // ano do projeto em que o acumulado fica ≥ 0
   paybackDescontado: number | null;
   capexTotal: number;                 // CapEx inicial (Mapas + adicional), já com o ajuste do cenário
+  vpCapex: number;                    // valor presente do CapEx inicial (sem reinvestimentos), à taxa do estudo
   reinvestimentos: number;
   opexAnoCheio: number;               // OpEx de um ano com produção plena
   receitaAnoCheio: number;            // receita líquida (ou economia) de um ano pleno
@@ -141,26 +147,31 @@ export interface EntradaEstudo {
   capex: CapexEstudo;
   linhas: LinhaEstudo[];
   cambio: Record<string, number | null>;
+  fracaoTransicao?: number;           // 0 < f < 1: o ano `anosObra` já opera essa fração do ano (partida no meio do ano)
 }
 
 export interface Sensibilidade { preco?: number; volume?: number; capex?: number; opexFixo?: number; opexVariavel?: number; taxa?: number }
 
-/** Fração da capacidade no ano t (1 = plena). Obra = 0. */
-function fatorRampa(t: number, p: Premissas) {
-  const k = t - p.anosObra;           // 1 = primeiro ano de operação
+const comTransicao = (f: number | undefined, p: Premissas) => f !== undefined && f > 0 && f < 1 && p.anosObra >= 1;
+
+/** Fração da capacidade no ano t (1 = plena). Obra = 0. Com transição, o ano de transição é o 1º ano de operação da rampa. */
+function fatorRampa(t: number, p: Premissas, transicao = false) {
+  const k = t - p.anosObra + (transicao ? 1 : 0);   // 1 = primeiro ano de operação
   if (k < 1) return 0;
   return k <= p.rampa.length ? p.rampa[k - 1] : 1;
 }
 
 /** Valor de uma linha no ano t (R$, termos reais), sem ajustes de sensibilidade. */
-export function valorLinha(l: LinhaEstudo, t: number, p: Premissas, cambio: Record<string, number | null>): number {
+export function valorLinha(l: LinhaEstudo, t: number, p: Premissas, cambio: Record<string, number | null>, fracaoTransicao = 0): number {
   if (l.titulo || l.quantidade === null || l.preco === null) return 0;
   const n = p.anosObra + p.anosOperacao;
-  const ini = l.anoInicio ?? p.anosObra + 1, fim = l.anoFim ?? n;
+  const trans = comTransicao(fracaoTransicao, p);
+  const ini = l.anoInicio ?? (trans ? p.anosObra : p.anosObra + 1), fim = l.anoFim ?? n;
   if (t < ini || t > fim || t < 1 || t > n) return 0;
   const fx = cambio[l.moeda] ?? (l.moeda === 'BRL' ? 1 : 0);
   let v = l.quantidade * l.preco * (fx ?? 0) * Math.pow(1 + (l.reajuste || 0), t - ini);
-  if (l.comportamento === 'variavel') v *= fatorRampa(t, p);
+  if (l.comportamento === 'variavel') v *= fatorRampa(t, p, trans);
+  if (trans && t === p.anosObra && ini >= p.anosObra) v *= fracaoTransicao;   // só parte do ano de transição está em operação
   if (l.secao === 'receita') v *= 1 - (l.deducao || 0);
   return v;
 }
@@ -212,22 +223,29 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
   const somaFr = fr.reduce((a, b) => a + b, 0) || 1;
   const reinv = e.capex.reinvestimentos.filter(r => r.ano >= 1 && r.ano <= n).map(r => ({ ...r, valor: r.valor * fCapex }));
   const inicioDep = p.anosObra + 1;
+  const f = e.fracaoTransicao ?? 0, trans = comTransicao(f, p);
   const linhas = e.linhas.filter(l => !l.titulo);
   const anos: AnoFluxo[] = [];
-  let acum = 0, acumDesc = 0;
+  let acum = 0, acumDesc = 0, vpCapex = 0, depCapex = 0;
   for (let t = 1; t <= n; t++) {
     let receita = 0, economia = 0, opex = 0;
     for (const l of linhas) {
-      const v = valorLinha(l, t, p, e.cambio);
+      const v = valorLinha(l, t, p, e.cambio, trans ? f : 0);
       if (!v) continue;
       if (l.secao === 'receita') receita += v * fPreco * (l.comportamento === 'variavel' ? fVol : 1);
       else if (l.secao === 'economia') economia += v * fPreco * (l.comportamento === 'variavel' ? fVol : 1);
       else opex += v * (l.comportamento === 'variavel' ? fOpVar * fVol : fOpFixo);
     }
     if (e.tipo === 'economia') receita = 0; else economia = 0;
-    const capexAno = (t <= fr.length ? capexTotal * fr[t - 1] / somaFr : 0) + reinv.filter(r => r.ano === t).reduce((a, r) => a + r.valor, 0);
+    const capexIni = t <= fr.length ? capexTotal * fr[t - 1] / somaFr : 0;
+    vpCapex += capexIni / Math.pow(1 + taxa, t);
+    const capexAno = capexIni + reinv.filter(r => r.ano === t).reduce((a, r) => a + r.valor, 0);
     let dep = 0;
-    if (t >= inicioDep && t < inicioDep + p.depreciacaoAnos) dep += capexTotal / p.depreciacaoAnos;
+    if (!trans) { if (t >= inicioDep && t < inicioDep + p.depreciacaoAnos) dep += capexTotal / p.depreciacaoAnos; }
+    else if (t >= p.anosObra) {   // começa no ano de transição, proporcional à parte do ano em operação, e vai até depreciar tudo
+      const d = Math.min(Math.max(0, capexTotal - depCapex), (capexTotal / p.depreciacaoAnos) * (t === p.anosObra ? f : 1));
+      dep += d; depCapex += d;
+    }
     for (const r of reinv) { const i0 = Math.max(r.ano + 1, inicioDep); if (t >= i0 && t < i0 + p.depreciacaoAnos) dep += r.valor / p.depreciacaoAnos; }
     const ebitda = receita + economia - opex;
     const ir = Math.max(0, ebitda - dep) * p.ir;
@@ -236,11 +254,12 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     acum += caixa;
     const descontado = caixa / Math.pow(1 + taxa, t);
     acumDesc += descontado;
-    anos.push({ ano: t, fase: t <= p.anosObra ? 'obra' : 'operacao', receita, economia, opex, ebitda, depreciacao: dep, ir,
+    const fase: AnoFluxo['fase'] = t < p.anosObra || (t === p.anosObra && !trans) ? 'obra' : t === p.anosObra ? 'transicao' : 'operacao';
+    anos.push({ ano: t, fase, fracaoOperacao: fase === 'obra' ? 0 : fase === 'transicao' ? f : 1, receita, economia, opex, ebitda, depreciacao: dep, ir,
       capex: capexAno, caixa, acumulado: acum, descontado, acumuladoDescontado: acumDesc });
   }
   const caixas = anos.map(a => a.caixa);
-  const primeiroPleno = anos.find(a => a.fase === 'operacao' && fatorRampa(a.ano, p) >= 1) ?? anos[anos.length - 1];
+  const primeiroPleno = anos.find(a => a.fase === 'operacao' && fatorRampa(a.ano, p, trans) >= 1) ?? anos[anos.length - 1];
   return {
     anos,
     vpl: vplDe(caixas, taxa),
@@ -248,6 +267,7 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     payback: recupera(anos, x => x.acumulado),
     paybackDescontado: recupera(anos, x => x.acumuladoDescontado),
     capexTotal,
+    vpCapex,
     reinvestimentos: reinv.reduce((a, r) => a + r.valor, 0),
     opexAnoCheio: primeiroPleno?.opex ?? 0,
     receitaAnoCheio: (primeiroPleno?.receita ?? 0) + (primeiroPleno?.economia ?? 0),
@@ -277,4 +297,17 @@ export function tornado(e: EntradaEstudo, delta = 0.2, deltaTaxa = 0.02) {
 /** Resultado de um cenário (pessimista/otimista) aplicando os ajustes das premissas. */
 export function cenario(e: EntradaEstudo, aj: AjusteCenario): ResultadoEstudo {
   return calcularEstudo(e, { preco: aj.preco, volume: aj.volume, capex: aj.capex, opexFixo: aj.opex, opexVariavel: aj.opex });
+}
+
+/** Índice de lucratividade: valor criado (VPL) por real de CapEx inicial, a valor presente (VPL ÷ VP do CapEx). Null sem CapEx. */
+export function indiceLucratividade(r: Pick<ResultadoEstudo, 'vpl' | 'vpCapex'>): number | null {
+  return r.vpCapex > 0 ? r.vpl / r.vpCapex : null;
+}
+
+/** CapEx inicial de cada ano de obra (R$): CapEx total × desembolso normalizado (sem reinvestimentos). */
+export function capexIniPorAno(e: EntradaEstudo): number[] {
+  const p = e.premissas, total = e.capexMapas + e.capex.adicional;
+  const fr = p.anosObra > 0 ? Array.from({ length: p.anosObra }, (_, i) => Math.max(0, e.capex.desembolso[i] ?? 0)) : [1];
+  const soma = fr.reduce((a, b) => a + b, 0) || 1;
+  return fr.map(f => total * f / soma);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calcularCronograma, criaCiclo, custoDoItem, dataBr, desembolsoPorAno, estrutura, nivelMaximo, somarDias,
+  calcularCronograma, capexPorAnoCalendario, criaCiclo, custoDoItem, dataBr, desembolsoPorAno, desembolsoPorAnoCalendario, estrutura, fracaoTransicaoDe,
+  nivelMaximo, resumoParaEstudo, somarDias,
   type AreasDosMapas, type DepCrono, type ItemCrono,
 } from './cronograma';
 
@@ -145,5 +146,43 @@ describe('datas', () => {
     expect(somarDias('2027-03-01', 605)).toBe('2028-10-26');
     expect(somarDias('2027-03-01', 59)).toBe('2027-04-29');
     expect(dataBr('2028-10-26')).toBe('26/10/28');
+  });
+});
+
+describe('transição e calendário', () => {
+  const r = calcularCronograma(itens, deps);
+  it('fração de transição: parte do último ano de obra em que a operação já roda', () => {
+    expect(fracaoTransicaoDe(605)).toBeCloseTo((730 - 605) / 365, 12);   // 34,2% do ano 2
+    expect(fracaoTransicaoDe(730)).toBe(0);                              // obra em anos inteiros
+    expect(fracaoTransicaoDe(365)).toBe(0);
+    expect(fracaoTransicaoDe(366)).toBeCloseTo(364 / 365, 12);
+    expect(fracaoTransicaoDe(0)).toBe(0);
+  });
+  it('resumo para o estudo traz anos de obra, transição, ano 1 e custo', () => {
+    const s = resumoParaEstudo(itens, deps, {}, '2027-03-01')!;
+    expect(s.anosObra).toBe(2);
+    expect(s.anoBase).toBe(2027);
+    expect(s.fracaoTransicao).toBeCloseTo(0.3425, 3);
+    expect(s.custoTotal).toBeCloseTo(48e6, 0);
+    expect(Object.values(s.calendario).reduce((a, b) => a + b, 0)).toBeCloseTo(48e6, 0);
+  });
+  it('CapEx por ano-calendário exato: março/2027 a outubro/2028', () => {
+    const c = desembolsoPorAnoCalendario(itens, r, {}, '2027-03-01');
+    expect(Object.keys(c).sort()).toEqual(['2027', '2028']);
+    expect(c[2027] / 1e6).toBeCloseTo(32.9, 1);
+    expect(c[2028] / 1e6).toBeCloseTo(15.1, 1);
+  });
+  it('desembolso por ano de obra, proporcional aos dias do calendário', () => {
+    // 100 no ano de obra 1 (01/03/2027 a 28/02/2028): 306 dias de 2027 e 59 de 2028
+    const c = capexPorAnoCalendario([100], '2027-03-01');
+    expect(c[2027]).toBeCloseTo(100 * 306 / 365, 9);
+    expect(c[2028]).toBeCloseTo(100 * 59 / 365, 9);
+    const d = capexPorAnoCalendario([60, 40], '2027-01-01');       // anos de obra coincidem com 2027 e 2028
+    expect(d[2027]).toBeCloseTo(60, 9); expect(d[2028]).toBeCloseTo(40, 9);
+  });
+  it('custo de marco (duração 0) cai no ano-calendário do dia dele', () => {
+    const a = [I('p', 1, 'atividade', 'A', 400), I('m', 1, 'marco', 'M', 0, v(500))];
+    const c = desembolsoPorAnoCalendario(a, calcularCronograma(a, [D('m', 'p')]), {}, '2027-03-01');   // dia 400 = abril/2028
+    expect(c[2028]).toBe(500);
   });
 });

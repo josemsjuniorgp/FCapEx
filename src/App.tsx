@@ -2,7 +2,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 're
 import { ProvedorSessao, useSessao } from './app/Sessao';
 import { iniciais, ProvedorAviso } from './app/ui';
 import { NOME_PAPEL } from './dados/api';
-import { Viabilidade } from './telas/Viabilidade';
+import { Carteira } from './telas/Carteira';
 import { Estudo } from './telas/Estudo';
 import { Biblioteca } from './telas/Biblioteca';
 import { Comparar } from './telas/Comparar';
@@ -62,7 +62,7 @@ function Shell() {
                 <Route path="/" element={<Projetos />} />
                 <Route path="/px/:id/comparar" element={<Comparar />} />
                 <Route path="/biblioteca" element={<Biblioteca />} />
-                <Route path="/negocio" element={<Viabilidade />} />
+                <Route path="/negocio" element={<Carteira />} />
                 <Route path="/projeto/:id/:aba?" element={<ProjetoEspaco />} />
                 <Route path="/padroes" element={<Padroes />} />
                 <Route path="/equipe" element={<Equipe />} />
