@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calcularEstudo, cenario, normalizarCapex, normalizarPremissas, problemaLinha, tirDe, tornado, valorLinha,
+  calcularEstudo, cenario, normalizarCapex, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
   type EntradaEstudo, type LinhaEstudo,
 } from './viabilidade';
 
@@ -125,5 +125,35 @@ describe('estudo de viabilidade', () => {
     expect(p.ir).toBe(0.34);
     expect(p.cenarios.pessimista.capex).toBeGreaterThan(0);
     expect(normalizarCapex(null).desembolso).toEqual([0.5, 0.5]);
+  });
+});
+
+describe('OpEx do projeto (orçamentos)', () => {
+  const l = (o: Partial<LinhaEstudo>): LinhaEstudo => ({
+    id: Math.random().toString(), secao: 'opex', posicao: 1, titulo: false, item: '', descricao: '', comportamento: 'fixo', unidade: '',
+    quantidade: 1, preco: 100, moeda: 'BRL', anoInicio: null, anoFim: null, reajuste: 0, deducao: 0, origem: '', ...o,
+  });
+  it('normaliza a escolha de orçamentos do estudo', () => {
+    expect(normalizarOpex(null).orcamentos).toEqual([]);
+    expect(normalizarOpex({ orcamentos: ['a', 3 as unknown as string, 'b'] }).orcamentos).toEqual(['a', 'b']);
+    expect(normalizarOpex({ orcamentos: 'x' as unknown as string[] }).orcamentos).toEqual([]);
+  });
+  it('OpEx de ano cheio: fixo + variável, com câmbio; ignora título e linha sem valor', () => {
+    const r = opexAnualBase([
+      l({ quantidade: 12, preco: 1000 }),                              // 12.000 fixo
+      l({ comportamento: 'variavel', quantidade: 10, preco: 100, moeda: 'USD' }), // 1.000 USD × 5 = 5.000 variável
+      l({ titulo: true, quantidade: 99, preco: 99 }),
+      l({ quantidade: null }),
+    ], { BRL: 1, USD: 5 });
+    expect(r).toEqual({ fixo: 12000, variavel: 5000, total: 17000 });
+  });
+  it('linhas dos orçamentos somam-se ao OpEx do estudo no cálculo', () => {
+    const base = { tipo: 'receita' as const, premissas: normalizarPremissas({ anosObra: 0, anosOperacao: 2, taxa: 0, ir: 0, depreciacaoAnos: 1, valorResidual: 0, rampa: [] }),
+      capexMapas: 0, capex: normalizarCapex({ desembolso: [1] }), cambio: { BRL: 1 } };
+    const receita = l({ secao: 'receita', quantidade: 1, preco: 1000 });
+    const so = calcularEstudo({ ...base, linhas: [receita, l({ quantidade: 1, preco: 100 })] });
+    const com = calcularEstudo({ ...base, linhas: [receita, l({ quantidade: 1, preco: 100 }), l({ quantidade: 1, preco: 50 })] });
+    expect(so.opexAnoCheio).toBe(100);
+    expect(com.opexAnoCheio).toBe(150);
   });
 });

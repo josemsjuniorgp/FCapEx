@@ -1,8 +1,8 @@
 /** Dados de apoio dos estudos: total geral dos Mapas de Preços (revisão em edição) e entrada do cálculo. */
-import { listarItens, listarLinhasEstudo, type Estudo, type Px, type Revisao } from '../dados/api';
+import { listarItens, listarLinhasEstudo, listarLinhasOpex, type Estudo, type Px, type Revisao } from '../dados/api';
 import { totais } from '../dominio/calculo';
 import type { Parametros } from '../dominio/tipos';
-import { normalizarCapex, normalizarPremissas, type EntradaEstudo, type LinhaEstudo } from '../dominio/viabilidade';
+import { normalizarCapex, normalizarOpex, normalizarPremissas, type EntradaEstudo, type LinhaEstudo } from '../dominio/viabilidade';
 
 /** Total geral (R$) de cada Mapa, pela revisão em edição (ou a última emitida, se não houver em edição). */
 export async function totaisDosMapas(pxs: Px[], revs: Revisao[], parametrosDe: (projetoId: string) => { p: Parametros } | null): Promise<Record<string, number>> {
@@ -16,14 +16,23 @@ export async function totaisDosMapas(pxs: Px[], revs: Revisao[], parametrosDe: (
   return Object.fromEntries(pares);
 }
 
-export function entradaDoEstudo(e: Estudo, linhas: LinhaEstudo[], totaisMapas: Record<string, number>, p: Parametros): EntradaEstudo {
+/** `linhasOrcamentos`: linhas dos orçamentos de OpEx do projeto que o estudo usa (somam-se ao OpEx próprio do estudo). */
+export function entradaDoEstudo(e: Estudo, linhas: LinhaEstudo[], totaisMapas: Record<string, number>, p: Parametros, linhasOrcamentos: LinhaEstudo[] = []): EntradaEstudo {
   const capex = normalizarCapex(e.capex);
   return {
-    tipo: e.tipo, premissas: normalizarPremissas(e.premissas), capex, linhas, cambio: p.cambio,
+    tipo: e.tipo, premissas: normalizarPremissas(e.premissas), capex, linhas: [...linhasOrcamentos, ...linhas], cambio: p.cambio,
     capexMapas: capex.mapas.reduce((s, id) => s + (totaisMapas[id] ?? 0), 0),
   };
 }
 
+/** Linhas (em ordem) dos orçamentos de OpEx escolhidos pelo estudo. */
+export async function linhasDosOrcamentos(e: Estudo): Promise<LinhaEstudo[]> {
+  const ids = normalizarOpex(e.opex).orcamentos;
+  const por = await listarLinhasOpex(ids);
+  return ids.flatMap(id => por[id] ?? []);
+}
+
 export async function entradaCompleta(e: Estudo, totaisMapas: Record<string, number>, p: Parametros) {
-  return entradaDoEstudo(e, await listarLinhasEstudo(e.id), totaisMapas, p);
+  const [linhas, orc] = await Promise.all([listarLinhasEstudo(e.id), linhasDosOrcamentos(e)]);
+  return entradaDoEstudo(e, linhas, totaisMapas, p, orc);
 }

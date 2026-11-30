@@ -342,3 +342,31 @@ reset role;
 -- excluir o projeto leva os parâmetros dele
 delete from public.projetos where id = (select v from ids where k='pc1');
 select pg_temp.confere((select count(*) from public.tributos where projeto_id = (select v from ids where k='pc1')) = 0, 'excluir projeto apaga os parâmetros dele');
+
+-- 23) Orçamentos de OpEx do projeto: orçamentista monta; leitura só vê; outra empresa não vê nem insere; cascata
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+with x as (insert into public.opex_orcamentos (empresa_id, projeto_id, nome) values ((select v from ids where k='A'), (select v from ids where k='pc2'), 'OpEx base') returning id)
+insert into ids select 'orc1', id from x;
+insert into public.opex_linhas (empresa_id, orcamento_id, posicao, item, descricao, quantidade, preco, origem)
+  values ((select v from ids where k='A'), (select v from ids where k='orc1'), 1, '1', 'Energia elétrica', 12, 50000, 'cpu');
+select pg_temp.confere((select count(*) from public.opex_linhas where orcamento_id = (select v from ids where k='orc1')) = 1, 'orçamentista monta o OpEx do projeto');
+select pg_temp.confere((select opex from public.estudos where id = (select v from ids where k='estA')) = '{}'::jsonb, 'estudo sem orçamentos de OpEx por padrão');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.confere((select count(*) from public.opex_orcamentos) = 1 and (select count(*) from public.opex_linhas) = 1, 'leitura vê os orçamentos de OpEx');
+update public.opex_linhas set preco = 1;
+update public.opex_orcamentos set nome = 'hack';
+delete from public.opex_linhas;
+select pg_temp.deve_falhar(format($q$insert into public.opex_orcamentos (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='A'), (select v from ids where k='pc2')), 'leitura criar orçamento de OpEx');
+reset role;
+select pg_temp.confere((select preco from public.opex_linhas limit 1) = 50000 and (select nome from public.opex_orcamentos limit 1) = 'OpEx base'
+  and (select count(*) from public.opex_linhas) = 1, 'leitura não altera nem apaga OpEx');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ff');
+select pg_temp.confere((select count(*) from public.opex_orcamentos) = 0 and (select count(*) from public.opex_linhas) = 0, 'estranho não vê OpEx');
+reset role;
+select pg_temp.deve_falhar(format($q$insert into public.opex_orcamentos (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='C'), (select v from ids where k='pc2')), 'orçamento de OpEx de outra empresa no projeto da A');
+select pg_temp.deve_falhar(format($q$insert into public.opex_linhas (empresa_id, orcamento_id, item) values (%L, %L, 'x')$q$, (select v from ids where k='C'), (select v from ids where k='orc1')), 'linha de OpEx de outra empresa no orçamento da A');
+select pg_temp.deve_falhar(format($q$insert into public.opex_linhas (empresa_id, orcamento_id, origem) values (%L, %L, 'inventada')$q$, (select v from ids where k='A'), (select v from ids where k='orc1')), 'origem inválida na linha de OpEx');
+-- excluir o projeto leva os orçamentos e as linhas
+delete from public.projetos where id = (select v from ids where k='pc2');
+select pg_temp.confere((select count(*) from public.opex_orcamentos) = 0 and (select count(*) from public.opex_linhas) = 0, 'excluir projeto apaga os orçamentos de OpEx e as linhas');

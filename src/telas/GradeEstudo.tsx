@@ -18,7 +18,7 @@ const valorBase = (l: LinhaEstudo, cambio: Record<string, number | null>) =>
 
 /** Grade de linhas de uma seção do estudo (OpEx, Receitas ou Economias). Grava ao sair do campo. */
 export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel, onSalvar, onInserir, onExcluir }: {
-  secao: Secao; linhas: LinhaEstudo[]; premissas: Premissas; moedas: Moeda[]; cambio: Record<string, number | null>; editavel: boolean;
+  secao: Secao; linhas: LinhaEstudo[]; premissas?: Premissas; moedas: Moeda[]; cambio: Record<string, number | null>; editavel: boolean;
   onSalvar: (id: string, campos: Partial<LinhaEstudo>) => void;
   onInserir: (depoisDe: string | null) => void;
   onExcluir: (id: string) => void;
@@ -26,7 +26,8 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
   const [sel, setSel] = useState<string | null>(null);
   const [apagar, setApagar] = useState<string | null>(null);
   const r = ROTULO[secao];
-  const primeiro = premissas.anosObra + 1, ultimo = premissas.anosObra + premissas.anosOperacao;
+  // sem premissas (orçamento de OpEx do projeto): o período vazio vale toda a operação do estudo que usar o orçamento
+  const primeiro = premissas ? String(premissas.anosObra + 1) : 'início', ultimo = premissas ? String(premissas.anosObra + premissas.anosOperacao) : 'fim';
   const total = linhas.reduce((s, l) => s + (valorBase(l, cambio) ?? 0), 0);
   const fixo = linhas.filter(l => l.comportamento === 'fixo').reduce((s, l) => s + (valorBase(l, cambio) ?? 0), 0);
   let n = 0;
@@ -90,8 +91,8 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
                         {!moedas.some(m => m.codigo === l.moeda) && <option value={l.moeda}>{l.moeda}</option>}</select>
                     : l.moeda}</td>
                   {secao === 'receita' && <td className="in-c"><Numero valor={l.deducao} pct editavel={editavel} onSalvar={x => salvar({ deducao: x ?? 0 })} /></td>}
-                  <td className="in-c"><Numero valor={l.anoInicio} dec={0} editavel={editavel} placeholder={String(primeiro)} onSalvar={x => salvar({ anoInicio: x === null ? null : Math.round(x) })} /></td>
-                  <td className="in-c"><Numero valor={l.anoFim} dec={0} editavel={editavel} placeholder={String(ultimo)} onSalvar={x => salvar({ anoFim: x === null ? null : Math.round(x) })} /></td>
+                  <td className="in-c"><Numero valor={l.anoInicio} dec={0} editavel={editavel} placeholder={primeiro} onSalvar={x => salvar({ anoInicio: x === null ? null : Math.round(x) })} /></td>
+                  <td className="in-c"><Numero valor={l.anoFim} dec={0} editavel={editavel} placeholder={ultimo} onSalvar={x => salvar({ anoFim: x === null ? null : Math.round(x) })} /></td>
                   <td className="in-c"><Numero valor={l.reajuste} pct editavel={editavel} onSalvar={x => salvar({ reajuste: x ?? 0 })} /></td>
                   <td className="in-c">{editavel
                     ? <select value={l.origem} aria-label="Origem do preço" onChange={e => salvar({ origem: e.target.value })}>

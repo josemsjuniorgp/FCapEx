@@ -35,7 +35,7 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 
 ### Estrutura por projeto (menu: Projetos · Biblioteca · Modelo de Negócio · Equipe)
 - **Projeto é um espaço de trabalho** (`/projeto/:id/:aba`) com abas: Visão geral · CapEx · OpEx · Cronograma · BDI ·
-  Parâmetros · Maturidade · Modelo de Negócio. OpEx e Cronograma ainda são "próxima etapa" (placeholder).
+  Parâmetros · Maturidade · Modelo de Negócio. Cronograma ainda é "próxima etapa" (placeholder).
 - A aba CapEx lista os Mapas de Preços do projeto (o editor continua em `/px/:id`). "Modelo de Negócio" no menu é a
   carteira (todos os estudos); por projeto, é a aba. Os estudos continuam em `/estudo/:id`.
 - **Moedas, tributos, fretes e BDIs são por projeto** (`projeto_id` nas 4 tabelas; `null` = padrão da empresa, editável
@@ -45,6 +45,11 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 - **"Copiar de outro projeto"** (RPC `copiar_parametros`): copia VALORES, sem vínculo, do padrão ou de outro projeto
   (moedas, tributos, fretes, BDIs, fase/classe). Itens de mesmo nome são atualizados no lugar (ids mantidos: Mapas
   existentes não perdem referências); os que faltam são criados; nada é apagado.
+- **Montador de OpEx** (aba OpEx do projeto, `src/telas/Opex.tsx`): o projeto tem **Orçamentos de OpEx** (`opex_orcamentos` +
+  `opex_linhas`, mesmos campos das linhas de OpEx do estudo; usa a `GradeEstudo`). O **estudo escolhe** quais orçamentos usar
+  (`estudos.opex = {orcamentos: [ids]}`, como `capex.mapas`) e pode ter **OpEx adicional** próprio (`estudo_linhas`, seção opex).
+  Estudo novo já usa todos os orçamentos do projeto. No cálculo, as linhas dos orçamentos somam-se às do estudo
+  (`entradaDoEstudo(..., linhasOrcamentos)`); `opexAnualBase` dá o custo de ano cheio. Anos vazios = toda a operação do estudo.
 - Telas com `defaultValue` precisam de `key` ligada ao valor, senão não refletem a cópia.
 
 ### Empresas, equipe e acesso
@@ -181,9 +186,9 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 12 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 13 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
-Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
+Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 
 ## Plano comercial (em pausa, retomar depois)
 Documento com o checklist completo (fases 0 a 5, decisões, preços, custos):

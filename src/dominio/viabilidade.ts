@@ -35,6 +35,12 @@ export interface CapexEstudo {
   reinvestimentos: Reinvestimento[];
 }
 
+/** Orçamentos de OpEx do projeto que o estudo usa (o OpEx próprio do estudo fica em estudo_linhas). */
+export interface OpexEstudo { orcamentos: string[] }
+export function normalizarOpex(o: Partial<OpexEstudo> | null | undefined): OpexEstudo {
+  return { orcamentos: Array.isArray(o?.orcamentos) ? o.orcamentos.filter(x => typeof x === 'string') : [] };
+}
+
 export interface LinhaEstudo {
   id: string;
   secao: Secao;
@@ -95,6 +101,17 @@ export function normalizarCapex(c: Partial<CapexEstudo> | null | undefined): Cap
     reinvestimentos: Array.isArray(q.reinvestimentos)
       ? q.reinvestimentos.map(r => ({ ano: Math.round(num(r?.ano, 1)), descricao: String(r?.descricao ?? ''), valor: num(r?.valor, 0) })) : [],
   };
+}
+
+/** OpEx de um ano cheio de uma lista de linhas (sem rampa nem reajuste): quantidade × preço × câmbio. Linhas sem valor ou título não entram. */
+export function opexAnualBase(linhas: LinhaEstudo[], cambio: Record<string, number | null>): { total: number; fixo: number; variavel: number } {
+  let fixo = 0, variavel = 0;
+  for (const l of linhas) {
+    if (l.titulo || l.quantidade === null || l.preco === null) continue;
+    const v = l.quantidade * l.preco * (cambio[l.moeda] ?? (l.moeda === 'BRL' ? 1 : 0));
+    if (l.comportamento === 'variavel') variavel += v; else fixo += v;
+  }
+  return { total: fixo + variavel, fixo, variavel };
 }
 
 export interface AnoFluxo {

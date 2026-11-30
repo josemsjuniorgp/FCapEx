@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { brlCurto, Dialogo, nf, useAcao, Vazio } from '../app/ui';
 import {
-  criarEstudo, listarClientes, listarEstudos, listarProjetos, listarPxs, revisoesDaEmpresa,
+  criarEstudo, listarClientes, listarEstudos, listarOrcamentosOpex, listarProjetos, listarPxs, revisoesDaEmpresa,
   type Cliente, type Estudo, type Projeto, type Px,
 } from '../dados/api';
 import { calcularEstudo, normalizarPremissas, PREMISSAS_PADRAO, CAPEX_PADRAO, type ResultadoEstudo, type TipoEstudo } from '../dominio/viabilidade';
@@ -102,7 +102,10 @@ function NovoEstudo({ clientes, projetos, pxs, projetoInicial, onFechar, onCriad
   async function criar() {
     if (!empresa || !projeto || !nome.trim()) return;
     let id = '';
-    if (await acao(async () => { id = await criarEstudo(empresa.id, projeto, nome, tipo, { ...PREMISSAS_PADRAO, rampa: [] }, { ...CAPEX_PADRAO, mapas: mapas.map(m => m.id) }); }, 'Estudo criado.')) onCriado(id);
+    if (await acao(async () => {
+      const orc = (await listarOrcamentosOpex(empresa.id)).filter(o => o.projeto_id === projeto).map(o => o.id);
+      id = await criarEstudo(empresa.id, projeto, nome, tipo, { ...PREMISSAS_PADRAO, rampa: [] }, { ...CAPEX_PADRAO, mapas: mapas.map(m => m.id) }, { orcamentos: orc });
+    }, 'Estudo criado.')) onCriado(id);
   }
   return (
     <Dialogo titulo="Novo estudo de viabilidade" onFechar={onFechar}>
@@ -123,7 +126,7 @@ function NovoEstudo({ clientes, projetos, pxs, projetoInicial, onFechar, onCriad
         <label className="row"><input type="radio" checked={tipo === 'economia'} onChange={() => setTipo('economia')} />
           <span><b>Redução de custo</b> — o projeto se paga com economia (ex.: trocar equipamento, reformar).</span></label>
       </fieldset>
-      <p className="note">O CapEx começa com {mapas.length ? `os ${mapas.length} Mapas de Preços deste projeto` : 'zero (este projeto ainda não tem Mapas)'}; dá para ajustar na aba CapEx.
+      <p className="note">O CapEx começa com {mapas.length ? `os ${mapas.length} Mapas de Preços deste projeto` : 'zero (este projeto ainda não tem Mapas)'} e o OpEx com os orçamentos de OpEx do projeto; dá para ajustar nas abas CapEx e OpEx.
         Premissas iniciais: 2 anos de obra, 20 de operação, taxa 10%, IR+CSLL 34%, depreciação linear em 10 anos.</p>
       <div className="row"><span className="spacer" /><button className="btn" onClick={onFechar}>Cancelar</button>
         <button className="btn primary" disabled={!projeto || !nome.trim()} onClick={criar}>Criar estudo</button></div>

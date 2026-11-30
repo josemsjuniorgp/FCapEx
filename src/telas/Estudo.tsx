@@ -5,13 +5,13 @@ import { brl, brlCurto, Confirmar, nf, useAcao } from '../app/ui';
 import { GraficoFluxo, GraficoTornado } from '../app/graficos';
 import {
   atualizarEstudo, atualizarLinhaEstudo, excluirEstudo, excluirLinhasEstudo, inserirLinhasEstudo, lerEstudo, listarClientes,
-  listarEstudos, listarLinhasEstudo, listarProjetos, listarPxs, revisoesDaEmpresa,
-  type Cliente, type Estudo as EstudoDb, type Projeto, type Px,
+  listarEstudos, listarLinhasEstudo, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, revisoesDaEmpresa,
+  type Cliente, type Estudo as EstudoDb, type OrcamentoOpex, type Projeto, type Px,
 } from '../dados/api';
 import { parseNum } from '../dominio/normalizacao';
 import {
-  calcularEstudo, cenario, normalizarCapex, normalizarPremissas, tornado,
-  type AjusteCenario, type CapexEstudo, type LinhaEstudo, type Premissas, type ResultadoEstudo, type Secao,
+  calcularEstudo, cenario, normalizarCapex, normalizarOpex, normalizarPremissas, opexAnualBase, tornado,
+  type AjusteCenario, type CapexEstudo, type LinhaEstudo, type OpexEstudo, type Premissas, type ResultadoEstudo, type Secao,
 } from '../dominio/viabilidade';
 import { GradeEstudo } from './GradeEstudo';
 import { entradaCompleta, entradaDoEstudo, totaisDosMapas } from './estudoDados';
@@ -34,6 +34,8 @@ export function Estudo() {
   const [projeto, setProjeto] = useState<Projeto | null>(null);
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [mapas, setMapas] = useState<Px[]>([]);
+  const [orcs, setOrcs] = useState<OrcamentoOpex[]>([]);
+  const [linhasOrc, setLinhasOrc] = useState<Record<string, LinhaEstudo[]>>({});
   const [totaisMapas, setTotaisMapas] = useState<Record<string, number>>({});
   const [outros, setOutros] = useState<EstudoDb[]>([]);
   const [aba, setAba] = useState<Aba>('resultados');
@@ -49,6 +51,8 @@ export function Estudo() {
       const p = pj.find(x => x.id === e.projeto_id) ?? null;
       const doProjeto = px.filter(x => x.projeto_id === e.projeto_id);
       setEstudo(e); setLinhas(l); setProjeto(p); setCliente(cl.find(c => c.id === p?.cliente_id) ?? null);
+      const orcsProj = (await listarOrcamentosOpex(empresa.id)).filter(o => o.projeto_id === e.projeto_id);
+      setOrcs(orcsProj); setLinhasOrc(await listarLinhasOpex(orcsProj.map(o => o.id)));
       setMapas(doProjeto); setOutros(est.filter(x => x.projeto_id === e.projeto_id && x.id !== e.id));
       setTotaisMapas(await totaisDosMapas(doProjeto, revs, parametrosDe));
     } catch (x) { setErro(x instanceof Error ? x.message : String(x)); }
@@ -57,7 +61,9 @@ export function Estudo() {
 
   const premissas = useMemo(() => normalizarPremissas(estudo?.premissas), [estudo]);
   const capex = useMemo(() => normalizarCapex(estudo?.capex), [estudo]);
-  const entrada = useMemo(() => (estudo && parametros ? entradaDoEstudo(estudo, linhas, totaisMapas, parametros) : null), [estudo, linhas, totaisMapas, parametros]);
+  const opexSel = useMemo(() => normalizarOpex(estudo?.opex).orcamentos.filter(id => orcs.some(o => o.id === id)), [estudo, orcs]);
+  const linhasOrcSel = useMemo(() => opexSel.flatMap(id => linhasOrc[id] ?? []), [opexSel, linhasOrc]);
+  const entrada = useMemo(() => (estudo && parametros ? entradaDoEstudo(estudo, linhas, totaisMapas, parametros, linhasOrcSel) : null), [estudo, linhas, totaisMapas, parametros, linhasOrcSel]);
   const r = useMemo(() => (entrada ? calcularEstudo(entrada) : null), [entrada]);
 
   if (erro) return <div className="banner">Não foi possível abrir o estudo: {erro}</div>;
@@ -66,13 +72,14 @@ export function Estudo() {
   const secaoReceita: Secao = estudo.tipo === 'economia' ? 'economia' : 'receita';
 
   // --------------------------------------------------------------- gravação
-  async function salvarEstudo(campos: Partial<Pick<EstudoDb, 'nome' | 'tipo' | 'premissas' | 'capex' | 'observacoes'>>) {
+  async function salvarEstudo(campos: Partial<Pick<EstudoDb, 'nome' | 'tipo' | 'premissas' | 'capex' | 'opex' | 'observacoes'>>) {
     const antes = estudo!;
     setEstudo({ ...antes, ...campos });
     if (!(await acao(() => atualizarEstudo(antes.id, campos)))) setEstudo(antes);
   }
   const salvarPremissas = (m: Partial<Premissas>) => salvarEstudo({ premissas: { ...premissas, ...m } });
   const salvarCapex = (m: Partial<CapexEstudo>) => salvarEstudo({ capex: { ...capex, ...m } });
+  const salvarOpex = (m: Partial<OpexEstudo>) => salvarEstudo({ opex: { orcamentos: opexSel, ...m } });
 
   async function salvarLinha(lid: string, c: Partial<LinhaEstudo>) {
     const antes = linhas.find(l => l.id === lid);
@@ -144,8 +151,34 @@ export function Estudo() {
         )}
         {aba === 'capex' && <AbaCapex c={capex} p={premissas} mapas={mapas} totais={totaisMapas} r={r} editavel={editavel} onCapex={salvarCapex} />}
         {aba === 'opex' && (
-          <GradeEstudo secao="opex" linhas={linhas.filter(l => l.secao === 'opex')} premissas={premissas} moedas={moedas} cambio={parametros.cambio}
-            editavel={editavel} onSalvar={salvarLinha} onInserir={d => inserirLinha('opex', d)} onExcluir={excluirLinha} />
+          <div className="stack">
+            <section className="card estudo-bloco">
+              <h2>Orçamentos de OpEx do projeto</h2>
+              <p className="note">Marque os orçamentos que formam o OpEx deste estudo. Eles são montados na aba OpEx do projeto{projeto ? <> (<Link to={`/projeto/${projeto.id}/opex`}>abrir o montador de OpEx</Link>)</> : ''}.</p>
+              <table className="t">
+                <thead><tr><th /><th>Orçamento</th><th className="num">Linhas</th><th className="num">Ano cheio (R$)</th></tr></thead>
+                <tbody>
+                  {orcs.map(o => {
+                    const ls = linhasOrc[o.id] ?? [];
+                    return (
+                      <tr key={o.id}>
+                        <td><input type="checkbox" checked={opexSel.includes(o.id)} disabled={!editavel} aria-label={`Usar ${o.nome}`}
+                          onChange={e => salvarOpex({ orcamentos: e.target.checked ? [...opexSel, o.id] : opexSel.filter(x => x !== o.id) })} /></td>
+                        <td>{o.nome}</td><td className="num">{ls.filter(l => !l.titulo).length}</td><td className="num">{brl(opexAnualBase(ls, parametros.cambio).total)}</td>
+                      </tr>
+                    );
+                  })}
+                  {!orcs.length && <tr><td colSpan={4} className="note">Este projeto ainda não tem orçamentos de OpEx. Use o OpEx adicional abaixo ou crie um orçamento na aba OpEx do projeto.</td></tr>}
+                </tbody>
+              </table>
+            </section>
+            <section className="card estudo-bloco" style={{ padding: '14px 0 0' }}>
+              <h2 style={{ padding: '0 16px' }}>OpEx adicional deste estudo</h2>
+              <p className="note" style={{ padding: '0 16px' }}>Custos que valem só para esta alternativa. Somam-se aos orçamentos marcados acima.</p>
+              <GradeEstudo secao="opex" linhas={linhas.filter(l => l.secao === 'opex')} premissas={premissas} moedas={moedas} cambio={parametros.cambio}
+                editavel={editavel} onSalvar={salvarLinha} onInserir={d => inserirLinha('opex', d)} onExcluir={excluirLinha} />
+            </section>
+          </div>
         )}
         {aba === 'receitas' && (
           <>

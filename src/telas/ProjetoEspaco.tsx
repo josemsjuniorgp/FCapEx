@@ -3,17 +3,18 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { brlCurto, Confirmar, dataHora, nf, plural, useAcao } from '../app/ui';
 import {
-  atualizarProjeto, excluirPx, listarClientes, listarEstudos, listarItens, listarProjetos, listarPxs, revisoesDaEmpresa,
+  atualizarProjeto, excluirPx, listarClientes, listarEstudos, listarItens, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, revisoesDaEmpresa,
   type Cliente, type Estudo, type Projeto, type Px, type Revisao,
 } from '../dados/api';
 import { calcular, totais, type Totais } from '../dominio/calculo';
 import { calcularMaturidade, CLASSES, faixaTxt, pctTxt, aderencia, ROTULO_ADERENCIA, type Maturidade } from '../dominio/maturidade';
-import { calcularEstudo } from '../dominio/viabilidade';
+import { calcularEstudo, opexAnualBase } from '../dominio/viabilidade';
 import { PaginaBdi } from './Bdi';
 import { CopiarDeProjeto } from './CopiarDeProjeto';
 import { entradaCompleta, totaisDosMapas } from './estudoDados';
 import { PaginaMaturidade } from './Maturidade';
 import { NovaPx } from './NovaPx';
+import { AbaOpex } from './Opex';
 import { Parametros } from './Parametros';
 import { SeletorClasse } from './Projetos';
 import { RenomearPx } from './RenomearPx';
@@ -36,6 +37,7 @@ export function ProjetoEspaco() {
   const [estudos, setEstudos] = useState<Estudo[]>([]);
   const [resumo, setResumo] = useState<Record<string, { t: Totais; m: Maturidade }>>({});
   const [vplMelhor, setVplMelhor] = useState<{ vpl: number; tir: number | null } | null>(null);
+  const [opexResumo, setOpexResumo] = useState<{ n: number; anual: number }>({ n: 0, anual: 0 });
   const [carregado, setCarregado] = useState(false);
 
   const projeto = projetos.find(p => p.id === id) ?? null;
@@ -46,8 +48,12 @@ export function ProjetoEspaco() {
     const [cl, pj, px, rv, es] = await Promise.all([listarClientes(empresa.id), listarProjetos(empresa.id), listarPxs(empresa.id), revisoesDaEmpresa(empresa.id), listarEstudos(empresa.id)]);
     const p = pj.find(x => x.id === id);
     setProjetos(pj); setPxs(px); setRevs(rv); setEstudos(es.filter(e => e.projeto_id === id)); setCliente(cl.find(c => c.id === p?.cliente_id) ?? null);
+    const orcs = (await listarOrcamentosOpex(empresa.id)).filter(o => o.projeto_id === id);
+    const ls = await listarLinhasOpex(orcs.map(o => o.id));
+    const cambio = parametrosDe(id)?.p.cambio ?? { BRL: 1 };
+    setOpexResumo({ n: orcs.length, anual: opexAnualBase(Object.values(ls).flat(), cambio).total });
     setCarregado(true);
-  }, [empresa, id]);
+  }, [empresa, id, parametrosDe]);
   useEffect(() => { carregar(); }, [carregar]);
 
   // totais e maturidade de cada Mapa (revisão em edição) e VPL do melhor estudo
@@ -103,9 +109,9 @@ export function ProjetoEspaco() {
       <div className="estudo-corpo">
         {!params ? <p className="note">Carregando parâmetros…</p> : (
           <>
-            {aba === 'visao' && <VisaoGeral projeto={projeto} projetos={projetos} pxs={meus} resumo={resumo} estudos={estudos} vpl={vplMelhor} podeEditar={podeEditar} onAba={irAba} onSalvo={carregar} />}
+            {aba === 'visao' && <VisaoGeral projeto={projeto} projetos={projetos} pxs={meus} resumo={resumo} estudos={estudos} vpl={vplMelhor} opex={opexResumo} podeEditar={podeEditar} onAba={irAba} onSalvo={carregar} />}
             {aba === 'capex' && <AbaCapex projeto={projeto} pxs={meus} revs={revs} resumo={resumo} podeEditar={podeEditar} onMudou={carregar} />}
-            {aba === 'opex' && <EmConstrucao titulo="OpEx — custos de operação" texto="O montador de OpEx, nos moldes do montador de CapEx, é a próxima etapa. Por enquanto o OpEx é preenchido dentro de cada estudo, na aba Modelo de Negócio." />}
+            {aba === 'opex' && <AbaOpex projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'cronograma' && <EmConstrucao titulo="Cronograma — EAP e atividades" texto="O montador de cronograma, com EAP, atividades, dependências término-início e caminho crítico, é uma etapa seguinte. Ele vai alimentar o desembolso do CapEx e a data de partida." />}
             {aba === 'bdi' && <Cadastro projeto={projeto} projetos={projetos} partes={['bdis']} podeEditar={podeEditar}><PaginaBdi projetoId={id} /></Cadastro>}
             {aba === 'parametros' && <Cadastro projeto={projeto} projetos={projetos} partes={['moedas', 'tributos', 'fretes']} podeEditar={podeEditar}><Parametros projetoId={id} /></Cadastro>}
@@ -166,8 +172,8 @@ function FaseEClasse({ projeto, podeEditar, onSalvo }: { projeto: Projeto; podeE
   );
 }
 
-function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, podeEditar, onAba, onSalvo }: {
-  projeto: Projeto; projetos: Projeto[]; pxs: Px[]; resumo: Record<string, { t: Totais; m: Maturidade }>; estudos: Estudo[];
+function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, opex, podeEditar, onAba, onSalvo }: {
+  projeto: Projeto; projetos: Projeto[]; pxs: Px[]; resumo: Record<string, { t: Totais; m: Maturidade }>; estudos: Estudo[]; opex: { n: number; anual: number };
   vpl: { vpl: number; tir: number | null } | null; podeEditar: boolean; onAba: (a: AbaProjeto) => void; onSalvo: () => void;
 }) {
   const [copiar, setCopiar] = useState<null | ('moedas' | 'tributos' | 'fretes' | 'bdis' | 'maturidade')[]>(null);
@@ -196,7 +202,7 @@ function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, podeEditar, 
             <thead><tr><th>Montador</th><th>Situação</th><th className="num">Itens</th><th /></tr></thead>
             <tbody>
               {linha('CapEx — Mapas de Preços', plural(pxs.length, 'Mapa', 'Mapas'), 'capex', <>{itens.reduce((s, r) => s + r.t.ok, 0)} ok · {pend} pendentes</>)}
-              {linha('OpEx — custos de operação', '—', 'opex', <span className="note">próxima etapa</span>)}
+              {linha('OpEx — custos de operação', plural(opex.n, 'orçamento', 'orçamentos'), 'opex', opex.n ? <>{brlCurto(opex.anual)} / ano</> : <span className="note">nenhum orçamento</span>)}
               {linha('Cronograma — EAP', '—', 'cronograma', <span className="note">próxima etapa</span>)}
               {linha('Modelo de Negócio', plural(estudos.length, 'estudo', 'estudos'), 'negocio', vpl ? <>VPL {brlCurto(vpl.vpl)}</> : <span className="note">sem estudos</span>)}
             </tbody>

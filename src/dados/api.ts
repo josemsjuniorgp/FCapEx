@@ -1,7 +1,7 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
-import type { CapexEstudo, LinhaEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
+import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 
 export type Papel = 'admin' | 'orcamentista' | 'revisor' | 'leitura';
 export const NOME_PAPEL: Record<Papel, string> = {
@@ -311,15 +311,15 @@ export async function baixarArquivo(a: Arquivo): Promise<ArrayBuffer> {
 // ------------------------------------------------------------------ viabilidade (estudos)
 export interface Estudo {
   id: string; projeto_id: string; nome: string; tipo: TipoEstudo;
-  premissas: Partial<Premissas>; capex: Partial<CapexEstudo>; observacoes: string; atualizado_em: string;
+  premissas: Partial<Premissas>; capex: Partial<CapexEstudo>; opex: Partial<OpexEstudo>; observacoes: string; atualizado_em: string;
 }
-const CAMPOS_ESTUDO = 'id, projeto_id, nome, tipo, premissas, capex, observacoes, atualizado_em';
+const CAMPOS_ESTUDO = 'id, projeto_id, nome, tipo, premissas, capex, opex, observacoes, atualizado_em';
 export const listarEstudos = async (emp: string) =>
   ok(await supabase.from('estudos').select(CAMPOS_ESTUDO).eq('empresa_id', emp).order('criado_em')) as Estudo[];
 export const lerEstudo = async (id: string) => ok(await supabase.from('estudos').select(CAMPOS_ESTUDO).eq('id', id).single()) as Estudo;
-export const criarEstudo = async (emp: string, projeto_id: string, nome: string, tipo: TipoEstudo, premissas: Premissas, capex: CapexEstudo) =>
-  (ok(await supabase.from('estudos').insert({ empresa_id: emp, projeto_id, nome: nome.trim(), tipo, premissas, capex }).select('id').single()) as { id: string }).id;
-export const atualizarEstudo = async (id: string, campos: Partial<Pick<Estudo, 'nome' | 'tipo' | 'premissas' | 'capex' | 'observacoes'>>) =>
+export const criarEstudo = async (emp: string, projeto_id: string, nome: string, tipo: TipoEstudo, premissas: Premissas, capex: CapexEstudo, opex: OpexEstudo) =>
+  (ok(await supabase.from('estudos').insert({ empresa_id: emp, projeto_id, nome: nome.trim(), tipo, premissas, capex, opex }).select('id').single()) as { id: string }).id;
+export const atualizarEstudo = async (id: string, campos: Partial<Pick<Estudo, 'nome' | 'tipo' | 'premissas' | 'capex' | 'opex' | 'observacoes'>>) =>
   ok(await supabase.from('estudos').update({ ...campos, atualizado_em: new Date().toISOString() }).eq('id', id));
 export const excluirEstudo = async (id: string) => ok(await supabase.from('estudos').delete().eq('id', id));
 
@@ -354,3 +354,27 @@ export async function inserirLinhasEstudo(emp: string, estudo: string, linhas: L
 export const atualizarLinhaEstudo = async (id: string, c: Partial<LinhaEstudo>) =>
   ok(await supabase.from('estudo_linhas').update(linhaParaBanco(c)).eq('id', id));
 export const excluirLinhasEstudo = async (ids: string[]) => ok(await supabase.from('estudo_linhas').delete().in('id', ids));
+
+// ------------------------------------------------------------------ orçamentos de OpEx do projeto
+export interface OrcamentoOpex { id: string; projeto_id: string; nome: string }
+export const listarOrcamentosOpex = async (emp: string) =>
+  ok(await supabase.from('opex_orcamentos').select('id, projeto_id, nome').eq('empresa_id', emp).order('criado_em')) as OrcamentoOpex[];
+export const criarOrcamentoOpex = async (emp: string, projeto_id: string, nome: string) =>
+  (ok(await supabase.from('opex_orcamentos').insert({ empresa_id: emp, projeto_id, nome: nome.trim() }).select('id').single()) as { id: string }).id;
+export const renomearOrcamentoOpex = async (id: string, nome: string) => ok(await supabase.from('opex_orcamentos').update({ nome: nome.trim() }).eq('id', id));
+export const excluirOrcamentoOpex = async (id: string) => ok(await supabase.from('opex_orcamentos').delete().eq('id', id));
+/** Linhas de um ou mais orçamentos de OpEx (todas com secao 'opex', para usar a mesma grade e o mesmo cálculo do estudo). */
+export async function listarLinhasOpex(orcamentos: string[]): Promise<Record<string, LinhaEstudo[]>> {
+  const por: Record<string, LinhaEstudo[]> = Object.fromEntries(orcamentos.map(o => [o, []]));
+  if (!orcamentos.length) return por;
+  const r = ok(await supabase.from('opex_linhas').select('*').in('orcamento_id', orcamentos).order('posicao')) as (LinhaDb & { orcamento_id: string })[];
+  for (const l of r) por[l.orcamento_id]?.push(linhaDoBanco({ ...l, secao: 'opex', deducao: 0 }));
+  return por;
+}
+const linhaOpexParaBanco = (c: Partial<LinhaEstudo>) => { const o = linhaParaBanco(c); delete o.secao; delete o.deducao; return o; };
+export async function inserirLinhasOpex(emp: string, orcamento: string, linhas: LinhaEstudo[]) {
+  for (let i = 0; i < linhas.length; i += 500)
+    ok(await supabase.from('opex_linhas').insert(linhas.slice(i, i + 500).map(l => ({ id: l.id, empresa_id: emp, orcamento_id: orcamento, ...linhaOpexParaBanco(l) }))));
+}
+export const atualizarLinhaOpex = async (id: string, c: Partial<LinhaEstudo>) => ok(await supabase.from('opex_linhas').update(linhaOpexParaBanco(c)).eq('id', id));
+export const excluirLinhasOpex = async (ids: string[]) => ok(await supabase.from('opex_linhas').delete().in('id', ids));
