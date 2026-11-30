@@ -65,7 +65,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   await passo('Visão geral e abas OpEx/Cronograma aparecem; menu enxuto', async () => {
     await p.getByRole('tab', { name: 'Visão geral' }).click();
     await p.getByRole('heading', { name: 'Montadores deste projeto' }).waitFor();
-    await p.getByRole('tab', { name: 'OpEx' }).click(); await p.getByText('próxima etapa').first().waitFor();
+    await p.getByRole('tab', { name: 'OpEx' }).click(); await p.getByRole('heading', { name: 'Orçamentos de OpEx do projeto' }).waitFor();
+    await p.getByRole('tab', { name: 'Cronograma' }).click(); await p.getByRole('button', { name: 'Começar com uma EAP inicial' }).waitFor();
     const menu = (await p.locator('nav.side .nav-item').allInnerTexts()).map(x => x.trim()).join('|');
     if (menu !== 'Projetos|Biblioteca|Modelo de Negócio|Equipe') throw new Error('menu: ' + menu);
   });
