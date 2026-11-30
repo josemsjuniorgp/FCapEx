@@ -370,3 +370,55 @@ select pg_temp.deve_falhar(format($q$insert into public.opex_linhas (empresa_id,
 -- excluir o projeto leva os orçamentos e as linhas
 delete from public.projetos where id = (select v from ids where k='pc2');
 select pg_temp.confere((select count(*) from public.opex_orcamentos) = 0 and (select count(*) from public.opex_linhas) = 0, 'excluir projeto apaga os orçamentos de OpEx e as linhas');
+
+-- 24) Cronograma: orçamentista monta a EAP; leitura só vê; sem ciclos; dependências só dentro do projeto; outra empresa não vê nem insere
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select pg_temp.confere((select data_partida from public.projetos where id = (select v from ids where k='projA')) = current_date, 'data de partida nasce com a data de hoje');
+update public.projetos set data_partida = '2027-03-01' where id = (select v from ids where k='projA');
+select pg_temp.confere((select data_partida from public.projetos where id = (select v from ids where k='projA')) = date '2027-03-01', 'orçamentista altera a data de partida');
+insert into public.cronograma_itens (id, empresa_id, projeto_id, posicao, nivel, tipo, nome, duracao) select 'aaaaaaaa-0000-0000-0000-000000000001', (select v from ids where k='A'), (select v from ids where k='projA'), 1, 1, 'pacote', 'Engenharia', 0;
+insert into public.cronograma_itens (id, empresa_id, projeto_id, posicao, nivel, tipo, nome, duracao, custo_modo, mapa_id, area, pct)
+  values ('aaaaaaaa-0000-0000-0000-000000000002', (select v from ids where k='A'), (select v from ids where k='projA'), 2, 2, 'atividade', 'Projeto básico', 60, 'mapa', (select v from ids where k='pxt'), 'Engenharia', 0.5);
+insert into public.cronograma_itens (id, empresa_id, projeto_id, posicao, nivel, tipo, nome, duracao)
+  values ('aaaaaaaa-0000-0000-0000-000000000003', (select v from ids where k='A'), (select v from ids where k='projA'), 3, 2, 'atividade', 'Projeto executivo', 90),
+         ('aaaaaaaa-0000-0000-0000-000000000004', (select v from ids where k='A'), (select v from ids where k='projA'), 4, 2, 'atividade', 'Revisão final', 10);
+select pg_temp.confere((select count(*) from public.cronograma_itens where projeto_id = (select v from ids where k='projA')) = 4, 'orçamentista monta a EAP');
+insert into public.cronograma_deps (empresa_id, projeto_id, atividade_id, predecessora_id, defasagem)
+  values ((select v from ids where k='A'), (select v from ids where k='projA'), 'aaaaaaaa-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000002', 5),
+         ((select v from ids where k='A'), (select v from ids where k='projA'), 'aaaaaaaa-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-000000000003', 0);
+select pg_temp.confere((select count(*) from public.cronograma_deps) = 2, 'dependências término → início gravadas');
+-- ciclos: direto, indireto e em si mesma
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_deps (empresa_id, projeto_id, atividade_id, predecessora_id) values (%L, %L, 'aaaaaaaa-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000003')$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'dependência em círculo (direta)');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_deps (empresa_id, projeto_id, atividade_id, predecessora_id) values (%L, %L, 'aaaaaaaa-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000004')$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'dependência em círculo (indireta)');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_deps (empresa_id, projeto_id, atividade_id, predecessora_id) values (%L, %L, 'aaaaaaaa-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000002')$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'atividade depender dela mesma');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_deps (empresa_id, projeto_id, atividade_id, predecessora_id) values (%L, %L, 'aaaaaaaa-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000002')$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'dependência duplicada');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_deps (empresa_id, projeto_id, atividade_id, predecessora_id) values (%L, %L, 'aaaaaaaa-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-000000000001')$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'dependência ligada a pacote');
+-- itens de outro projeto
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) values ((select v from ids where k='A'), (select v from ids where k='cliA'), 'Outro projeto') returning id) insert into ids select 'projA2', id from x;
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_itens (empresa_id, projeto_id, nome, custo_modo, mapa_id) values (%L, %L, 'x', 'mapa', %L)$q$, (select v from ids where k='A'), (select v from ids where k='projA2'), (select v from ids where k='pxt')), 'custo de Mapa de outro projeto');
+insert into public.cronograma_itens (id, empresa_id, projeto_id, nome) values ('bbbbbbbb-0000-0000-0000-000000000001', (select v from ids where k='A'), (select v from ids where k='projA2'), 'Item do outro projeto');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_deps (empresa_id, projeto_id, atividade_id, predecessora_id) values (%L, %L, 'bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000002')$q$, (select v from ids where k='A'), (select v from ids where k='projA2')), 'dependência entre projetos diferentes');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_itens (empresa_id, projeto_id, nome, tipo) values (%L, %L, 'x', 'inventado')$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'tipo de linha inválido');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_itens (empresa_id, projeto_id, nome, pct) values (%L, %L, 'x', 1.5)$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'parte da área acima de 100%');
+reset role;
+-- leitura vê mas não altera
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.confere((select count(*) from public.cronograma_itens) = 5 and (select count(*) from public.cronograma_deps) = 2, 'leitura vê o cronograma');
+update public.cronograma_itens set nome = 'hack';
+delete from public.cronograma_deps;
+update public.projetos set data_partida = '2000-01-01';
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_itens (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='A'), (select v from ids where k='projA')), 'leitura criar linha do cronograma');
+reset role;
+select pg_temp.confere((select count(*) from public.cronograma_itens where nome = 'hack') = 0 and (select count(*) from public.cronograma_deps) = 2
+  and (select data_partida from public.projetos where id = (select v from ids where k='projA')) = date '2027-03-01', 'leitura não altera nem apaga o cronograma');
+-- outra empresa
+select pg_temp.como('00000000-0000-0000-0000-0000000000ff');
+select pg_temp.confere((select count(*) from public.cronograma_itens) = 0 and (select count(*) from public.cronograma_deps) = 0, 'estranho não vê o cronograma');
+reset role;
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_itens (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='C'), (select v from ids where k='projA')), 'linha de cronograma de outra empresa no projeto da A');
+-- excluir uma atividade leva as dependências dela; excluir o Mapa só limpa o vínculo; excluir o projeto leva tudo
+delete from public.cronograma_itens where id = 'aaaaaaaa-0000-0000-0000-000000000003';
+select pg_temp.confere((select count(*) from public.cronograma_deps) = 0, 'excluir atividade apaga as dependências dela');
+select pg_temp.confere((select mapa_id from public.cronograma_itens where id = 'aaaaaaaa-0000-0000-0000-000000000002') is not null, 'atividade guarda o Mapa do custo');
+delete from public.projetos where id = (select v from ids where k='projA2');
+select pg_temp.confere((select count(*) from public.cronograma_itens where projeto_id = (select v from ids where k='projA2')) = 0, 'excluir projeto apaga o cronograma dele');

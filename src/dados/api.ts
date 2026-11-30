@@ -1,6 +1,7 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
+import type { DepCrono, ItemCrono } from '../dominio/cronograma';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 
 export type Papel = 'admin' | 'orcamentista' | 'revisor' | 'leitura';
@@ -10,7 +11,7 @@ export const NOME_PAPEL: Record<Papel, string> = {
 
 export interface Empresa { id: string; nome: string; papel: Papel }
 export interface Cliente { id: string; nome: string }
-export interface Projeto { id: string; cliente_id: string; nome: string; fase: string; classe: number | null }
+export interface Projeto { id: string; cliente_id: string; nome: string; fase: string; classe: number | null; data_partida: string }
 export interface Modelo { id: string; empresa_id: string | null; nome: string; colunas: string[] }
 export interface Px {
   id: string; projeto_id: string; codigo: string; nome: string; modelo_nome: string;
@@ -182,11 +183,11 @@ export const criarCliente = async (emp: string, nome: string) =>
 export const excluirCliente = async (id: string) => ok(await supabase.from('clientes').delete().eq('id', id));
 
 export const listarProjetos = async (emp: string) =>
-  ok(await supabase.from('projetos').select('id, cliente_id, nome, fase, classe').eq('empresa_id', emp).order('criado_em')) as Projeto[];
+  ok(await supabase.from('projetos').select('id, cliente_id, nome, fase, classe, data_partida').eq('empresa_id', emp).order('criado_em')) as Projeto[];
 export const criarProjeto = async (emp: string, cliente_id: string, nome: string, fase = '', classe: number | null = null) =>
   ok(await supabase.from('projetos').insert({ empresa_id: emp, cliente_id, nome: nome.trim(), fase: fase.trim(), classe }));
-/** Altera nome, fase e classe AACE do projeto. */
-export const atualizarProjeto = async (id: string, campos: { nome?: string; fase?: string; classe?: number | null }) =>
+/** Altera nome, fase, classe AACE e data de partida (dia 0 do cronograma) do projeto. */
+export const atualizarProjeto = async (id: string, campos: { nome?: string; fase?: string; classe?: number | null; data_partida?: string }) =>
   ok(await supabase.from('projetos').update({ ...campos, ...(campos.nome !== undefined ? { nome: campos.nome.trim() } : {}), ...(campos.fase !== undefined ? { fase: campos.fase.trim() } : {}) }).eq('id', id));
 export const excluirProjeto = async (id: string) => ok(await supabase.from('projetos').delete().eq('id', id));
 
@@ -378,3 +379,43 @@ export async function inserirLinhasOpex(emp: string, orcamento: string, linhas: 
 }
 export const atualizarLinhaOpex = async (id: string, c: Partial<LinhaEstudo>) => ok(await supabase.from('opex_linhas').update(linhaOpexParaBanco(c)).eq('id', id));
 export const excluirLinhasOpex = async (ids: string[]) => ok(await supabase.from('opex_linhas').delete().in('id', ids));
+
+// ------------------------------------------------------------------ cronograma do projeto
+interface ItemCronoDb {
+  id: string; posicao: number; nivel: number; tipo: ItemCrono['tipo']; nome: string; duracao: number;
+  custo_modo: ItemCrono['custoModo']; custo_valor: number | null; mapa_id: string | null; area: string; pct: number;
+}
+const itemCronoDoBanco = (r: ItemCronoDb): ItemCrono => ({
+  id: r.id, posicao: Number(r.posicao), nivel: r.nivel, tipo: r.tipo, nome: r.nome, duracao: r.duracao, custoModo: r.custo_modo,
+  custoValor: num(r.custo_valor), mapaId: r.mapa_id, area: r.area, pct: Number(r.pct),
+});
+const MAPA_ITEM_CRONO: Record<string, string> = {
+  posicao: 'posicao', nivel: 'nivel', tipo: 'tipo', nome: 'nome', duracao: 'duracao', custoModo: 'custo_modo', custoValor: 'custo_valor',
+  mapaId: 'mapa_id', area: 'area', pct: 'pct',
+};
+const itemCronoParaBanco = (c: Partial<ItemCrono>) => {
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(c)) if (MAPA_ITEM_CRONO[k]) o[MAPA_ITEM_CRONO[k]] = v;
+  return o;
+};
+export async function listarCronograma(projeto: string): Promise<{ itens: ItemCrono[]; deps: DepCrono[] }> {
+  const [i, d] = await Promise.all([
+    supabase.from('cronograma_itens').select('*').eq('projeto_id', projeto).order('posicao'),
+    supabase.from('cronograma_deps').select('id, atividade_id, predecessora_id, defasagem').eq('projeto_id', projeto),
+  ]);
+  return {
+    itens: (ok(i) as ItemCronoDb[]).map(itemCronoDoBanco),
+    deps: (ok(d) as { id: string; atividade_id: string; predecessora_id: string; defasagem: number }[])
+      .map(x => ({ id: x.id, atividade: x.atividade_id, predecessora: x.predecessora_id, defasagem: x.defasagem })),
+  };
+}
+export async function inserirItensCrono(emp: string, projeto: string, itens: ItemCrono[]) {
+  for (let i = 0; i < itens.length; i += 500)
+    ok(await supabase.from('cronograma_itens').insert(itens.slice(i, i + 500).map(it => ({ id: it.id, empresa_id: emp, projeto_id: projeto, ...itemCronoParaBanco(it) }))));
+}
+export const atualizarItemCrono = async (id: string, c: Partial<ItemCrono>) => ok(await supabase.from('cronograma_itens').update(itemCronoParaBanco(c)).eq('id', id));
+export const excluirItensCrono = async (ids: string[]) => ok(await supabase.from('cronograma_itens').delete().in('id', ids));
+export const inserirDepCrono = async (emp: string, projeto: string, d: DepCrono) =>
+  ok(await supabase.from('cronograma_deps').insert({ id: d.id, empresa_id: emp, projeto_id: projeto, atividade_id: d.atividade, predecessora_id: d.predecessora, defasagem: d.defasagem }));
+export const atualizarDepCrono = async (id: string, defasagem: number) => ok(await supabase.from('cronograma_deps').update({ defasagem }).eq('id', id));
+export const excluirDepsCrono = async (ids: string[]) => ok(await supabase.from('cronograma_deps').delete().in('id', ids));

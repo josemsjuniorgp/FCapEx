@@ -33,6 +33,7 @@ export interface CapexEstudo {
   adicionalDescricao: string;
   desembolso: number[];      // fração do CapEx em cada ano de obra (normalizada)
   reinvestimentos: Reinvestimento[];
+  vinculoCronograma?: boolean; // anos de obra, ano 1 e desembolso vêm do Cronograma do projeto
 }
 
 /** Orçamentos de OpEx do projeto que o estudo usa (o OpEx próprio do estudo fica em estudo_linhas). */
@@ -98,6 +99,7 @@ export function normalizarCapex(c: Partial<CapexEstudo> | null | undefined): Cap
     adicional: num(q.adicional, 0),
     adicionalDescricao: typeof q.adicionalDescricao === 'string' ? q.adicionalDescricao : '',
     desembolso: Array.isArray(q.desembolso) ? q.desembolso.map(x => num(x, 0)) : CAPEX_PADRAO.desembolso,
+    vinculoCronograma: q.vinculoCronograma === true,
     reinvestimentos: Array.isArray(q.reinvestimentos)
       ? q.reinvestimentos.map(r => ({ ano: Math.round(num(r?.ano, 1)), descricao: String(r?.descricao ?? ''), valor: num(r?.valor, 0) })) : [],
   };

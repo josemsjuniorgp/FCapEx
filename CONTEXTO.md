@@ -35,7 +35,7 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 
 ### Estrutura por projeto (menu: Projetos · Biblioteca · Modelo de Negócio · Equipe)
 - **Projeto é um espaço de trabalho** (`/projeto/:id/:aba`) com abas: Visão geral · CapEx · OpEx · Cronograma · BDI ·
-  Parâmetros · Maturidade · Modelo de Negócio. Cronograma ainda é "próxima etapa" (placeholder).
+  Parâmetros · Maturidade · Modelo de Negócio.
 - A aba CapEx lista os Mapas de Preços do projeto (o editor continua em `/px/:id`). "Modelo de Negócio" no menu é a
   carteira (todos os estudos); por projeto, é a aba. Os estudos continuam em `/estudo/:id`.
 - **Moedas, tributos, fretes e BDIs são por projeto** (`projeto_id` nas 4 tabelas; `null` = padrão da empresa, editável
@@ -50,6 +50,16 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   (`estudos.opex = {orcamentos: [ids]}`, como `capex.mapas`) e pode ter **OpEx adicional** próprio (`estudo_linhas`, seção opex).
   Estudo novo já usa todos os orçamentos do projeto. No cálculo, as linhas dos orçamentos somam-se às do estudo
   (`entradaDoEstudo(..., linhasOrcamentos)`); `opexAnualBase` dá o custo de ano cheio. Anos vazios = toda a operação do estudo.
+- **Cronograma** (aba do projeto, `src/telas/Cronograma.tsx`; cálculo puro em `src/dominio/cronograma.ts`): EAP em lista ordenada
+  (`cronograma_itens`: posicao, nivel 1–6, tipo pacote/atividade/marco; código 1, 1.1, 1.1.1 calculado; filhos = linhas seguintes de nível maior)
+  e dependências **só Término → Início** com defasagem em dias (`cronograma_deps`; o banco barra ciclos, pacotes e itens de outro projeto).
+  Prazos em **dias corridos** desde a **data de partida** do projeto (`projetos.data_partida`, dia 0). CPM com ida e volta: início/término
+  mais cedo e mais tarde, folga, atividades críticas (folga 0). Custo de cada atividade: Área de um Mapa (Total geral da Área × parte %,
+  campo `Área` dos itens do Mapa), valor digitado ou sem custo; distribuído **linearmente** do início ao término; **anos de obra = janelas
+  de 365 dias** a partir da partida (ano parcial conta como ano). Há Gantt SVG, indicadores, mover/subir/descer nível, recolher pacotes.
+- **Ligação cronograma → estudo:** "Aplicar a todos os estudos" copia anos de obra, ano 1 e desembolso; com "manter vinculado"
+  (`estudos.capex.vinculoCronograma`) o estudo usa o cronograma ao vivo (`comCronograma` em `estudoDados.ts`) e trava esses campos
+  até "Desvincular e digitar à mão". Sem linha de base nem realizado por enquanto.
 - Telas com `defaultValue` precisam de `key` ligada ao valor, senão não refletem a cópia.
 
 ### Empresas, equipe e acesso
@@ -186,9 +196,9 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 13 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 14 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
-Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
+Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 
 ## Plano comercial (em pausa, retomar depois)
 Documento com o checklist completo (fases 0 a 5, decisões, preços, custos):

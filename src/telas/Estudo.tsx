@@ -14,7 +14,8 @@ import {
   type AjusteCenario, type CapexEstudo, type LinhaEstudo, type OpexEstudo, type Premissas, type ResultadoEstudo, type Secao,
 } from '../dominio/viabilidade';
 import { GradeEstudo } from './GradeEstudo';
-import { entradaCompleta, entradaDoEstudo, totaisDosMapas } from './estudoDados';
+import { comCronograma, entradaCompleta, entradaDoEstudo, resumoDoCronograma, totaisDosMapas } from './estudoDados';
+import type { ResumoCrono } from '../dominio/cronograma';
 
 type Aba = 'premissas' | 'capex' | 'opex' | 'receitas' | 'resultados' | 'risco' | 'relatorio';
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? '—' : nf(f * 100, d) + '%');
@@ -34,6 +35,7 @@ export function Estudo() {
   const [projeto, setProjeto] = useState<Projeto | null>(null);
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [mapas, setMapas] = useState<Px[]>([]);
+  const [crono, setCrono] = useState<ResumoCrono | null>(null);
   const [orcs, setOrcs] = useState<OrcamentoOpex[]>([]);
   const [linhasOrc, setLinhasOrc] = useState<Record<string, LinhaEstudo[]>>({});
   const [totaisMapas, setTotaisMapas] = useState<Record<string, number>>({});
@@ -52,6 +54,7 @@ export function Estudo() {
       const doProjeto = px.filter(x => x.projeto_id === e.projeto_id);
       setEstudo(e); setLinhas(l); setProjeto(p); setCliente(cl.find(c => c.id === p?.cliente_id) ?? null);
       const orcsProj = (await listarOrcamentosOpex(empresa.id)).filter(o => o.projeto_id === e.projeto_id);
+      setCrono(p && normalizarCapex(e.capex).vinculoCronograma ? await resumoDoCronograma(p, doProjeto, revs, parametrosDe) : null);
       setOrcs(orcsProj); setLinhasOrc(await listarLinhasOpex(orcsProj.map(o => o.id)));
       setMapas(doProjeto); setOutros(est.filter(x => x.projeto_id === e.projeto_id && x.id !== e.id));
       setTotaisMapas(await totaisDosMapas(doProjeto, revs, parametrosDe));
@@ -59,11 +62,16 @@ export function Estudo() {
   }, [id, empresa, parametrosDe]);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const premissas = useMemo(() => normalizarPremissas(estudo?.premissas), [estudo]);
-  const capex = useMemo(() => normalizarCapex(estudo?.capex), [estudo]);
+  // premissas e CapEx gravados no estudo; os "efetivos" trocam anos de obra, ano 1 e desembolso pelos do cronograma quando vinculado
+  const premissasBase = useMemo(() => normalizarPremissas(estudo?.premissas), [estudo]);
+  const capexBase = useMemo(() => normalizarCapex(estudo?.capex), [estudo]);
+  const efetivo = useMemo(() => (estudo ? comCronograma(estudo, crono) : null), [estudo, crono]);
+  const premissas = efetivo?.premissas ?? premissasBase;
+  const capex = efetivo?.capex ?? capexBase;
+  const vinculado = !!efetivo?.vinculado;
   const opexSel = useMemo(() => normalizarOpex(estudo?.opex).orcamentos.filter(id => orcs.some(o => o.id === id)), [estudo, orcs]);
   const linhasOrcSel = useMemo(() => opexSel.flatMap(id => linhasOrc[id] ?? []), [opexSel, linhasOrc]);
-  const entrada = useMemo(() => (estudo && parametros ? entradaDoEstudo(estudo, linhas, totaisMapas, parametros, linhasOrcSel) : null), [estudo, linhas, totaisMapas, parametros, linhasOrcSel]);
+  const entrada = useMemo(() => (estudo && parametros ? entradaDoEstudo(estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono) : null), [estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono]);
   const r = useMemo(() => (entrada ? calcularEstudo(entrada) : null), [entrada]);
 
   if (erro) return <div className="banner">Não foi possível abrir o estudo: {erro}</div>;
@@ -77,8 +85,13 @@ export function Estudo() {
     setEstudo({ ...antes, ...campos });
     if (!(await acao(() => atualizarEstudo(antes.id, campos)))) setEstudo(antes);
   }
-  const salvarPremissas = (m: Partial<Premissas>) => salvarEstudo({ premissas: { ...premissas, ...m } });
-  const salvarCapex = (m: Partial<CapexEstudo>) => salvarEstudo({ capex: { ...capex, ...m } });
+  const salvarPremissas = (m: Partial<Premissas>) => salvarEstudo({ premissas: { ...premissasBase, ...m } });
+  const salvarCapex = (m: Partial<CapexEstudo>) => salvarEstudo({ capex: { ...capexBase, ...m } });
+  // desvincular do cronograma: o que vinha dele passa a ser o valor digitado (parte dali, depois é só editar)
+  const desvincular = () => salvarEstudo({
+    capex: { ...capexBase, vinculoCronograma: false, desembolso: capex.desembolso },
+    premissas: { ...premissasBase, anosObra: premissas.anosObra, anoBase: premissas.anoBase },
+  });
   const salvarOpex = (m: Partial<OpexEstudo>) => salvarEstudo({ opex: { orcamentos: opexSel, ...m } });
 
   async function salvarLinha(lid: string, c: Partial<LinhaEstudo>) {
@@ -145,11 +158,11 @@ export function Estudo() {
 
       <div className="estudo-corpo">
         {aba === 'premissas' && (
-          <AbaPremissas estudo={estudo} p={premissas} editavel={editavel} onEstudo={salvarEstudo} onPremissas={salvarPremissas}
+          <AbaPremissas estudo={estudo} p={premissas} vinculado={vinculado} editavel={editavel} onEstudo={salvarEstudo} onPremissas={salvarPremissas}
             apagar={apagar} setApagar={setApagar}
             onExcluir={async () => { if (await acao(() => excluirEstudo(estudo.id), 'Estudo excluído.')) ir(`/projeto/${estudo.projeto_id}/negocio`); }} />
         )}
-        {aba === 'capex' && <AbaCapex c={capex} p={premissas} mapas={mapas} totais={totaisMapas} r={r} editavel={editavel} onCapex={salvarCapex} />}
+        {aba === 'capex' && <AbaCapex c={capex} p={premissas} vinculado={vinculado} onDesvincular={desvincular} mapas={mapas} totais={totaisMapas} r={r} editavel={editavel} onCapex={salvarCapex} />}
         {aba === 'opex' && (
           <div className="stack">
             <section className="card estudo-bloco">
@@ -191,7 +204,7 @@ export function Estudo() {
         )}
         {aba === 'resultados' && <AbaResultados r={r} p={premissas} tipo={estudo.tipo} torn={tornado(entrada)} />}
         {aba === 'risco' && (
-          <AbaRisco base={r} entrada={entrada} p={premissas} editavel={editavel} nome={estudo.nome} outros={outros} totaisMapas={totaisMapas}
+          <AbaRisco base={r} entrada={entrada} p={premissas} editavel={editavel} nome={estudo.nome} outros={outros} totaisMapas={totaisMapas} crono={crono}
             onCenarios={c => salvarPremissas({ cenarios: c })} />
         )}
         {aba === 'relatorio' && (
@@ -235,8 +248,8 @@ function CampoNum({ rot, valor, pct: emPct, dec = 0, editavel, ajuda, onSalvar }
   );
 }
 
-function AbaPremissas({ estudo, p, editavel, onEstudo, onPremissas, apagar, setApagar, onExcluir }: {
-  estudo: EstudoDb; p: Premissas; editavel: boolean;
+function AbaPremissas({ estudo, p, vinculado, editavel, onEstudo, onPremissas, apagar, setApagar, onExcluir }: {
+  estudo: EstudoDb; p: Premissas; vinculado: boolean; editavel: boolean;
   onEstudo: (c: Partial<Pick<EstudoDb, 'nome' | 'tipo' | 'observacoes'>>) => void; onPremissas: (m: Partial<Premissas>) => void;
   apagar: boolean; setApagar: (b: boolean) => void; onExcluir: () => void;
 }) {
@@ -262,9 +275,10 @@ function AbaPremissas({ estudo, p, editavel, onEstudo, onPremissas, apagar, setA
       </section>
       <section className="card estudo-bloco">
         <h2>Horizonte</h2>
+        {vinculado && <p className="note estudo-aviso" style={{ marginTop: 0 }}>Ano 1 e anos de obra vêm do <b>Cronograma</b> do projeto. Para digitar à mão, desvincule na aba CapEx.</p>}
         <div className="estudo-campos">
-          <CampoNum rot="Ano 1 do projeto (calendário)" valor={p.anoBase} editavel={editavel} onSalvar={v => onPremissas({ anoBase: Math.round(v) })} />
-          <CampoNum rot="Anos de obra" valor={p.anosObra} editavel={editavel} onSalvar={v => onPremissas({ anosObra: Math.max(0, Math.min(15, Math.round(v))) })} />
+          <CampoNum rot="Ano 1 do projeto (calendário)" valor={p.anoBase} editavel={editavel && !vinculado} onSalvar={v => onPremissas({ anoBase: Math.round(v) })} />
+          <CampoNum rot="Anos de obra" valor={p.anosObra} editavel={editavel && !vinculado} onSalvar={v => onPremissas({ anosObra: Math.max(0, Math.min(15, Math.round(v))) })} />
           <CampoNum rot="Anos de operação" valor={p.anosOperacao} editavel={editavel} onSalvar={v => onPremissas({ anosOperacao: Math.max(1, Math.min(60, Math.round(v))) })} />
         </div>
         <label className="fld">Rampa de partida (% da capacidade nos primeiros anos de operação)
@@ -292,8 +306,8 @@ function AbaPremissas({ estudo, p, editavel, onEstudo, onPremissas, apagar, setA
   );
 }
 
-function AbaCapex({ c, p, mapas, totais, r, editavel, onCapex }: {
-  c: CapexEstudo; p: Premissas; mapas: Px[]; totais: Record<string, number>; r: ResultadoEstudo; editavel: boolean; onCapex: (m: Partial<CapexEstudo>) => void;
+function AbaCapex({ c, p, vinculado, onDesvincular, mapas, totais, r, editavel, onCapex }: {
+  c: CapexEstudo; p: Premissas; vinculado: boolean; onDesvincular: () => void; mapas: Px[]; totais: Record<string, number>; r: ResultadoEstudo; editavel: boolean; onCapex: (m: Partial<CapexEstudo>) => void;
 }) {
   const [adicional, setAdicional] = useState(nf(c.adicional, 2));
   const [desc, setDesc] = useState(c.adicionalDescricao);
@@ -336,9 +350,13 @@ function AbaCapex({ c, p, mapas, totais, r, editavel, onCapex }: {
           : (
             <>
               <p className="note">Quanto do CapEx sai em cada ano de obra. Se a soma não der 100%, o sistema proporcionaliza.</p>
+              {vinculado && (
+                <p className="note estudo-aviso">Vinculado ao <b>Cronograma</b> do projeto: o desembolso, os anos de obra e o ano 1 acompanham as atividades.
+                  {editavel && <> <button className="btn small" onClick={onDesvincular}>Desvincular e digitar à mão</button></>}</p>
+              )}
               <div className="estudo-campos">
                 {fr.map((f, i) => (
-                  <CampoNum key={i} rot={`Ano ${i + 1} (${p.anoBase + i})`} pct dec={0} valor={f} editavel={editavel}
+                  <CampoNum key={i} rot={`Ano ${i + 1} (${p.anoBase + i})`} pct dec={0} valor={f} editavel={editavel && !vinculado}
                     onSalvar={v => { const n = [...fr]; n[i] = v; onCapex({ desembolso: n }); }} />
                 ))}
               </div>
@@ -413,9 +431,9 @@ function AbaResultados({ r, p, tipo, torn }: { r: ResultadoEstudo; p: Premissas;
   );
 }
 
-function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, onCenarios }: {
+function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, crono, onCenarios }: {
   base: ResultadoEstudo; entrada: ReturnType<typeof entradaDoEstudo>; p: Premissas; editavel: boolean; nome: string;
-  outros: EstudoDb[]; totaisMapas: Record<string, number>; onCenarios: (c: Premissas['cenarios']) => void;
+  outros: EstudoDb[]; totaisMapas: Record<string, number>; crono: ResumoCrono | null; onCenarios: (c: Premissas['cenarios']) => void;
 }) {
   const { parametrosDe } = useSessao();
   const pess = cenario(entrada, p.cenarios.pessimista), otim = cenario(entrada, p.cenarios.otimista);
@@ -423,9 +441,9 @@ function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, onCen
   useEffect(() => {
     Promise.all(outros.map(async e => {
       const p = parametrosDe(e.projeto_id)?.p;
-      return p ? { nome: e.nome, r: calcularEstudo(await entradaCompleta(e, totaisMapas, p)) } : null;
+      return p ? { nome: e.nome, r: calcularEstudo(await entradaCompleta(e, totaisMapas, p, crono)) } : null;
     })).then(l => setComp(l.filter((x): x is NonNullable<typeof x> => !!x))).catch(() => setComp([]));
-  }, [outros, totaisMapas, parametrosDe]);
+  }, [outros, totaisMapas, parametrosDe, crono]);
   const ajuste = (qual: 'pessimista' | 'otimista', k: keyof AjusteCenario, v: number) =>
     onCenarios({ ...p.cenarios, [qual]: { ...p.cenarios[qual], [k]: v } });
   const card = (rot: string, r: ResultadoEstudo, cls = '') => (
