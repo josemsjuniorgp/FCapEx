@@ -30,7 +30,7 @@ button{cursor:pointer}
 .num{font-variant-numeric:tabular-nums;text-align:right}
 h1,h2,h3{margin:0;text-wrap:balance}
 h1{font-size:20px;font-weight:600} h2{font-size:16px;font-weight:600} h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.app{display:grid;grid-template-columns:208px 1fr;height:100%}
+.app{display:grid;grid-template-columns:256px 1fr;height:100%}
 nav.side{background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;padding:14px 10px}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-weight:600}
 .brand i{width:26px;height:26px;border-radius:6px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font:600 12px var(--mono);font-style:normal}
@@ -748,12 +748,14 @@ table.estudo-comp td{padding:6px 4px;border-bottom:1px solid var(--line)}
 .legal-nav{display:flex;gap:14px;margin-top:30px;padding-top:14px;border-top:1px solid var(--line)}
 .aceite{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted);line-height:1.4}
 .aceite input{margin-top:2px}
-.rodape-legal{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;font-size:12px;color:var(--muted);padding:4px 0}
+.rodape-legal{display:flex;gap:4px 8px;justify-content:center;align-items:center;flex-wrap:wrap;min-width:0;font-size:12px;color:var(--muted);padding:4px 0}
 .rodape-legal span{display:inline;padding:0}
-.rodape-legal a{color:var(--muted)}
+.rodape-legal a{color:var(--muted);white-space:nowrap}
 .legal-nav a{color:var(--accent)}
 
 /* ---------- Estudo: rótulo acima do campo, com um espaço entre os dois ---------- */
 .estudo-bloco label.fld{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
 .estudo-bloco label.fld > .in,.estudo-bloco label.fld > select,.estudo-bloco label.fld > textarea{color:var(--ink);width:100%;max-width:460px}
 .estudo-bloco label.fld > textarea{min-height:84px}
+nav.side .rodape-legal a{display:inline;padding:0;border-radius:0;background:none;gap:0;font-weight:400;color:var(--muted);text-decoration:none}
+nav.side .rodape-legal a:hover{background:none;color:var(--ink);text-decoration:underline}
