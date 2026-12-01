@@ -210,30 +210,32 @@ td .confirm{margin:0;flex-direction:row;align-items:center;flex-wrap:wrap}
 #root{height:100%}
 
 /* ===== Menu lateral (v2) ===== */
-nav.side{padding:18px 12px;gap:2px;background:linear-gradient(180deg,var(--surface) 0%,var(--surface) 70%,var(--bg) 100%)}
-.brand2{display:flex;align-items:center;gap:11px;padding:2px 8px 20px;margin-bottom:6px;border-bottom:1px solid var(--line)}
-.brand2 i{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:600 13px var(--mono);font-style:normal;color:var(--accent-ink);
-  background:linear-gradient(135deg,var(--accent) 0%,color-mix(in srgb,var(--accent) 70%,#000) 100%);box-shadow:0 2px 6px color-mix(in srgb,var(--accent) 35%,transparent)}
-.brand2 b{display:block;font-size:14.5px;letter-spacing:-.01em}
-.brand2 small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
-.nav-label{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 12px 6px;opacity:.8}
-nav.side a.nav-item{position:relative;display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:500;transition:background .15s,color .15s}
+nav.side{--side-bg:#084f55;--side-ink:rgba(255,255,255,.84);--side-mute:rgba(255,255,255,.62);--side-line:rgba(255,255,255,.16);--side-hover:rgba(255,255,255,.09);--side-ativo:rgba(255,255,255,.16);--side-dest:#7fd6dd;
+  padding:18px 12px;gap:2px;background:var(--side-bg);border-right-color:transparent}
+.brand2{display:flex;align-items:center;gap:11px;padding:2px 8px 20px;margin-bottom:6px;border-bottom:1px solid var(--side-line)}
+.brand2 i{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:600 13px var(--mono);font-style:normal;color:var(--side-bg);
+  background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.brand2 b{display:block;font-size:14.5px;letter-spacing:-.01em;color:#fff}
+.brand2 small{display:block;color:var(--side-mute);font-size:11.5px;margin-top:1px}
+.nav-label{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--side-mute);padding:12px 12px 6px}
+nav.side a.nav-item{position:relative;display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:8px;color:var(--side-ink);text-decoration:none;font-weight:500;transition:background .15s,color .15s}
 nav.side a.nav-item svg{width:18px;height:18px;opacity:.85}
-nav.side a.nav-item:hover{background:var(--calc);color:var(--ink)}
-nav.side a.nav-item.ativo{background:var(--accent-soft);color:var(--accent);font-weight:600}
-nav.side a.nav-item.ativo::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+nav.side a.nav-item:hover{background:var(--side-hover);color:#fff}
+nav.side a.nav-item.ativo{background:var(--side-ativo);color:#fff;font-weight:600}
+nav.side a.nav-item.ativo::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--side-dest)}
 nav.side a.nav-item.ativo svg{opacity:1}
-.conta{margin-top:auto;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);box-shadow:0 1px 2px rgba(15,30,45,.05);display:flex;flex-direction:column;gap:8px}
+.conta{margin-top:auto;border:1px solid var(--side-line);border-radius:12px;padding:12px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:8px}
 .conta-cab{display:flex;align-items:center;gap:10px;min-width:0}
 .conta-cab div{min-width:0}
-.conta-cab b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.conta-cab small{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 8px;margin-top:3px}
-.conta-email{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.conta-acoes{display:flex;gap:6px;border-top:1px solid var(--line);padding-top:8px}
-.conta-acoes button{flex:1;background:none;border:1px solid transparent;border-radius:6px;padding:4px 6px;font-size:12px;color:var(--muted)}
-.conta-acoes button:hover{border-color:var(--line);color:var(--ink);background:var(--calc)}
+.conta-cab b{display:block;color:#fff;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conta-cab small{display:inline-block;font-size:11px;font-weight:600;color:#fff;background:rgba(255,255,255,.16);border-radius:999px;padding:1px 8px;margin-top:3px}
+.conta-email{color:var(--side-ink);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conta-acoes{display:flex;gap:6px;border-top:1px solid var(--side-line);padding-top:8px}
+.conta-acoes button{flex:1;background:none;border:1px solid transparent;border-radius:6px;padding:4px 6px;font-size:12px;color:var(--side-ink)}
+.conta-acoes button:hover{border-color:var(--side-line);color:#fff;background:var(--side-hover)}
 .avatar{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 12.5px var(--sans);letter-spacing:.02em;
   color:var(--accent);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 22%,transparent)}
+nav.side .avatar{color:#fff;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28)}
 
 /* ===== Painel de clientes (v2) ===== */
 .clientes{padding:0;align-self:start;overflow:hidden;box-shadow:0 1px 2px rgba(15,30,45,.05),0 6px 18px rgba(15,30,45,.05)}
@@ -757,5 +759,6 @@ table.estudo-comp td{padding:6px 4px;border-bottom:1px solid var(--line)}
 .estudo-bloco label.fld{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
 .estudo-bloco label.fld > .in,.estudo-bloco label.fld > select,.estudo-bloco label.fld > textarea{color:var(--ink);width:100%;max-width:460px}
 .estudo-bloco label.fld > textarea{min-height:84px}
-nav.side .rodape-legal a{display:inline;padding:0;border-radius:0;background:none;gap:0;font-weight:400;color:var(--muted);text-decoration:none}
-nav.side .rodape-legal a:hover{background:none;color:var(--ink);text-decoration:underline}
+nav.side .rodape-legal a{display:inline;padding:0;border-radius:0;background:none;gap:0;font-weight:400;color:var(--side-mute);text-decoration:none}
+nav.side .rodape-legal a:hover{background:none;color:#fff;text-decoration:underline}
+nav.side .rodape-legal{color:var(--side-mute)}
