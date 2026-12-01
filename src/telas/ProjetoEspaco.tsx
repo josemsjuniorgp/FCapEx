@@ -189,15 +189,15 @@ function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, opex, crono,
     <tr><td><b>{rot}</b></td><td>{sit}</td><td className="num">{qtd}</td><td><button className="btn small primary" onClick={() => onAba(aba)}>Abrir</button></td></tr>
   );
   return (
-    <div className="stack">
-      <div className="kpis" style={{ background: 'none', border: 0, padding: 0 }}>
+    <div className="stack visao-geral">
+      <div className="kpis visao-kpis" style={{ background: 'none', border: 0, padding: 0 }}>
         <div className="kpi moldura brl"><small>CapEx</small><b>{brlCurto(capex)}</b><span className="kpi-sub">{plural(pxs.length, 'Mapa de Preços', 'Mapas de Preços')}</span></div>
         <div className="kpi moldura neutro"><small>Itens com pendência</small><b>{pend}</b><span className="kpi-sub">incompletos ou com erro</span></div>
         <div className="kpi moldura usd"><small>Modelo de Negócio</small><b>{vpl ? brlCurto(vpl.vpl) : '—'}</b><span className="kpi-sub">{vpl ? `VPL · TIR ${vpl.tir === null ? '—' : nf(vpl.tir * 100, 1) + '%'}` : 'nenhum estudo ainda'}</span></div>
         <div className={'kpi moldura maturidade ' + (ad ?? 'sem')}><small>Maturidade · {projeto.fase || 'fase não informada'}</small>
           <b>{pctFirme === null ? '—' : `${pctTxt(pctFirme)} firme`}</b><span className="mat-selo">{ad ? ROTULO_ADERENCIA[ad] : projeto.classe ? 'sem valores' : 'informe a classe'}</span></div>
       </div>
-      <div className="estudo-premissas">
+      <div className="estudo-premissas visao-meio">
         <section className="card estudo-bloco">
           <h2>Montadores deste projeto</h2>
           <table className="t">
@@ -212,7 +212,7 @@ function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, opex, crono,
         </section>
         <section className="card estudo-bloco">
           <h2>Configuração própria do projeto</h2>
-          <p className="note">Valem só para este projeto. Dá para <b>copiar de outro projeto</b> e depois ajustar à vontade — a cópia é independente.</p>
+          <p className="note">Valem só para este projeto. A cópia de outro projeto é independente.</p>
           {([['BDI', ['bdis'], 'bdi'], ['Parâmetros', ['moedas', 'tributos', 'fretes'], 'parametros'], ['Maturidade', ['maturidade'], 'maturidade']] as const).map(([rot, partes, aba]) => (
             <div key={rot} className="cfg-linha">
               <button className="linkbtn" onClick={() => onAba(aba)}><b>{rot}</b></button>
@@ -237,7 +237,7 @@ function EditarProjeto({ projeto, podeEditar, onSalvo }: { projeto: Projeto; pod
   if (!podeEditar) return null;
   const mudou = (nome.trim() && nome !== projeto.nome) || (partida && partida !== projeto.data_partida);
   return (
-    <section className="card estudo-bloco" style={{ maxWidth: 760 }}>
+    <section className="card estudo-bloco visao-nome">
       <h2>Nome e data de partida</h2>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <label className="fld" style={{ flex: 1 }}>Nome do projeto

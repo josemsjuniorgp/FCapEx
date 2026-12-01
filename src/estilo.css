@@ -763,3 +763,19 @@ table.estudo-comp td{padding:6px 4px;border-bottom:1px solid var(--line)}
 .estudo-bloco label.fld > textarea{min-height:84px}
 nav.side .rodape-legal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0}
 nav.side .rodape-legal span{display:none}
+
+/* ---------- Visão geral do projeto: faixas alinhadas nas mesmas bordas, sem quebra de texto ---------- */
+.visao-geral > .visao-kpis{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch}
+.visao-geral .visao-kpis .kpi.moldura{min-width:0}
+.visao-geral > .visao-meio{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.visao-meio > section{overflow-x:auto}
+.visao-meio table.t th,.visao-meio table.t td{white-space:nowrap;padding-left:8px;padding-right:8px}
+.visao-meio table.t th:first-child,.visao-meio table.t td:first-child{padding-left:0}
+.visao-meio table.t th:last-child,.visao-meio table.t td:last-child{padding-right:0;width:1%}
+.visao-meio table.t th.num{text-align:right}
+.visao-meio table.t td:last-child .btn{min-width:72px;justify-content:center}
+.visao-meio .cfg-linha .btn{min-width:176px;justify-content:center}
+.visao-meio > section > .note:last-child{margin-top:auto}
+.visao-nome .row .in,.visao-nome .row .btn{height:36px;box-sizing:border-box}
+@media (max-width:1340px){.visao-geral > .visao-meio{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){.visao-geral > .visao-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
