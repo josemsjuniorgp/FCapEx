@@ -834,32 +834,44 @@ table.grid.estudo-tab thead tr.h th{white-space:nowrap}
 /* Resultados do estudo: cada card (e cada gráfico) em sua própria linha, na largura toda */
 .resultados-coluna{grid-template-columns:minmax(0,1fr)}
 
-/* ---------- Parâmetros: revisão visual com a paleta padrão ---------- */
-.param-pagina > section.card{box-shadow:inset 0 3px 0 var(--accent),0 1px 2px rgba(15,30,45,.05)}
-.param-pagina > section.card > h2{color:var(--cab-g)}
+/* ---------- Padrão visual das páginas de cadastro (Parâmetros, BDI, Maturidade) ---------- */
+.pag-padrao section.card:not(.bdi-card):not(.mat-card),.pag-padrao aside.card{box-shadow:inset 0 3px 0 var(--accent),0 1px 2px rgba(15,30,45,.05)}
+.pag-padrao section.card:not(.bdi-card):not(.mat-card) > h2,.pag-padrao aside.card > h2{color:var(--cab-g)}
 /* tabelas: moldura, cabeçalho na cor padrão, linhas alternadas */
-.param-pagina table.t{border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.param-pagina table.t thead th{background:var(--cab-h);color:var(--cab-h-ink);border-bottom:1px solid var(--cab-h-sep);font-weight:600}
-.param-pagina table.t tbody td{border-bottom:1px solid var(--line)}
-.param-pagina table.t tbody tr:last-child td{border-bottom:0}
-.param-pagina table.t tbody tr:nth-child(even) td{background:var(--calc)}
-.param-pagina table.t tbody tr:hover td{background:var(--accent-soft)}
-.param-pagina table.t th:first-child,.param-pagina table.t td:first-child,.projeto-espaco .estudo-corpo .param-pagina table.t th:first-child,.projeto-espaco .estudo-corpo .param-pagina table.t td:first-child{padding-left:14px}
-.param-pagina table.t th:last-child,.param-pagina table.t td:last-child,.projeto-espaco .estudo-corpo .param-pagina table.t th:last-child,.projeto-espaco .estudo-corpo .param-pagina table.t td:last-child{padding-right:14px}
+.pag-padrao table.t{border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pag-padrao table.t thead th{background:var(--cab-h);color:var(--cab-h-ink);border-bottom:1px solid var(--cab-h-sep);font-weight:600}
+.pag-padrao table.t tbody td{border-bottom:1px solid var(--line)}
+.pag-padrao table.t tbody tr:last-child td{border-bottom:0}
+.pag-padrao table.t tbody tr:nth-child(even) td{background:var(--calc)}
+.pag-padrao table.t tbody tr:hover td{background:var(--accent-soft)}
+.pag-padrao table.t tbody tr.sel td{background:var(--accent-soft)}
+.pag-padrao table.t:not(.bdi-tab) th:first-child,.pag-padrao table.t:not(.bdi-tab) td:first-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) th:first-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) td:first-child{padding-left:14px}
+.pag-padrao table.t:not(.bdi-tab) th:last-child,.pag-padrao table.t:not(.bdi-tab) td:last-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) th:last-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) td:last-child{padding-right:14px}
 /* caixas de seleção: botões com moldura (marcado = petróleo cheio com o visto em branco) */
-.param-pagina input[type=checkbox]{appearance:none;-webkit-appearance:none;width:40px;height:30px;margin:0;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);display:inline-grid;place-items:center;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s}
-.param-pagina input[type=checkbox]::after{content:"";width:13px;height:7px;border:2.5px solid transparent;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
-.param-pagina input[type=checkbox]:hover:not(:disabled){border-color:var(--accent)}
-.param-pagina input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
-.param-pagina input[type=checkbox]:checked::after{border-color:var(--accent-ink)}
-.param-pagina input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.param-pagina input[type=checkbox]:disabled{opacity:.55;cursor:default}
+.pag-padrao input[type=checkbox]{appearance:none;-webkit-appearance:none;width:28px;height:22px;margin:0;border:1.5px solid var(--line);border-radius:6px;background:var(--surface);display:inline-grid;place-items:center;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s}
+.pag-padrao input[type=checkbox]::after{content:"";width:10px;height:5px;border:2px solid transparent;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.pag-padrao input[type=checkbox]:hover:not(:disabled){border-color:var(--accent)}
+.pag-padrao input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+.pag-padrao input[type=checkbox]:checked::after{border-color:var(--accent-ink)}
+.pag-padrao input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pag-padrao input[type=checkbox]:disabled{opacity:.55;cursor:default}
 /* campos: mesma altura e moldura */
-.param-pagina .in,.param-pagina select{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.param-pagina .group-box .btn.primary{height:36px}
-/* blocos "Nova moeda / Novo tributo / Novo frete": mesmo estilo dos cartões novos */
-.param-pagina .group-box{background:var(--accent-soft);border:1px dashed var(--accent);border-radius:10px}
-.param-pagina .group-box > strong{color:var(--cab-g)}
+.pag-padrao .in:not(.bdi-nome),.pag-padrao select{height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.pag-padrao .group-box .btn.primary{height:36px}
+/* blocos "Nova moeda / Novo tributo / Novo frete / Novo BDI": mesmo estilo dos cartões novos */
+.pag-padrao .group-box{background:var(--accent-soft);border:1px dashed var(--accent);border-radius:10px}
+.pag-padrao .group-box > strong{color:var(--cab-g)}
+.pag-padrao .bdi-card.novo{background:var(--accent-soft)}
+.pag-padrao .bdi-final{background:var(--accent-soft);border-color:var(--cab-h-sep)}
 /* excluir: vermelho de destaque */
-.param-pagina .btn.danger{color:var(--err);border-color:color-mix(in srgb,var(--err) 38%,var(--line));background:var(--surface)}
-.param-pagina .btn.danger:hover{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+.pag-padrao .btn.danger{color:var(--err);border-color:color-mix(in srgb,var(--err) 38%,var(--line));background:var(--surface)}
+.pag-padrao .btn.danger:hover{background:var(--err-soft);border-color:var(--err);color:var(--err)}
+/* Maturidade: grupos por projeto com cabeçalho na cor padrão e linhas alternadas */
+.pag-padrao .mat-proj{padding:0 10px 8px;overflow:hidden}
+.pag-padrao .mat-proj-cab{background:var(--cab-h);color:var(--cab-h-ink);margin:0 -10px 6px;padding:7px 10px;border-bottom:1px solid var(--cab-h-sep)}
+.pag-padrao .mat-proj-cab .note{color:var(--cab-h-ink)}
+.pag-padrao .mat-proj .mat-linha:nth-child(odd){background:var(--calc)}
+.pag-padrao .mat-proj .mat-linha:hover{background:var(--accent-soft)}
+.pag-padrao .mat-proj .mat-linha.sel{background:var(--accent-soft)}
+.pag-padrao table.bdi-tab td:first-child,.projeto-espaco .estudo-corpo .pag-padrao table.bdi-tab td:first-child{padding-left:10px}
+.pag-padrao table.bdi-tab td:last-child,.projeto-espaco .estudo-corpo .pag-padrao table.bdi-tab td:last-child{padding-right:10px}

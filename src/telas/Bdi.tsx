@@ -80,7 +80,7 @@ export function PaginaBdi({ projetoId = null }: { projetoId?: string | null }) {
   }
 
   return (
-    <div className="stack" style={{ maxWidth: 1180 }}>
+    <div className="stack pag-padrao" style={{ maxWidth: 1180 }}>
       <div className="row">
         <h1>BDI</h1>
         <span className="spacer" />

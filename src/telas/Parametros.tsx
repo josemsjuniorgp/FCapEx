@@ -17,7 +17,7 @@ export function Parametros({ projetoId = null }: { projetoId?: string | null }) 
   const exec = async (fn: () => Promise<unknown>, msg?: string) => { if (await acao(fn, msg)) await recarregarParametros(); };
 
   return (
-    <div className="stack param-pagina" style={{ maxWidth: projetoId ? undefined : 900 }}>
+    <div className="stack pag-padrao" style={{ maxWidth: projetoId ? undefined : 900 }}>
       <h1>Parâmetros de cálculo</h1>
       {!ehAdmin && <div className="banner">Só o administrador altera os parâmetros. Você pode consultar.</div>}
 

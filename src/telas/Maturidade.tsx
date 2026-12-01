@@ -50,7 +50,7 @@ export function PaginaMaturidade({ projetoId }: { projetoId?: string } = {}) {
 
   if (!empresa) return null;
   return (
-    <div className="stack" style={{ maxWidth: 1180 }}>
+    <div className="stack pag-padrao" style={{ maxWidth: 1180 }}>
       {projetoId ? <h2>Maturidade dos Mapas deste projeto</h2> : <h1>Maturidade</h1>}
       <p className="note" style={{ maxWidth: 860 }}>
         Maturidade = parte do <b>Total geral</b> do Mapa com <b>preço firme</b> (contrato ou pedido de compra emitido, ou cotação firme

@@ -123,8 +123,10 @@ export function ProjetoEspaco() {
             {aba === 'parametros' && <Cadastro projeto={projeto} projetos={projetos} partes={['moedas', 'tributos', 'fretes']} podeEditar={podeEditar}><Parametros projetoId={id} /></Cadastro>}
             {aba === 'maturidade' && (
               <Cadastro projeto={projeto} projetos={projetos} partes={['maturidade']} podeEditar={podeEditar}>
-                <FaseEClasse projeto={projeto} podeEditar={podeEditar} onSalvo={carregar} />
-                <PaginaMaturidade key={`${projeto.fase}|${projeto.classe}`} projetoId={id} />
+                <div className="stack pag-padrao">
+                  <FaseEClasse projeto={projeto} podeEditar={podeEditar} onSalvo={carregar} />
+                  <PaginaMaturidade key={`${projeto.fase}|${projeto.classe}`} projetoId={id} />
+                </div>
               </Cadastro>
             )}
             {aba === 'negocio' && <Viabilidade projetoId={id} />}
