@@ -687,8 +687,9 @@ table.cg tr.pac .ico{color:inherit}
 /* ---------- Carteira de estudos ---------- */
 .ct-duas{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
 @media (max-width:1200px){.ct-duas{grid-template-columns:1fr}}
-.ct-orc{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start;margin-top:8px}
-@media (max-width:1000px){.ct-orc{grid-template-columns:1fr}}
+.ct-orc{display:flex;flex-direction:column;gap:16px;margin-top:8px}
+.ct-orc .ct-t{width:100%}
+.ct-orc .ct-regras{margin:0}
 .ct-t{width:100%;border-collapse:collapse}
 .ct-t th{font-size:11.5px;color:var(--muted);font-weight:600;text-align:right;padding:4px 8px;border-bottom:1px solid var(--line)}
 .ct-t th:first-child,.ct-t td:first-child{text-align:left}

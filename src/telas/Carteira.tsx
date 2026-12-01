@@ -183,15 +183,15 @@ export function Carteira() {
                       <tr className="tot"><td>Total</td><td className="n">{mi(orcTotal)}</td><td className="n">{mi(usoTotal)}</td><td className="n">{mi(orcTotal - usoTotal)}</td></tr>
                     </tbody>
                   </table>
-                  <ul className="note ct-regras">
-                    <li>Estudos com VPL negativo ficam de fora (a menos que você force a entrada).</li>
-                    <li>Só uma alternativa por projeto; as demais são alternativas excludentes.</li>
-                    <li>Só o CapEx inicial conta no orçamento (reinvestimentos não entram).</li>
-                    <li>Ano sem orçamento informado = nada disponível nesse ano.</li>
-                  </ul>
                 </div>
                 <div><GraficoOrcamento anos={anos} orcamento={cart.orcamento} sel={sel.financiados} cor={cor} linhas={porId}
                   fora={[...melhorFora.values()].map(l => l.ec.estudo.id)} nome={nome} /></div>
+                <ul className="note ct-regras">
+                  <li>Estudos com VPL negativo ficam de fora (a menos que você force a entrada).</li>
+                  <li>Só uma alternativa por projeto; as demais são alternativas excludentes.</li>
+                  <li>Só o CapEx inicial conta no orçamento (reinvestimentos não entram).</li>
+                  <li>Ano sem orçamento informado = nada disponível nesse ano.</li>
+                </ul>
               </div>
             </section>
 
@@ -321,7 +321,7 @@ function OrcInput({ valor, editavel, ano, onSalvar }: { valor: number; editavel:
 function GraficoOrcamento({ anos, orcamento, sel, cor, linhas, fora, nome }: {
   anos: number[]; orcamento: Record<number, number>; sel: string[]; cor: Map<string, string>; linhas: Map<string, Linha>; fora: string[]; nome: (id: string) => string;
 }) {
-  const W = 560, H = 290, x0 = 46, yb = 242, ht = 190;
+  const W = 760, H = 270, x0 = 46, yb = 222, ht = 172;
   const usoAno = (a: number, ids: string[]) => ids.reduce((s, id) => s + (linhas.get(id)?.ec.calendario[a] ?? 0), 0);
   const topo = Math.max(1, ...anos.map(a => Math.max(orcamento[a] ?? 0, usoAno(a, sel) + usoAno(a, fora)))) / 1e6;
   const passo = topo <= 20 ? 5 : topo <= 60 ? 10 : topo <= 150 ? 25 : topo <= 400 ? 50 : 100;
