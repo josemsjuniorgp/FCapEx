@@ -115,7 +115,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   await passo('taxa única para comparar todos nas mesmas condições', async () => {
     await p.getByLabel('Taxa de comparação').selectOption('unica');
     const t = p.getByLabel('Taxa única (% a.a.)'); await t.fill('18'); await t.press('Enter'); await p.waitForTimeout(600);
-    await p.locator('.ct-rk thead').getByText('TIR (taxa 18,0%)').waitFor();
+    await p.locator('.ct-rk thead th[title="TIR à taxa única de 18,0%"]').waitFor();
     await linha('Alfa único').getByText('3,4', { exact: true }).waitFor();                  // VPL do Alfa a 18%: R$ 3,4 mi (a 10% era 11,6)
     await p.reload(); await p.locator('.ct-rk tbody tr:not(.total)').first().waitFor();
     if (await p.getByLabel('Taxa única (% a.a.)').inputValue() !== '18,0') throw new Error('taxa única não ficou salva');

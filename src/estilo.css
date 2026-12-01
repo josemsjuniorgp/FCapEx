@@ -813,3 +813,20 @@ table.t th.acoes,table.t td.acoes{text-align:right;width:1%;white-space:nowrap} 
 .cg-lig td:nth-child(2){width:110px}
 .mat-linha{grid-template-columns:96px minmax(150px,1fr) 100px 44px 128px}
 @media (max-width:1340px){.cg-duas{grid-template-columns:1fr}}
+
+/* ---------- Estudo e Carteira: mesmas bordas, cards da mesma altura e textos sem quebra ---------- */
+.kpis.kpi-grade-7{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:14px;align-items:stretch}
+.kpi-grade-7 > .kpi{grid-column:span 2;min-width:0}
+.kpi-grade-7 > .kpi:nth-child(n+6){grid-column:span 5}
+.kpis.kpi-fit{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;background:none;border:0;padding:0;align-items:stretch}
+.kpi-fit > .kpi{min-width:0}
+.estudo-premissas,.estudo-resultados{align-items:stretch}
+.estudo-exclui{grid-column:1 / -1;display:flex;justify-content:flex-end}
+.estudo-bloco table.t th:first-child,.estudo-bloco table.t td:first-child{padding-left:0}
+.estudo-bloco table.t th:last-child,.estudo-bloco table.t td:last-child{padding-right:0}
+table.grid.estudo-tab thead tr.h th{white-space:nowrap}
+@media (max-width:1100px){.kpis.kpi-grade-7{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-grade-7 > .kpi,.kpi-grade-7 > .kpi:nth-child(n+6){grid-column:auto}}
+/* Carteira: tabela de ranking cabe na largura do card */
+.ct-rk thead th{padding:0 6px}
+.ct-rk tbody td{padding:7px 6px}
+.ct-rk tbody td .note{white-space:normal;display:inline-block;max-width:210px;vertical-align:top}

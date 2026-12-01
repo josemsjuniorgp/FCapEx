@@ -17,8 +17,8 @@ const valorBase = (l: LinhaEstudo, cambio: Record<string, number | null>) =>
     : l.quantidade * l.preco * (cambio[l.moeda] ?? (l.moeda === 'BRL' ? 1 : 0)) * (l.secao === 'receita' ? 1 - l.deducao : 1);
 
 /** Grade de linhas de uma seção do estudo (OpEx, Receitas ou Economias). Grava ao sair do campo. */
-export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel, onSalvar, onInserir, onExcluir }: {
-  secao: Secao; linhas: LinhaEstudo[]; premissas?: Premissas; moedas: Moeda[]; cambio: Record<string, number | null>; editavel: boolean;
+export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel, onSalvar, onInserir, onExcluir, recuo = false }: {
+  recuo?: boolean; secao: Secao; linhas: LinhaEstudo[]; premissas?: Premissas; moedas: Moeda[]; cambio: Record<string, number | null>; editavel: boolean;
   onSalvar: (id: string, campos: Partial<LinhaEstudo>) => void;
   onInserir: (depoisDe: string | null) => void;
   onExcluir: (id: string) => void;
@@ -32,11 +32,11 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
   const fixo = linhas.filter(l => l.comportamento === 'fixo').reduce((s, l) => s + (valorBase(l, cambio) ?? 0), 0);
   let n = 0;
   // larguras (px): Nº, Item, Descrição, Fixo/Var, Unid, Qtd, Preço, Moeda, [Dedução], Início, Fim, Reajuste, Origem, Valor, [Ações]
-  const larguras = [46, 50, 220, 100, 66, 104, 112, 72, ...(secao === 'receita' ? [86] : []), 66, 66, 84, 150, 140, ...(editavel ? [84] : [])];
+  const larguras = [46, 50, 220, 108, 66, 150, 112, 72, ...(secao === 'receita' ? [130] : []), 80, 80, 130, 150, 200, ...(editavel ? [84] : [])];
   return (
     <div className="estudo-grade">
       {editavel && (
-        <div className="tools" style={{ padding: '0 0 10px', border: 0, background: 'none' }}>
+        <div className="tools" style={{ padding: recuo ? '0 16px 10px' : '0 0 10px', border: 0, background: 'none' }}>
           <button className="btn" onClick={() => onInserir(sel)}>Inserir linha</button>
           {sel && <button className="btn" onClick={() => { const l = linhas.find(x => x.id === sel); if (l) onSalvar(l.id, { titulo: !l.titulo }); }}>
             {linhas.find(x => x.id === sel)?.titulo ? 'Virar linha' : 'Virar título'}</button>}

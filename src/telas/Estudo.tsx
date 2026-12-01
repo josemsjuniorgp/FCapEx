@@ -153,7 +153,7 @@ export function Estudo() {
         </div>
       </header>
 
-      <div className="kpis estudo-kpis">
+      <div className="kpis estudo-kpis kpi-grade-7">
         <Kpi rot="VPL" val={`R$ ${nf(r.vpl / 1e6, 1)} mi`} sub={r.vpl >= 0 ? '▲ cria valor (VPL > 0)' : '▼ destrói valor (VPL < 0)'} tom={r.vpl >= 0 ? 'bom' : 'ruim'} />
         <Kpi rot="TIR" val={r.tir === null ? '—' : `${pct(r.tir)} a.a.`} sub={r.tir === null ? 'fluxo sem TIR' : r.tir >= premissas.taxa ? `▲ acima da taxa de ${pct(premissas.taxa)}` : `▼ abaixo da taxa de ${pct(premissas.taxa)}`} tom={r.tir !== null && r.tir >= premissas.taxa ? 'bom' : 'ruim'} />
         <Kpi rot="Payback" val={r.payback ? `ano ${r.payback}` : 'não paga'} sub={opNoAno ? `${opNoAno} anos após a partida` : 'no horizonte do estudo'} tom={r.payback ? 'bom' : 'ruim'} />
@@ -200,7 +200,7 @@ export function Estudo() {
               <h2 style={{ padding: '0 16px' }}>OpEx adicional deste estudo</h2>
               <p className="note" style={{ padding: '0 16px' }}>Custos que valem só para esta alternativa. Somam-se aos orçamentos marcados acima.</p>
               <GradeEstudo secao="opex" linhas={linhas.filter(l => l.secao === 'opex')} premissas={premissas} moedas={moedas} cambio={parametros.cambio}
-                editavel={editavel} onSalvar={salvarLinha} onInserir={d => inserirLinha('opex', d)} onExcluir={excluirLinha} />
+                editavel={editavel} onSalvar={salvarLinha} onInserir={d => inserirLinha('opex', d)} onExcluir={excluirLinha} recuo />
             </section>
           </div>
         )}
@@ -314,7 +314,7 @@ function AbaPremissas({ estudo, p, vinculado, editavel, onEstudo, onPremissas, a
       </section>
       {editavel && (apagar
         ? <Confirmar msg={<>Excluir o estudo <b>{estudo.nome}</b> e todas as linhas dele? Os Mapas de Preços não são afetados.</>} sim="Excluir estudo" onSim={onExcluir} onNao={() => setApagar(false)} />
-        : <div><button className="btn danger" onClick={() => setApagar(true)}>Excluir estudo</button></div>)}
+        : <div className="estudo-exclui"><button className="btn danger" onClick={() => setApagar(true)}>Excluir estudo</button></div>)}
     </div>
   );
 }
@@ -550,7 +550,7 @@ function Pct({ valor, editavel, rot, onSalvar }: { valor: number; editavel: bool
 
 function AbaRelatorio({ onExportar }: { onExportar: () => void }) {
   return (
-    <section className="card estudo-bloco" style={{ maxWidth: 720 }}>
+    <section className="card estudo-bloco">
       <h2>Relatório de viabilidade</h2>
       <p className="note">Planilha Excel com resumo e indicadores, premissas, CapEx, OpEx, receitas ou economias, fluxo de caixa ano a ano, sensibilidade e cenários — pronta para o comitê de investimento.</p>
       <div><button className="btn primary" onClick={onExportar}>Exportar Excel</button></div>

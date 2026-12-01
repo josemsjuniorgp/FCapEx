@@ -133,7 +133,7 @@ export function Carteira() {
         {podeEditar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!dados.projetos.length}
           title={dados.projetos.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}
         <button className="btn" onClick={exportar} disabled={!linhas.length}>Exportar Excel</button></div>
-      <p className="note" style={{ maxWidth: 900, margin: 0 }}>
+      <p className="note" style={{ margin: 0 }}>
         Compare os estudos de todos os projetos, ordene por <b>índice de lucratividade</b> (VPL por real investido) e veja o que cabe no <b>orçamento disponível</b>,
         ano a ano, usando as datas dos cronogramas. Cada projeto entra com uma só alternativa.
       </p>
@@ -156,11 +156,11 @@ export function Carteira() {
         <Vazio>Nenhum estudo ainda. {podeEditar ? 'Use "Novo estudo" ou crie um na aba Modelo de Negócio de um projeto.' : ''}</Vazio>
       ) : (
         <>
-          <div className="kpis estudo-kpis">
+          <div className="kpis estudo-kpis kpi-fit">
             <div className="kpi moldura estudo-kpi"><small>Investimento da carteira</small><b>{brlCurto(sel.capex)}</b><span className="kpi-sub">{sel.financiados.length} de {linhas.length} estudos financiados</span></div>
             <div className={'kpi moldura estudo-kpi ' + (sel.vpl >= 0 ? 'bom' : 'ruim')}><small>VPL da carteira</small><b>{brlCurto(sel.vpl)}</b><span className="kpi-sub">soma dos estudos financiados</span></div>
-            <div className="kpi moldura estudo-kpi"><small>IL da carteira</small><b>{vpFin > 0 ? nf(sel.vpl / vpFin, 2) : '—'}</b><span className="kpi-sub">VPL ÷ VP do CapEx{vpFin > 0 ? ` · R$ ${nf(sel.vpl / vpFin, 2)} por R$ 1` : ''}</span></div>
-            <div className="kpi moldura estudo-kpi"><small>Orçamento usado</small><b>{orcTotal > 0 ? `${nf(usoTotal / orcTotal * 100, 0)}%` : '—'}</b><span className="kpi-sub">{orcTotal > 0 ? `R$ ${mi(usoTotal)} de R$ ${mi(orcTotal)} mi (${anos[0]}–${anos[anos.length - 1]})` : 'informe o orçamento de cada ano'}</span></div>
+            <div className="kpi moldura estudo-kpi"><small>IL da carteira</small><b>{vpFin > 0 ? nf(sel.vpl / vpFin, 2) : '—'}</b><span className="kpi-sub">VPL por R$ 1 de CapEx</span></div>
+            <div className="kpi moldura estudo-kpi"><small>Orçamento usado</small><b>{orcTotal > 0 ? `${nf(usoTotal / orcTotal * 100, 0)}%` : '—'}</b><span className="kpi-sub">{orcTotal > 0 ? `R$ ${mi(usoTotal)} de ${mi(orcTotal)} mi · ${anos[0]}–${anos[anos.length - 1]}` : 'informe o orçamento de cada ano'}</span></div>
             <div className={'kpi moldura estudo-kpi ' + (vplFora > 0 ? 'aviso' : '')}><small>VPL positivo ficou de fora</small><b>{brlCurto(vplFora)}</b><span className="kpi-sub">{melhorFora.size ? `${[...melhorFora.values()].map(l => l.ec.projeto.nome).join(', ')}: sem orçamento` : 'nada fora por falta de orçamento'}</span></div>
           </div>
 
@@ -235,7 +235,7 @@ export function Carteira() {
                 <thead>
                   <tr className="g"><th /><th>Estudo</th><th /><th colSpan={3}>Valor (R$ mi)</th><th>Retorno</th><th>Risco</th><th>Prazo</th><th colSpan={3}>Decisão</th></tr>
                   <tr className="h"><th>#</th><th style={{ textAlign: 'left' }}>Projeto · alternativa</th><th>Tipo</th><th>CapEx</th><th>VPL</th><th>IL</th>
-                    <th>TIR {unica !== null ? `(taxa ${nf(unica * 100, 1)}%)` : '(taxa do estudo)'}</th><th>Maturidade</th><th>Partida</th><th>Decisão</th><th style={{ textAlign: 'left' }}>Situação</th><th /></tr>
+                    <th title={unica !== null ? `TIR à taxa única de ${nf(unica * 100, 1)}%` : 'TIR · taxa de desconto de cada estudo'}>TIR</th><th>Maturidade</th><th>Partida</th><th>Decisão</th><th style={{ textAlign: 'left' }}>Situação</th><th /></tr>
                 </thead>
                 <tbody>
                   {ordem.map((l, i) => {
@@ -246,7 +246,7 @@ export function Carteira() {
                       <tr key={id} className={fin ? 'fin' : 'fora'}>
                         <td className="c"><span className="ct-rk-n">{i + 1}</span></td>
                         <td><b>{l.ec.projeto.nome}</b><br /><span className="note">{l.ec.estudo.nome}{l.ec.cliente && dados.clientes.length > 1 ? ` · ${l.ec.cliente.nome}` : ''}</span></td>
-                        <td className="c"><span className="pill p-mut">{l.ec.estudo.tipo === 'economia' ? 'Redução de custo' : 'Com receita'}</span></td>
+                        <td className="c"><span className="pill p-mut" title={l.ec.estudo.tipo === 'economia' ? 'Redução de custo' : 'Com receita'}>{l.ec.estudo.tipo === 'economia' ? 'Redução' : 'Receita'}</span></td>
                         <td className="n">{mi(l.r.capexTotal)}</td>
                         <td className={'n' + (l.r.vpl < 0 ? ' neg' : '')}><b>{mi(l.r.vpl)}</b></td>
                         <td className="n"><span className="ct-ilbar"><span className="b" style={{ width: Math.max(0, (l.il ?? 0) / maxIL * 56) }} /><b className={(l.il ?? 0) < 0 ? 'neg' : ''}>{l.il === null ? '—' : nf(l.il, 2)}</b></span></td>
