@@ -831,3 +831,5 @@ table.grid.estudo-tab thead tr.h th{white-space:nowrap}
 .ct-rk thead th{padding:0 6px}
 .ct-rk tbody td{padding:7px 6px}
 .ct-rk tbody td .note{white-space:normal;display:inline-block;max-width:210px;vertical-align:top}
+/* Resultados do estudo: cada card (e cada gráfico) em sua própria linha, na largura toda */
+.resultados-coluna{grid-template-columns:minmax(0,1fr)}

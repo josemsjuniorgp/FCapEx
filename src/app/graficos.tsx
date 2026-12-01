@@ -13,7 +13,7 @@ function passo(amplitude: number) {
 
 /** Barras = caixa de cada ano (vermelho = negativo); linha = caixa acumulado; marca do payback. R$ milhões. */
 export function GraficoFluxo({ anos, payback }: { anos: AnoFluxo[]; payback: number | null }) {
-  const W = 760, H = 260, x0 = 52, y0 = 16, ph = 190;
+  const W = 1000, H = 320, x0 = 60, y0 = 18, ph = 244;
   if (!anos.length) return null;
   const cx = anos.map(a => mi(a.caixa)), ac = anos.map(a => mi(a.acumulado));
   let mn = Math.min(0, ...cx, ...ac), mx = Math.max(0, ...cx, ...ac);
@@ -24,7 +24,7 @@ export function GraficoFluxo({ anos, payback }: { anos: AnoFluxo[]; payback: num
   const bw = (W - x0 - 10) / anos.length;
   const ticks: number[] = []; for (let t = mn; t <= mx + 1e-9; t += st) ticks.push(Math.round(t * 1e6) / 1e6);
   const pi = payback ? anos.findIndex(a => a.ano === payback) : -1;
-  const cada = Math.ceil(anos.length / 12);
+  const cada = Math.ceil(anos.length / 24);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="grafico" role="img" aria-label="Fluxo de caixa por ano e acumulado">
       {ticks.map(t => (
@@ -59,7 +59,7 @@ export function GraficoFluxo({ anos, payback }: { anos: AnoFluxo[]; payback: num
 
 /** Tornado: VPL com cada premissa variando sozinha; barra vermelha = lado desfavorável. R$ milhões. */
 export function GraficoTornado({ base, itens }: { base: number; itens: { nome: string; baixo: number; alto: number }[] }) {
-  const W = 660, nomeW = 210, H = 30 + itens.length * 34;
+  const W = 1000, nomeW = 250, H = 30 + itens.length * 34;
   const ext = Math.max(1e-9, ...itens.flatMap(i => [Math.abs(i.baixo - base), Math.abs(i.alto - base)]));
   const meio = nomeW + (W - nomeW - 60) / 2 + 10, esc = (W - nomeW - 90) / 2 / ext;
   return (

@@ -415,7 +415,7 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
   const anosCal = Object.keys(calendario).map(Number).sort((a, b) => a - b);
   const vplCom = ligacao ? (ligacao.ativa ? r.vpl : ligacao.vplOutro) : null, vplSem = ligacao ? (ligacao.ativa ? ligacao.vplOutro : r.vpl) : null;
   return (
-    <div className="estudo-resultados">
+    <div className="estudo-resultados resultados-coluna">
       {ligacao && <LinhaDoTempo l={ligacao} p={p} />}
       {ligacao && ligacao.fracaoCrono > 0 && vplCom !== null && vplSem !== null && (
         <section className="card estudo-bloco">
