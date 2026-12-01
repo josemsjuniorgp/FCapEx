@@ -17,7 +17,7 @@ export function Parametros({ projetoId = null }: { projetoId?: string | null }) 
   const exec = async (fn: () => Promise<unknown>, msg?: string) => { if (await acao(fn, msg)) await recarregarParametros(); };
 
   return (
-    <div className="stack" style={{ maxWidth: 900 }}>
+    <div className="stack" style={{ maxWidth: projetoId ? undefined : 900 }}>
       <h1>Parâmetros de cálculo</h1>
       {!ehAdmin && <div className="banner">Só o administrador altera os parâmetros. Você pode consultar.</div>}
 
@@ -26,7 +26,7 @@ export function Parametros({ projetoId = null }: { projetoId?: string | null }) 
         <h2>Moedas e câmbio</h2>
         <p className="note">Valor de 1 unidade da moeda em R$. Moeda sem câmbio deixa os itens com erro no Check.</p>
         <table className="t">
-          <thead><tr><th>Código</th><th>Nome</th><th>Símbolo</th><th className="num">Câmbio (R$)</th><th /></tr></thead>
+          <thead><tr><th>Código</th><th>Nome</th><th>Símbolo</th><th className="num">Câmbio (R$)</th><th className="acoes" /></tr></thead>
           <tbody>
             {moedas.map(m => (
               <tr key={m.codigo}>
@@ -35,7 +35,7 @@ export function Parametros({ projetoId = null }: { projetoId?: string | null }) 
                   ? <input key={String(m.cambio_brl)} className="in num" style={{ width: 120 }} defaultValue={m.cambio_brl === null ? '' : nf(m.cambio_brl, 4)}
                       onBlur={e => { const v = parseNum(e.target.value); exec(() => salvarMoeda(empresa.id, projetoId, { ...m, cambio_brl: Number.isNaN(v) ? null : v }), `Câmbio de ${m.codigo} salvo.`); }} />
                   : m.cambio_brl === null ? '—' : nf(m.cambio_brl, 4)}</td>
-                <td>{ehAdmin && m.codigo !== 'BRL' && <button className="btn small danger" onClick={() => exec(() => excluirMoeda(empresa.id, projetoId, m.codigo))}>Excluir</button>}</td>
+                <td className="acoes">{ehAdmin && m.codigo !== 'BRL' && <button className="btn small danger" onClick={() => exec(() => excluirMoeda(empresa.id, projetoId, m.codigo))}>Excluir</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -47,7 +47,7 @@ export function Parametros({ projetoId = null }: { projetoId?: string | null }) 
             <div className="row" style={{ alignItems: 'flex-end' }}>
               <label className="stack" style={{ gap: 3 }}><span className="note">Código (3 letras)</span>
                 <input className="in mono" style={{ width: 90 }} placeholder="GBP" maxLength={3} value={nova.codigo} onChange={e => setNova({ ...nova, codigo: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} /></label>
-              <label className="stack" style={{ gap: 3 }}><span className="note">Nome</span>
+              <label className="stack campo-flex" style={{ gap: 3 }}><span className="note">Nome</span>
                 <input className="in" placeholder="Libra esterlina" value={nova.nome} onChange={e => setNova({ ...nova, nome: e.target.value })} /></label>
               <label className="stack" style={{ gap: 3 }}><span className="note">Símbolo</span>
                 <input className="in" style={{ width: 80 }} placeholder="£" value={nova.simbolo} onChange={e => setNova({ ...nova, simbolo: e.target.value })} /></label>
@@ -95,7 +95,7 @@ function Tributos({ projetoId }: { projetoId: string | null }) {
         Na grade, cada linha pode <b>ligar ou desligar</b> cada tributo; a regra abaixo define como ele começa.
         Cálculo: parcial = base ÷ (1 − soma das alíquotas ligadas); cada tributo = parcial × sua alíquota.</p>
       <table className="t">
-        <thead><tr><th>Tributo</th><th className="num">Alíquota (%)</th>{APLICA.map(([, n]) => <th key={n} style={{ textAlign: 'center' }}>{n}</th>)}<th /></tr></thead>
+        <thead><tr><th>Tributo</th><th className="num">Alíquota (%)</th>{APLICA.map(([, n]) => <th key={n} style={{ textAlign: 'center' }}>{n}</th>)}<th className="acoes" /></tr></thead>
         <tbody>
           {parametros.tributos.map(t => (
             <tr key={t.id}>
@@ -110,7 +110,7 @@ function Tributos({ projetoId }: { projetoId: string | null }) {
                     onChange={e => exec(() => salvarTributo(empresa.id, projetoId, { ...t, [k]: e.target.checked }))} />
                 </td>
               ))}
-              <td>{ehAdmin && (perguntar === t.id
+              <td className="acoes">{ehAdmin && (perguntar === t.id
                 ? <Confirmar msg={<>Excluir <b>{t.nome}</b>? Ele sai do cálculo de todos os Mapas.</>} sim="Excluir" onNao={() => setPerguntar(null)}
                     onSim={() => { setPerguntar(null); exec(() => excluirTributo(t.id), `${t.nome} excluído.`); }} />
                 : <button className="btn small danger" onClick={() => setPerguntar(t.id)}>Excluir</button>)}</td>
@@ -124,7 +124,7 @@ function Tributos({ projetoId }: { projetoId: string | null }) {
           <strong>Novo tributo</strong>
           <span className="note">Crie tributos fora do padrão (ex.: CSLL, INSS, taxa municipal). Eles viram colunas disponíveis na grade e entram no cálculo.</span>
           <div className="row" style={{ alignItems: 'flex-end' }}>
-            <label className="stack" style={{ gap: 3 }}><span className="note">Nome</span>
+            <label className="stack campo-flex" style={{ gap: 3 }}><span className="note">Nome</span>
               <input className="in" placeholder="ex.: CSLL" maxLength={60} value={novo.nome} onChange={e => setNovo({ ...novo, nome: e.target.value })} /></label>
             <label className="stack" style={{ gap: 3 }}><span className="note">Alíquota (%)</span>
               <input className="in num" style={{ width: 110 }} placeholder="1,00" value={aliqNovo} onChange={e => setAliqNovo(e.target.value)} /></label>
@@ -170,7 +170,7 @@ function Fretes({ tipo, projetoId }: { tipo: Frete['tipo']; projetoId: string | 
         <b> Valor por linha</b>: valor único para a linha, independente da quantidade{nac ? '' : ', na moeda escolhida (convertido pelo câmbio)'}.
         <b> % do valor líquido</b>: percentual sobre quantidade × preço × câmbio. O frete soma à base, antes dos tributos.</p>
       <table className="t">
-        <thead><tr><th>Nome</th><th>{nac ? 'Estado (UF)' : 'País de origem'}</th><th>Critério</th><th className="num">Valor</th>{!nac && <th>Moeda</th>}<th /></tr></thead>
+        <thead><tr><th>Nome</th><th>{nac ? 'Estado (UF)' : 'País de origem'}</th><th>Critério</th><th className="num">Valor</th>{!nac && <th>Moeda</th>}<th className="acoes" /></tr></thead>
         <tbody>
           {lista.map(f => (
             <tr key={f.id}>
@@ -196,7 +196,7 @@ function Fretes({ tipo, projetoId }: { tipo: Frete['tipo']; projetoId: string | 
                 ? <select value={f.moeda} aria-label={`Moeda de ${f.nome}`} onChange={e => salvar(f, { moeda: e.target.value })}>
                     {moedas.map(m => <option key={m.codigo} value={m.codigo}>{m.codigo}</option>)}</select>
                 : f.criterio === 'valor' ? f.moeda : '—'}</td>}
-              <td>{ehAdmin && (perguntar === f.id
+              <td className="acoes">{ehAdmin && (perguntar === f.id
                 ? <Confirmar msg={<>Excluir <b>{f.nome}</b>? As linhas que usam este frete ficam sem frete.</>} sim="Excluir" onNao={() => setPerguntar(null)}
                     onSim={() => { setPerguntar(null); exec(() => excluirFrete(f.id), `${f.nome} excluído.`); }} />
                 : <button className="btn small danger" onClick={() => setPerguntar(f.id)}>Excluir</button>)}</td>
@@ -209,7 +209,7 @@ function Fretes({ tipo, projetoId }: { tipo: Frete['tipo']; projetoId: string | 
         <div className="group-box stack" style={{ gap: 8, marginTop: 12 }}>
           <strong>Novo frete {tipo}</strong>
           <div className="row" style={{ alignItems: 'flex-end' }}>
-            <label className="stack" style={{ gap: 3 }}><span className="note">Nome</span>
+            <label className="stack campo-flex" style={{ gap: 3 }}><span className="note">Nome</span>
               <input className="in" maxLength={80} placeholder={nac ? 'ex.: Rodoviário SP → MG' : 'ex.: Marítimo Xangai → Santos'} value={novo.nome} onChange={e => setNovo({ ...novo, nome: e.target.value })} /></label>
             <label className="stack" style={{ gap: 3 }}><span className="note">{nac ? 'Estado (UF)' : 'País de origem'}</span>
               {nac

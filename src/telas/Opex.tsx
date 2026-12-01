@@ -95,10 +95,10 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
               <div><strong>{o.nome}</strong><div className="note">{plural(ls.filter(l => !l.titulo).length, 'linha', 'linhas')}</div></div>
               <div className="tot">{brl(a.total)} / ano</div>
               <span className="note">Fixo {brl(a.fixo)} · Variável {brl(a.variavel)} (ano cheio, sem rampa nem reajuste)</span>
-              <div className="row">
-                <button className="btn small primary" onClick={() => abrir(o.id)}>Abrir</button>
+              <div className="row acoes-card"><span className="spacer" />
                 {podeEditar && <button className="btn small" onClick={() => setRenomear(o)}>Renomear</button>}
                 {podeEditar && <button className="btn small danger" onClick={() => setApagar(o)}>Excluir</button>}
+                <button className="btn small primary" onClick={() => abrir(o.id)}>Abrir</button>
               </div>
               {apagar?.id === o.id && (
                 <Confirmar msg={<>Excluir o orçamento <b>{o.nome}</b> e as linhas dele? Estudos que o usam deixam de contar esse OpEx.</>} sim="Excluir orçamento"

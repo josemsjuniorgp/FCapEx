@@ -69,7 +69,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
             <div key={p.id} className="mat-proj">
               <div className="mat-proj-cab"><b>{p.nome}</b><span className="note">{lista.length} {lista.length === 1 ? 'estudo' : 'estudos'}</span></div>
               <table className="t estudo-lista">
-                <thead><tr><th>Estudo</th><th>Tipo</th><th className="num">CapEx</th><th className="num">VPL</th><th className="num">TIR</th><th className="num">Payback</th><th /></tr></thead>
+                <thead><tr><th>Estudo</th><th>Tipo</th><th className="num">CapEx</th><th className="num">VPL</th><th className="num">TIR</th><th className="num">Payback</th><th className="acoes" /></tr></thead>
                 <tbody>
                   {lista.map(e => {
                     const r = res[e.id], taxa = normalizarPremissas(e.premissas).taxa;
@@ -81,7 +81,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
                         <td className={'num' + (r && r.vpl < 0 ? ' neg' : '')}><b>{r ? brlCurto(r.vpl) : '…'}</b></td>
                         <td className="num">{r ? (r.tir === null ? '—' : nf(r.tir * 100, 1) + '%') : '…'}{r?.tir != null && <span className="note"> {r.tir >= taxa ? '▲' : '▼'}</span>}</td>
                         <td className="num">{r ? (r.payback ? `ano ${r.payback}` : '—') : '…'}</td>
-                        <td><button className="btn small primary" onClick={() => ir(`/estudo/${e.id}`)}>Abrir</button></td>
+                        <td className="acoes"><button className="btn small primary" onClick={() => ir(`/estudo/${e.id}`)}>Abrir</button></td>
                       </tr>
                     );
                   })}

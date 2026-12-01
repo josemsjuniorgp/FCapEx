@@ -162,7 +162,7 @@ function FaseEClasse({ projeto, podeEditar, onSalvo }: { projeto: Projeto; podeE
   return (
     <section className="card estudo-bloco">
       <h2>Fase e classe do projeto</h2>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
+      <div className="row linha-campos" style={{ alignItems: 'flex-end' }}>
         <label className="fld" style={{ flex: 1 }}>Fase (texto livre)
           <input className="in" value={fase} disabled={!podeEditar} maxLength={120} placeholder="ex.: FEL 2, Projeto Básico" onChange={e => setFase(e.target.value)} /></label>
         <label className="fld">Classe AACE<SeletorClasse valor={classe} onMudar={setClasse} /></label>
@@ -284,10 +284,13 @@ function AbaCapex({ projeto, pxs, revs, resumo, podeEditar, onMudou }: {
               {perguntar === 'x:' + x.id
                 ? <Confirmar msg={<>Excluir o Mapa <b>{x.codigo}</b> e todas as revisões dele?</>} sim="Excluir Mapa"
                     onNao={() => setPerguntar(null)} onSim={async () => { setPerguntar(null); if (await acao(() => excluirPx(x.id), `Mapa ${x.codigo} excluído.`)) onMudou(); }} />
-                : <div className="row"><span className="note">Atualizada {dataHora(x.atualizado_em)}</span><span className="spacer" />
-                    {podeEditar && <button className="btn small" onClick={() => setRenomear(x.id)}>Renomear</button>}
-                    {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('x:' + x.id)}>Excluir</button>}
-                    <button className="btn small primary" onClick={() => ir(`/px/${x.id}`)}>{podeEditar ? 'Editar' : 'Abrir'}</button></div>}
+                : <>
+                    <span className="note">Atualizada {dataHora(x.atualizado_em)}</span>
+                    <div className="row acoes-card"><span className="spacer" />
+                      {podeEditar && <button className="btn small" onClick={() => setRenomear(x.id)}>Renomear</button>}
+                      {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('x:' + x.id)}>Excluir</button>}
+                      <button className="btn small primary" onClick={() => ir(`/px/${x.id}`)}>{podeEditar ? 'Editar' : 'Abrir'}</button></div>
+                  </>}
             </article>
           );
         })}

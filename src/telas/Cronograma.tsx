@@ -182,13 +182,13 @@ export function AbaCronograma({ projeto, podeEditar, onMudou }: { projeto: Proje
   const kpiTom = (cls: string) => 'kpi moldura estudo-kpi ' + cls;
   return (
     <div className="stack">
-      <div className="kpis estudo-kpis">
+      <div className="kpis estudo-kpis cg-kpis">
         <div className="kpi moldura estudo-kpi"><small>Data de partida do projeto</small>
           <span className="cg-kpi-data"><input type="date" aria-label="Data de partida" defaultValue={partida} key={partida} disabled={!podeEditar}
-            onBlur={e => salvarPartida(e.target.value)} /></span><span className="kpi-sub">início da obra · dia 0 do cronograma</span></div>
+            onBlur={e => salvarPartida(e.target.value)} /></span><span className="kpi-sub">início da obra · dia 0</span></div>
         <div className="kpi moldura estudo-kpi"><small>Duração até a partida</small><b>{r.ciclo ? '—' : `${nf(emMeses(r.total), 1)} meses`}</b><span className="kpi-sub">{r.total} dias corridos</span></div>
         <div className="kpi moldura estudo-kpi"><small>Início da operação</small><b>{cronoOk ? dataBrCompleta(somarDias(partida, r.total)) : '—'}</b><span className="kpi-sub">fim do caminho crítico</span></div>
-        <div className={kpiTom('ruim')}><small>Caminho crítico</small><b>{plural(r.nCriticas, 'atividade', 'atividades')}</b><span className="kpi-sub">folga zero · em vermelho no Gantt</span></div>
+        <div className={kpiTom('ruim')}><small>Caminho crítico</small><b>{plural(r.nCriticas, 'atividade', 'atividades')}</b><span className="kpi-sub">folga zero · vermelho no Gantt</span></div>
         <div className={kpiTom(difCapex !== null && Math.abs(difCapex - 1) < 0.005 ? 'bom' : '')}><small>CapEx programado</small><b>{brlCurto(d.total)}</b>
           <span className="kpi-sub">{difCapex === null ? 'projeto sem Mapas de Preços' : Math.abs(difCapex - 1) < 0.005 ? '100% do CapEx dos Mapas ✓' : `${nf(difCapex * 100, 0)}% do CapEx dos Mapas (${brlCurto(capexMapas)})`}</span></div>
       </div>
@@ -204,7 +204,7 @@ export function AbaCronograma({ projeto, podeEditar, onMudou }: { projeto: Proje
             <button className="btn" disabled={!sel} onClick={() => mudarNivel(1)} title="Desce um nível: passa a ficar dentro do pacote acima">⇥ Descer nível</button>
             <button className="btn" disabled={!sel} onClick={() => mover(-1)} title="Move para cima entre os irmãos" aria-label="Mover para cima">↑</button>
             <button className="btn" disabled={!sel} onClick={() => mover(1)} title="Move para baixo entre os irmãos" aria-label="Mover para baixo">↓</button>
-            <span className="cg-sep" />
+            <span className="cg-quebra" />
             <label><input type="checkbox" checked={mostrarDeps} onChange={e => setMostrarDeps(e.target.checked)} /> Dependências</label>
             <label><input type="checkbox" checked={destacar} onChange={e => setDestacar(e.target.checked)} /> Destacar caminho crítico</label>
             <label><input type="checkbox" checked={mostrarFolgas} onChange={e => setMostrarFolgas(e.target.checked)} /> Folgas</label>
@@ -330,10 +330,10 @@ export function AbaCronograma({ projeto, podeEditar, onMudou }: { projeto: Proje
           <h2>Ligação com o Modelo de Negócio</h2>
           <p className="note">O cronograma alimenta os estudos do projeto, em vez de digitar o desembolso à mão.</p>
           <table className="cg-lig"><tbody>
-            <tr><td>Anos de obra</td><td>{cronoOk ? d.anosObra : '—'}</td><td className="note">da data de partida até o início da operação</td></tr>
-            <tr><td>Desembolso por ano</td><td>{d.fracoes.length ? d.fracoes.map(f => pctTxt(f)).join(' / ') : '—'}</td><td className="note">hoje digitado à mão na aba CapEx do estudo</td></tr>
+            <tr><td>Anos de obra</td><td>{cronoOk ? d.anosObra : '—'}</td><td className="note">até o início da operação</td></tr>
+            <tr><td>Desembolso por ano</td><td>{d.fracoes.length ? d.fracoes.map(f => pctTxt(f)).join(' / ') : '—'}</td><td className="note">hoje digitado no CapEx do estudo</td></tr>
             <tr><td>Ano 1 do projeto</td><td>{anoDe(partida)}</td><td className="note">ano da data de partida</td></tr>
-            <tr><td>Estudos do projeto</td><td>{estudos.length}</td><td className="note">{estudos.length ? `${plural(nVinculados, 'vinculado', 'vinculados')} ao cronograma · ${estudos.length - nVinculados} com valores digitados` : 'crie um na aba Modelo de Negócio'}</td></tr>
+            <tr><td>Estudos do projeto</td><td>{estudos.length}</td><td className="note">{estudos.length ? `${plural(nVinculados, 'vinculado', 'vinculados')} · ${estudos.length - nVinculados} digitado${estudos.length - nVinculados === 1 ? '' : 's'}` : 'crie um na aba Modelo de Negócio'}</td></tr>
           </tbody></table>
           {podeEditar && (
             <>
