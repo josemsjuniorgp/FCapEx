@@ -544,6 +544,7 @@ table.grid td.centro,table.grid td.centro textarea,table.grid td.centro input{te
 .estudo-fluxo td,.estudo-fluxo th{white-space:nowrap}
 .estudo-fluxo td.neg b,.estudo-lista td.neg b{color:var(--err)}
 .estudo-fluxo tr.sel td{background:var(--accent-soft)}
+.estudo-fluxo th.num,.estudo-fluxo td.num{text-align:center}
 .estudo-cenarios{display:flex;gap:8px}
 .estudo-cenario{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 10px;text-align:center;display:flex;flex-direction:column}
 .estudo-cenario small{color:var(--muted)} .estudo-cenario b{font-size:17px} .estudo-cenario span{font-size:11.5px;color:var(--muted)}
