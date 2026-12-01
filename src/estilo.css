@@ -748,6 +748,12 @@ table.estudo-comp td{padding:6px 4px;border-bottom:1px solid var(--line)}
 .legal-nav{display:flex;gap:14px;margin-top:30px;padding-top:14px;border-top:1px solid var(--line)}
 .aceite{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted);line-height:1.4}
 .aceite input{margin-top:2px}
-.rodape-legal{display:flex;gap:10px;justify-content:center;font-size:12px;color:var(--muted);padding:4px 0}
+.rodape-legal{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;font-size:12px;color:var(--muted);padding:4px 0}
+.rodape-legal span{display:inline;padding:0}
 .rodape-legal a{color:var(--muted)}
 .legal-nav a{color:var(--accent)}
+
+/* ---------- Estudo: rótulo acima do campo, com um espaço entre os dois ---------- */
+.estudo-bloco label.fld{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
+.estudo-bloco label.fld > .in,.estudo-bloco label.fld > select,.estudo-bloco label.fld > textarea{color:var(--ink);width:100%;max-width:460px}
+.estudo-bloco label.fld > textarea{min-height:84px}

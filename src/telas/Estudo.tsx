@@ -242,10 +242,10 @@ function Kpi({ rot, val, sub, tom }: { rot: string; val: string; sub: string; to
 }
 
 // ------------------------------------------------------------------ campos de formulário que gravam ao sair
-function CampoNum({ rot, valor, pct: emPct, dec = 0, editavel, ajuda, onSalvar }: {
-  rot: string; valor: number; pct?: boolean; dec?: number; editavel: boolean; ajuda?: string; onSalvar: (v: number) => void;
+function CampoNum({ rot, valor, pct: emPct, dec = 0, ano, editavel, ajuda, onSalvar }: {
+  rot: string; valor: number; pct?: boolean; dec?: number; ano?: boolean; editavel: boolean; ajuda?: string; onSalvar: (v: number) => void;
 }) {
-  const mostra = emPct ? nf(valor * 100, dec || 1) : nf(valor, dec);
+  const mostra = emPct ? nf(valor * 100, dec || 1) : ano ? String(Math.round(valor)) : nf(valor, dec);   // ano-calendário sem separador de milhar
   const [v, setV] = useState(mostra);
   useEffect(() => setV(mostra), [mostra]);
   return (
@@ -290,7 +290,7 @@ function AbaPremissas({ estudo, p, vinculado, editavel, onEstudo, onPremissas, a
         <h2>Horizonte</h2>
         {vinculado && <p className="note estudo-aviso" style={{ marginTop: 0 }}>Ano 1 e anos de obra vêm do <b>Cronograma</b> do projeto. Para digitar à mão, desvincule na aba CapEx.</p>}
         <div className="estudo-campos">
-          <CampoNum rot="Ano 1 do projeto (calendário)" valor={p.anoBase} editavel={editavel && !vinculado} onSalvar={v => onPremissas({ anoBase: Math.round(v) })} />
+          <CampoNum rot="Ano 1 do projeto (calendário)" valor={p.anoBase} ano editavel={editavel && !vinculado} onSalvar={v => onPremissas({ anoBase: Math.round(v) })} />
           <CampoNum rot="Anos de obra" valor={p.anosObra} editavel={editavel && !vinculado} onSalvar={v => onPremissas({ anosObra: Math.max(0, Math.min(15, Math.round(v))) })} />
           <CampoNum rot="Anos de operação" valor={p.anosOperacao} editavel={editavel} onSalvar={v => onPremissas({ anosOperacao: Math.max(1, Math.min(60, Math.round(v))) })} />
         </div>
