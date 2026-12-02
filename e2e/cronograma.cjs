@@ -92,7 +92,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     if (!(await p.getByRole('button', { name: '+ Predecessora' }).isDisabled())) throw new Error('deveria bloquear o ciclo');
     await p.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
     const pred = (await linhas().evaluateAll(trs => trs.map(tr => tr.querySelector('td.pred')?.textContent))).join('|');
-    if (pred !== '||1.1|||1.1||1.2|3.1||3.2, 2.1|' && !pred.includes('3.2, 2.1')) throw new Error('predecessoras: ' + pred);
+    if (!/3\.2, 2\.1|2\.1, 3\.2/.test(pred)) throw new Error('predecessoras: ' + pred);   // a ordem das duas predecessoras do 4.1 vem do banco e pode variar
   });
   await passo('caminho crítico, datas e folga (calculados)', async () => {
     // 1.1: 0–60, 1.2: 60–150, 3.1: 150–225, 3.2: 225–345, 4.1: 345–495; Fabricação 60–260 (folga 85); total 495 dias

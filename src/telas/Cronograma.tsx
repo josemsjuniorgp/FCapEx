@@ -163,7 +163,7 @@ export function AbaCronograma({ projeto, podeEditar, onMudou }: { projeto: Proje
 
   if (!itens.length) {
     return (
-      <div className="stack" style={{ maxWidth: 820 }}>
+      <div className="stack pag-padrao" style={{ maxWidth: 820 }}>
         <section className="card estudo-bloco">
           <h2>Cronograma — EAP e atividades</h2>
           <p className="note">Monte a EAP do projeto (pacotes, atividades e marcos), ligue as atividades por dependências <b>término → início</b> e veja o caminho
@@ -181,7 +181,7 @@ export function AbaCronograma({ projeto, podeEditar, onMudou }: { projeto: Proje
   const larg = [54, 236, 44, 76, 76, 100, 44, 62, 104, ...(podeEditar ? [58] : [])];
   const kpiTom = (cls: string) => 'kpi moldura estudo-kpi ' + cls;
   return (
-    <div className="stack">
+    <div className="stack pag-padrao">
       <div className="kpis estudo-kpis cg-kpis">
         <div className="kpi moldura estudo-kpi"><small>Data de partida do projeto</small>
           <span className="cg-kpi-data"><input type="date" aria-label="Data de partida" defaultValue={partida} key={partida} disabled={!podeEditar}
@@ -331,9 +331,9 @@ export function AbaCronograma({ projeto, podeEditar, onMudou }: { projeto: Proje
           <p className="note">O cronograma alimenta os estudos do projeto, em vez de digitar o desembolso à mão.</p>
           <table className="cg-lig"><tbody>
             <tr><td>Anos de obra</td><td>{cronoOk ? d.anosObra : '—'}</td><td className="note">até o início da operação</td></tr>
-            <tr><td>Desembolso por ano</td><td>{d.fracoes.length ? d.fracoes.map(f => pctTxt(f)).join(' / ') : '—'}</td><td className="note">hoje digitado no CapEx do estudo</td></tr>
+            <tr><td>Desembolso por ano</td><td>{d.fracoes.length ? d.fracoes.map(f => pctTxt(f)).join(' / ') : '—'}</td><td className="note">hoje digitado no estudo</td></tr>
             <tr><td>Ano 1 do projeto</td><td>{anoDe(partida)}</td><td className="note">ano da data de partida</td></tr>
-            <tr><td>Estudos do projeto</td><td>{estudos.length}</td><td className="note">{estudos.length ? `${plural(nVinculados, 'vinculado', 'vinculados')} · ${estudos.length - nVinculados} digitado${estudos.length - nVinculados === 1 ? '' : 's'}` : 'crie um na aba Modelo de Negócio'}</td></tr>
+            <tr><td>Estudos do projeto</td><td>{estudos.length}</td><td className="note">{estudos.length ? `${plural(nVinculados, 'vinculado', 'vinculados')} · ${estudos.length - nVinculados} digitado${estudos.length - nVinculados === 1 ? '' : 's'}` : 'crie no Modelo de Negócio'}</td></tr>
           </tbody></table>
           {podeEditar && (
             <>

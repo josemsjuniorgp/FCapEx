@@ -60,7 +60,7 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
       if (await acao(() => excluirLinhasOpex([lid]))) troca(x => x.filter(l => l.id !== lid));
     };
     return (
-      <div className="stack">
+      <div className="stack pag-padrao">
         <div className="row">
           <button className="btn" onClick={() => { abrir(null); onMudou(); }}>‹ Orçamentos de OpEx</button>
           <h2 style={{ margin: 0 }}>{aberto.nome}</h2><span className="spacer" />
@@ -79,7 +79,7 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
 
   // ------------------------------------------------------------ lista de orçamentos
   return (
-    <div className="stack" style={{ maxWidth: 1180 }}>
+    <div className="stack pag-padrao" style={{ maxWidth: 1180 }}>
       <div className="row"><h2 style={{ margin: 0 }}>Orçamentos de OpEx do projeto</h2><span className="spacer" />
         {podeEditar && <button className="btn primary" onClick={() => setNovo(true)}>Novo orçamento de OpEx</button>}</div>
       <p className="note" style={{ maxWidth: 860, margin: 0 }}>

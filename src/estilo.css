@@ -875,3 +875,16 @@ table.grid.estudo-tab thead tr.h th{white-space:nowrap}
 .pag-padrao .mat-proj .mat-linha.sel{background:var(--accent-soft)}
 .pag-padrao table.bdi-tab td:first-child,.projeto-espaco .estudo-corpo .pag-padrao table.bdi-tab td:first-child{padding-left:10px}
 .pag-padrao table.bdi-tab td:last-child,.projeto-espaco .estudo-corpo .pag-padrao table.bdi-tab td:last-child{padding-right:10px}
+/* OpEx (cartões dos orçamentos) e Cronograma (cartões, tabela de ligação) no padrão */
+.pag-padrao article.card.px-card{box-shadow:inset 0 3px 0 var(--accent),0 1px 2px rgba(15,30,45,.05)}
+.pag-padrao article.card.px-card strong{color:var(--cab-g)}
+.pag-padrao table.cg-lig{border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0 12px}
+.pag-padrao table.cg-lig td{padding:8px 12px;border-bottom:1px solid var(--line)}
+.pag-padrao table.cg-lig tr:last-child td{border-bottom:0}
+.pag-padrao table.cg-lig tr:nth-child(even) td{background:var(--calc)}
+.pag-padrao .cg-tools{background:var(--accent-soft);border-bottom-color:color-mix(in srgb,var(--accent) 22%,var(--accent-soft))}
+.pag-padrao .cg-tools .in,.pag-padrao .cg-tools select{height:32px}
+.pag-padrao .cg-seg{background:var(--surface)}
+.pag-padrao table.cg-lig td{white-space:nowrap}
+.pag-padrao table.cg-lig td:first-child{width:168px}
+.pag-padrao table.cg-lig td.note{font-size:12.5px}

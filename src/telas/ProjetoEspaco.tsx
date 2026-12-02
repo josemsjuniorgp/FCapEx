@@ -191,7 +191,7 @@ function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, opex, crono,
     <tr><td><b>{rot}</b></td><td>{sit}</td><td className="num">{qtd}</td><td><button className="btn small primary" onClick={() => onAba(aba)}>Abrir</button></td></tr>
   );
   return (
-    <div className="stack visao-geral">
+    <div className="stack visao-geral pag-padrao">
       <div className="kpis visao-kpis" style={{ background: 'none', border: 0, padding: 0 }}>
         <div className="kpi moldura brl"><small>CapEx</small><b>{brlCurto(capex)}</b><span className="kpi-sub">{plural(pxs.length, 'Mapa de Preços', 'Mapas de Preços')}</span></div>
         <div className="kpi moldura neutro"><small>Itens com pendência</small><b>{pend}</b><span className="kpi-sub">incompletos ou com erro</span></div>
