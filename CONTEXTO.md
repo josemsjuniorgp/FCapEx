@@ -151,6 +151,14 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   custo do ciclo de vida = CapEx + reinvestimentos + Σ OpEx. Tornado: preço, volume, CapEx, OpEx fixo/variável ±20%,
   taxa ±2 p.p. Cenários pessimista/otimista com ajustes editáveis (preço, volume, CapEx, OpEx). Comparar alternativas
   do mesmo projeto.
+- **Incentivo fiscal sobre o IR** (`premissas.incentivoIR`, sem migração: vive no jsonb das premissas; `src/telas/IncentivoIR.tsx`; motor em `calcularEstudo`):
+  `{ativo, reducao, parcela, anos, inicio: 'operacao'|'lucro'|'ano', anoInicio}`. Alíquota efetiva nos anos do benefício = `ir − min(parcela, ir) × reducao`
+  (ex.: 34% − 25 p.p. × 75% = 15,25%; a CSLL não entra na parcela). `IR = max(0, EBITDA − depreciação) × alíquota do ano` (ainda sem compensação de
+  prejuízo). Início: 1º ano de operação (com transição, o ano de transição), 1º ano com lucro tributável (EBITDA > depreciação) ou um ano do projeto; a janela
+  é cortada no fim do horizonte. O resultado traz `aliquotaIr` por ano, `incentivo {inicio, fim}` e `economiaIr`. A caixa de seleção fica no card de
+  Premissas (com a faixa dos anos) e no card "Incentivo fiscal sobre o IR" de Resultados (com × sem: VPL, TIR, payback, IR pago); desligado, o estudo usa a
+  alíquota cheia e o card continua mostrando o que o benefício valeria. O fluxo ano a ano ganha "Alíq. IR" e destaca os anos do incentivo; o Excel ganha a coluna
+  "Alíquota IR" e uma linha em Premissas. Tornado e cenários seguem o incentivo.
 - **Excel do estudo:** Resumo · Premissas · CapEx · OpEx · Receitas/Economias · Fluxo de caixa · Sensibilidade.
 - Próximo: relatório em PDF.
 

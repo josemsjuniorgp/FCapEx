@@ -15,6 +15,7 @@ import {
 } from '../dominio/viabilidade';
 import { GradeEstudo } from './GradeEstudo';
 import { QuadroCusto } from './QuadroCusto';
+import { IncentivoPremissas, IncentivoResultados } from './IncentivoIR';
 import { comCronograma, entradaCompleta, entradaDoEstudo, resumoDoCronograma, totaisDosMapas } from './estudoDados';
 import { capexPorAnoCalendario, dataBrCompleta, somarDias, type ResumoCrono } from '../dominio/cronograma';
 
@@ -83,6 +84,14 @@ export function Estudo() {
   // VPL do outro modo (com ↔ sem ano de transição), para mostrar o que a data de partida da operação muda
   const vplOutro = useMemo(() => (entrada && vinculado && crono && crono.fracaoTransicao > 0
     ? calcularEstudo({ ...entrada, fracaoTransicao: entrada.fracaoTransicao ? 0 : crono.fracaoTransicao }).vpl : null), [entrada, vinculado, crono]);
+
+  // com × sem o incentivo de IR (só quando há incentivo configurado), para mostrar o que ele muda
+  const incentivoPar = useMemo(() => {
+    const inc = entrada?.premissas.incentivoIR;
+    if (!entrada || !inc) return null;
+    const roda = (ativo: boolean) => calcularEstudo({ ...entrada, premissas: { ...entrada.premissas, incentivoIR: { ...inc, ativo } } });
+    return { com: roda(true), sem: roda(false) };
+  }, [entrada]);
 
   if (erro) return <div className="banner">Não foi possível abrir o estudo: {erro}</div>;
   if (!estudo || !entrada || !r || !parametros) return <p className="note">Carregando…</p>;
@@ -170,7 +179,7 @@ export function Estudo() {
 
       <div className="estudo-corpo pag-padrao">
         {aba === 'premissas' && (
-          <AbaPremissas estudo={estudo} p={premissas} vinculado={vinculado} editavel={editavel} onEstudo={salvarEstudo} onPremissas={salvarPremissas}
+          <AbaPremissas estudo={estudo} p={premissas} r={r} vinculado={vinculado} editavel={editavel} onEstudo={salvarEstudo} onPremissas={salvarPremissas}
             apagar={apagar} setApagar={setApagar}
             onExcluir={async () => { if (await acao(() => excluirEstudo(estudo.id), 'Estudo excluído.')) ir(`/projeto/${estudo.projeto_id}/negocio`); }} />
         )}
@@ -217,6 +226,8 @@ export function Estudo() {
         {aba === 'resultados' && <AbaResultados r={r} p={premissas} tipo={estudo.tipo} torn={tornado(entrada)} editavel={editavel} calendario={calendario}
           ligacao={vinculado && crono && projeto ? { partida: projeto.data_partida, dias: crono.totalDias, fracaoCrono: crono.fracaoTransicao, ativa: !!entrada.fracaoTransicao, vplOutro, capexTransicao: r.anos.find(a => a.fase === 'transicao')?.capex ?? null } : null}
           onTransicao={usar => salvarCapex({ semTransicao: !usar })}
+          incentivo={incentivoPar ? <IncentivoResultados p={premissas} com={incentivoPar.com} sem={incentivoPar.sem} editavel={editavel}
+            onLigar={ativo => salvarPremissas({ incentivoIR: { ...premissas.incentivoIR!, ativo } })} /> : null}
           quadro={<QuadroCusto linhas={[...linhas.filter(l => l.secao === 'opex'), ...linhasOrcSel]} cambio={parametros.cambio} producao={premissas.producaoRef ?? 0}
             unidade={premissas.unidadeProducao ?? 't'} editavel={editavel} onProducao={(producaoRef, unidadeProducao) => salvarPremissas({ producaoRef, unidadeProducao })} />} />}
         {aba === 'risco' && (
@@ -264,8 +275,8 @@ function CampoNum({ rot, valor, pct: emPct, dec = 0, ano, editavel, ajuda, onSal
   );
 }
 
-function AbaPremissas({ estudo, p, vinculado, editavel, onEstudo, onPremissas, apagar, setApagar, onExcluir }: {
-  estudo: EstudoDb; p: Premissas; vinculado: boolean; editavel: boolean;
+function AbaPremissas({ estudo, p, r, vinculado, editavel, onEstudo, onPremissas, apagar, setApagar, onExcluir }: {
+  estudo: EstudoDb; p: Premissas; r: ResultadoEstudo; vinculado: boolean; editavel: boolean;
   onEstudo: (c: Partial<Pick<EstudoDb, 'nome' | 'tipo' | 'observacoes'>>) => void; onPremissas: (m: Partial<Premissas>) => void;
   apagar: boolean; setApagar: (b: boolean) => void; onExcluir: () => void;
 }) {
@@ -315,6 +326,7 @@ function AbaPremissas({ estudo, p, vinculado, editavel, onEstudo, onPremissas, a
         </div>
         <span className="note">Valores reais (moeda de hoje, sem inflação geral). Use o reajuste real de cada linha para custos que sobem acima da inflação.</span>
       </section>
+      <IncentivoPremissas p={p} r={r} editavel={editavel} onPremissas={onPremissas} />
       {editavel && (apagar
         ? <Confirmar msg={<>Excluir o estudo <b>{estudo.nome}</b> e todas as linhas dele? Os Mapas de Preços não são afetados.</>} sim="Excluir estudo" onSim={onExcluir} onNao={() => setApagar(false)} />
         : <div className="estudo-exclui"><button className="btn danger" onClick={() => setApagar(true)}>Excluir estudo</button></div>)}
@@ -410,9 +422,9 @@ function AbaCapex({ c, p, vinculado, onDesvincular, mapas, totais, r, editavel, 
 
 interface LigacaoCrono { partida: string; dias: number; fracaoCrono: number; ativa: boolean; vplOutro: number | null; capexTransicao: number | null }
 
-function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTransicao, quadro }: {
+function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTransicao, quadro, incentivo }: {
   r: ResultadoEstudo; p: Premissas; tipo: string; torn: ReturnType<typeof tornado>; editavel: boolean; calendario: Record<number, number>;
-  ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void; quadro: React.ReactNode;
+  ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void; quadro: React.ReactNode; incentivo: React.ReactNode;
 }) {
   const m = (v: number) => (Math.abs(v) < 0.5 ? '' : nf(v / 1e6, 2));
   const anosCal = Object.keys(calendario).map(Number).sort((a, b) => a - b);
@@ -420,6 +432,7 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
   return (
     <div className="estudo-resultados resultados-coluna">
       {quadro}
+      {incentivo}
       {ligacao && <LinhaDoTempo l={ligacao} p={p} />}
       {ligacao && ligacao.fracaoCrono > 0 && vplCom !== null && vplSem !== null && (
         <section className="card estudo-bloco">
@@ -463,14 +476,14 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
         <div className="scroll-x">
           <table className="t estudo-fluxo">
             <thead><tr><th>Ano</th><th>Fase</th><th className="num">{tipo === 'economia' ? 'Economia' : 'Receita líquida'}</th><th className="num">OpEx</th>
-              <th className="num">EBITDA</th><th className="num">Depreciação</th><th className="num">IR+CSLL</th><th className="num">CapEx</th>
+              <th className="num">EBITDA</th><th className="num">Depreciação</th>{p.incentivoIR?.ativo && <th className="num" title="Alíquota de IR + CSLL do ano">Alíq. IR</th>}<th className="num">IR+CSLL</th><th className="num">CapEx</th>
               <th className="num">Caixa do ano</th><th className="num">Acumulado</th><th className="num">Acum. descontado</th></tr></thead>
             <tbody>
               {r.anos.map(a => (
-                <tr key={a.ano} className={a.ano === r.payback ? 'sel' : ''}>
+                <tr key={a.ano} className={(a.ano === r.payback ? 'sel' : '') + (p.incentivoIR?.ativo && a.aliquotaIr < p.ir - 1e-9 ? ' inc' : '')}>
                   <td>{a.ano} <span className="note">({p.anoBase + a.ano - 1})</span></td><td>{a.fase === 'obra' ? 'Obra' : a.fase === 'transicao' ? `Transição (${nf(a.fracaoOperacao * 100, 0)}% em operação)` : 'Operação'}</td>
                   <td className="num">{m(a.receita + a.economia)}</td><td className="num">{m(-a.opex)}</td><td className="num">{m(a.ebitda)}</td>
-                  <td className="num">{m(a.depreciacao)}</td><td className="num">{m(-a.ir)}</td><td className="num">{m(-a.capex)}</td>
+                  <td className="num">{m(a.depreciacao)}</td>{p.incentivoIR?.ativo && <td className="num">{a.fase === 'obra' ? '' : nf(a.aliquotaIr * 100, a.aliquotaIr < p.ir - 1e-9 ? 2 : 1) + '%'}</td>}<td className="num">{m(-a.ir)}</td><td className="num">{m(-a.capex)}</td>
                   <td className={'num' + (a.caixa < 0 ? ' neg' : '')}><b>{m(a.caixa)}</b></td><td className="num">{m(a.acumulado)}</td><td className="num">{m(a.acumuladoDescontado)}</td>
                 </tr>
               ))}

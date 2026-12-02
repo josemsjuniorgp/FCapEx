@@ -4,7 +4,7 @@
  */
 import type ExcelJS from 'exceljs';
 import { nomeOrigem } from './maturidade';
-import { calcularEstudo, cenario, tornado, valorLinha, type EntradaEstudo, type LinhaEstudo, type TipoEstudo } from './viabilidade';
+import { calcularEstudo, cenario, tornado, valorLinha, type EntradaEstudo, type LinhaEstudo, type Premissas, type ResultadoEstudo, type TipoEstudo } from './viabilidade';
 
 export interface DadosEstudo {
   empresa: string; cliente: string; projeto: string; nome: string; tipo: TipoEstudo;
@@ -20,6 +20,17 @@ const BRL = '"R$ "#,##0.00', MI = '"R$ "#,##0.0,," mi"', PCT = '0.0%';
 const fill = (argb: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 const bordaFina = { style: 'thin' as const, color: { argb: COR.linha } };
 const borda: Partial<ExcelJS.Borders> = { top: bordaFina, left: bordaFina, bottom: bordaFina, right: bordaFina };
+
+/** Uma linha de texto com o incentivo de IR do estudo (para a aba Premissas do Excel). */
+export function textoIncentivo(p: Premissas, r: ResultadoEstudo): string {
+  const i = p.incentivoIR;
+  if (!i) return 'não configurado';
+  const pc = (f: number, d = 1) => `${(f * 100).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
+  const efet = p.ir - Math.min(i.parcela, p.ir) * i.reducao;
+  if (!i.ativo) return 'desligado (alíquota cheia em todos os anos)';
+  const quando = i.inicio === 'operacao' ? '1º ano de operação' : i.inicio === 'lucro' ? '1º ano com lucro tributável' : `ano ${i.anoInicio}`;
+  return `redução de ${pc(i.reducao, 0)} sobre ${pc(i.parcela, 0)} da alíquota, por ${i.anos} anos (início: ${quando}); alíquota ${pc(efet, 2)} nos anos ${r.incentivo ? `${r.incentivo.inicio} a ${r.incentivo.fim}` : '(nenhum)'}`;
+}
 
 export const nomeArquivoEstudo = (nome: string) => `Viabilidade_${nome.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Estudo'}.xlsx`;
 
@@ -83,6 +94,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
     ['Ano 1 do projeto', p.anoBase], ['Anos de obra', p.anosObra], ['Anos de operação', p.anosOperacao],
     ['Taxa de desconto real (a.a.)', p.taxa], ['IR + CSLL', p.ir], ['Depreciação linear (anos)', p.depreciacaoAnos],
     ['Valor residual (% do CapEx)', p.valorResidual], ['Rampa de partida', p.rampa.map(x => `${Math.round(x * 100)}%`).join(' · ') || 'produção plena desde o início'],
+    ['Incentivo fiscal sobre o IR', textoIncentivo(p, r)],
   ], [null, null], [36, 30]);
   [7, 8, 10].forEach(i => { pr.getCell(i + 1, 2).numFmt = PCT; pr.getCell(i + 1, 2).alignment = { horizontal: 'right' }; });
 
@@ -121,12 +133,12 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
   // Fluxo de caixa
   const fx = wb.addWorksheet('Fluxo de caixa', { views: [{ showGridLines: false, state: 'frozen', ySplit: 4 }] });
   cabecalho(fx, 'FLUXO DE CAIXA (valores reais, R$)', d, quando);
-  tabela(fx, 4, ['Ano', 'Calendário', 'Fase', d.tipo === 'economia' ? 'Economia' : 'Receita líquida', 'OpEx', 'EBITDA', 'Depreciação', 'IR+CSLL', 'CapEx',
+  tabela(fx, 4, ['Ano', 'Calendário', 'Fase', d.tipo === 'economia' ? 'Economia' : 'Receita líquida', 'OpEx', 'EBITDA', 'Depreciação', 'IR+CSLL', 'Alíquota IR', 'CapEx',
     'Caixa do ano', 'Acumulado', 'Descontado', 'Acumulado descontado'],
-  r.anos.map(a => [a.ano, p.anoBase + a.ano - 1, a.fase === 'obra' ? 'Obra' : a.fase === 'transicao' ? 'Transição' : 'Operação', a.receita + a.economia, -a.opex, a.ebitda, a.depreciacao, -a.ir, -a.capex,
+  r.anos.map(a => [a.ano, p.anoBase + a.ano - 1, a.fase === 'obra' ? 'Obra' : a.fase === 'transicao' ? 'Transição' : 'Operação', a.receita + a.economia, -a.opex, a.ebitda, a.depreciacao, -a.ir, a.aliquotaIr, -a.capex,
     a.caixa, a.acumulado, a.descontado, a.acumuladoDescontado]),
-  [null, null, null, BRL, BRL, BRL, BRL, BRL, BRL, BRL, BRL, BRL, BRL], [7, 11, 11, 18, 18, 18, 16, 16, 18, 18, 18, 18, 20]);
-  r.anos.forEach((a, i) => { const c = fx.getCell(5 + i, 10); c.font = { name: F, size: 10, bold: true, color: { argb: a.caixa < 0 ? COR.ruim : COR.tinta } }; });
+  [null, null, null, BRL, BRL, BRL, BRL, BRL, PCT, BRL, BRL, BRL, BRL, BRL], [7, 11, 11, 18, 18, 18, 16, 16, 12, 18, 18, 18, 18, 20]);
+  r.anos.forEach((a, i) => { const c = fx.getCell(5 + i, 11); c.font = { name: F, size: 10, bold: true, color: { argb: a.caixa < 0 ? COR.ruim : COR.tinta } }; });
 
   // Sensibilidade
   const se = wb.addWorksheet('Sensibilidade', { views: [{ showGridLines: false }] });

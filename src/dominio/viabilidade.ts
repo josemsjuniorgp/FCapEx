@@ -16,6 +16,26 @@ export type Secao = 'opex' | 'receita' | 'economia';
 
 export interface AjusteCenario { preco: number; volume: number; capex: number; opex: number }
 
+/** Incentivo fiscal sobre o IR: reduz, por um período, a parte da alíquota que tem direito ao benefício (ex.: 75% do IRPJ, 25 p.p. dos 34%, por 10 anos). */
+export interface IncentivoIR {
+  ativo: boolean;
+  reducao: number;                          // fração da parcela que deixa de ser paga (0,75 = 75%)
+  parcela: number;                          // parte da alíquota de IR + CSLL que recebe a redução (0,25 = os 25 p.p. do IRPJ)
+  anos: number;                             // duração do benefício
+  inicio: 'operacao' | 'lucro' | 'ano';     // 1º ano de operação, 1º ano com lucro tributável, ou um ano do projeto
+  anoInicio: number;                        // usado quando inicio = 'ano'
+}
+export const INCENTIVO_PADRAO: IncentivoIR = { ativo: true, reducao: 0.75, parcela: 0.25, anos: 10, inicio: 'operacao', anoInicio: 3 };
+export function normalizarIncentivo(i: Partial<IncentivoIR> | null | undefined): IncentivoIR | undefined {
+  if (!i || typeof i !== 'object') return undefined;
+  const f = (v: unknown, pd: number, max: number) => Math.min(max, Math.max(0, typeof v === 'number' && Number.isFinite(v) ? v : pd));
+  return {
+    ativo: i.ativo === true, reducao: f(i.reducao, INCENTIVO_PADRAO.reducao, 1), parcela: f(i.parcela, INCENTIVO_PADRAO.parcela, 1),
+    anos: Math.round(f(i.anos, INCENTIVO_PADRAO.anos, 100)), inicio: i.inicio === 'lucro' || i.inicio === 'ano' ? i.inicio : 'operacao',
+    anoInicio: Math.max(1, Math.round(f(i.anoInicio, INCENTIVO_PADRAO.anoInicio, 100))),
+  };
+}
+
 export interface Premissas {
   anosObra: number;
   anosOperacao: number;
@@ -25,6 +45,7 @@ export interface Premissas {
   depreciacaoAnos: number;   // depreciação linear
   valorResidual: number;     // fração do CapEx recuperada no último ano
   rampa: number[];           // fração da capacidade nos primeiros anos de operação (ex.: [0,7; 0,9])
+  incentivoIR?: IncentivoIR;  // incentivo fiscal sobre o IR (ausente = nenhum configurado)
   producaoRef?: number;      // produção anual de referência, para o custo por tonelada (0 = não informada)
   unidadeProducao?: string;  // unidade da produção de referência (padrão: t)
   cenarios: { pessimista: AjusteCenario; otimista: AjusteCenario };
@@ -94,6 +115,7 @@ export function normalizarPremissas(p: Partial<Premissas> | null | undefined): P
     depreciacaoAnos: Math.max(1, Math.round(num(q.depreciacaoAnos, PREMISSAS_PADRAO.depreciacaoAnos))),
     valorResidual: num(q.valorResidual, PREMISSAS_PADRAO.valorResidual),
     rampa: Array.isArray(q.rampa) ? q.rampa.map(x => num(x, 1)) : [],
+    incentivoIR: normalizarIncentivo(q.incentivoIR),
     producaoRef: Math.max(0, num(q.producaoRef, 0)),
     unidadeProducao: typeof q.unidadeProducao === 'string' && q.unidadeProducao.trim() ? q.unidadeProducao.trim().slice(0, 12) : 't',
     cenarios: {
@@ -131,6 +153,7 @@ export interface AnoFluxo {
   ano: number; fase: 'obra' | 'transicao' | 'operacao';
   fracaoOperacao: number;             // parte do ano em operação: 0 na obra, a fração no ano de transição, 1 na operação
   receita: number; economia: number; opex: number; ebitda: number; depreciacao: number; ir: number;
+  aliquotaIr: number;                 // alíquota de IR + CSLL aplicada no ano (menor nos anos do incentivo fiscal)
   capex: number; caixa: number; acumulado: number; descontado: number; acumuladoDescontado: number;
 }
 export interface ResultadoEstudo {
@@ -145,6 +168,8 @@ export interface ResultadoEstudo {
   opexAnoCheio: number;               // OpEx de um ano com produção plena
   receitaAnoCheio: number;            // receita líquida (ou economia) de um ano pleno
   lcc: number;                        // custo do ciclo de vida: CapEx + reinvestimentos + Σ OpEx
+  incentivo: { inicio: number; fim: number } | null;   // anos do projeto com o incentivo de IR (null = sem incentivo ativo ou sem ano que o use)
+  economiaIr: number;                 // IR + CSLL que deixa de ser pago por causa do incentivo, no horizonte (R$, sem desconto)
 }
 
 export interface EntradaEstudo {
@@ -234,6 +259,9 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
   const linhas = e.linhas.filter(l => !l.titulo);
   const anos: AnoFluxo[] = [];
   let acum = 0, acumDesc = 0, vpCapex = 0, depCapex = 0;
+  const inc = p.incentivoIR && p.incentivoIR.ativo && p.incentivoIR.anos > 0 && p.incentivoIR.reducao > 0 && p.incentivoIR.parcela > 0 ? p.incentivoIR : null;
+  const primeiroAnoOp = trans ? p.anosObra : p.anosObra + 1;
+  let inicioInc: number | null = null, usouInc = false, economiaIr = 0;
   for (let t = 1; t <= n; t++) {
     let receita = 0, economia = 0, opex = 0;
     for (const l of linhas) {
@@ -255,14 +283,27 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     }
     for (const r of reinv) { const i0 = Math.max(r.ano + 1, inicioDep); if (t >= i0 && t < i0 + p.depreciacaoAnos) dep += r.valor / p.depreciacaoAnos; }
     const ebitda = receita + economia - opex;
-    const ir = Math.max(0, ebitda - dep) * p.ir;
+    const baseIr = Math.max(0, ebitda - dep);
+    let aliquotaIr = p.ir;
+    if (inc) {
+      if (inicioInc === null) {
+        if (inc.inicio === 'operacao') inicioInc = primeiroAnoOp;
+        else if (inc.inicio === 'ano') inicioInc = Math.max(1, inc.anoInicio);
+        else if (t >= primeiroAnoOp && baseIr > 0) inicioInc = t;            // 1º ano com lucro tributável
+      }
+      if (inicioInc !== null && t >= inicioInc && t < inicioInc + inc.anos) {
+        aliquotaIr = p.ir - Math.min(inc.parcela, p.ir) * inc.reducao;
+        economiaIr += baseIr * (p.ir - aliquotaIr); usouInc = true;
+      }
+    }
+    const ir = baseIr * aliquotaIr;
     const residual = t === n ? capexTotal * p.valorResidual : 0;
     const caixa = ebitda - ir - capexAno + residual;
     acum += caixa;
     const descontado = caixa / Math.pow(1 + taxa, t);
     acumDesc += descontado;
     const fase: AnoFluxo['fase'] = t < p.anosObra || (t === p.anosObra && !trans) ? 'obra' : t === p.anosObra ? 'transicao' : 'operacao';
-    anos.push({ ano: t, fase, fracaoOperacao: fase === 'obra' ? 0 : fase === 'transicao' ? f : 1, receita, economia, opex, ebitda, depreciacao: dep, ir,
+    anos.push({ ano: t, fase, fracaoOperacao: fase === 'obra' ? 0 : fase === 'transicao' ? f : 1, receita, economia, opex, ebitda, depreciacao: dep, ir, aliquotaIr,
       capex: capexAno, caixa, acumulado: acum, descontado, acumuladoDescontado: acumDesc });
   }
   const caixas = anos.map(a => a.caixa);
@@ -279,6 +320,8 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     opexAnoCheio: primeiroPleno?.opex ?? 0,
     receitaAnoCheio: (primeiroPleno?.receita ?? 0) + (primeiroPleno?.economia ?? 0),
     lcc: capexTotal + reinv.reduce((a, r) => a + r.valor, 0) + anos.reduce((a, x) => a + x.opex, 0),
+    incentivo: usouInc && inicioInc !== null && inc ? { inicio: inicioInc, fim: Math.min(n, inicioInc + inc.anos - 1) } : null,
+    economiaIr,
   };
 }
 

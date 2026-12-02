@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calcularEstudo, cenario, indiceLucratividade, normalizarCapex, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
+  calcularEstudo, cenario, indiceLucratividade, INCENTIVO_PADRAO, normalizarCapex, normalizarIncentivo, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
   type EntradaEstudo, type LinhaEstudo,
 } from './viabilidade';
 
@@ -234,3 +234,84 @@ describe('VP do CapEx e índice de lucratividade', () => {
     expect(b.vpl).toBeGreaterThan(a.vpl);
   });
 });
+
+describe('incentivo fiscal sobre o IR', () => {
+  const comIncentivo = (inc: Partial<typeof INCENTIVO_PADRAO> | null, ajusta: Partial<EntradaEstudo['premissas']> = {}): EntradaEstudo => {
+    const e = britagem();
+    return { ...e, premissas: { ...e.premissas, ...ajusta, incentivoIR: inc === null ? undefined : { ...INCENTIVO_PADRAO, ...inc } } };
+  };
+  const base = calcularEstudo(britagem());
+
+  it('sem incentivo configurado, nada muda e a alíquota é a cheia em todos os anos', () => {
+    expect(base.incentivo).toBeNull(); expect(base.economiaIr).toBe(0);
+    expect(base.anos.every(a => a.aliquotaIr === 0.34)).toBe(true);
+  });
+  it('incentivo desligado (ativo = false) não muda o resultado', () => {
+    const r = calcularEstudo(comIncentivo({ ativo: false }));
+    expect(r.vpl).toBeCloseTo(base.vpl, 6); expect(r.incentivo).toBeNull();
+  });
+  it('75% sobre a parcela de 25 p.p. por 10 anos a partir da operação: alíquota 15,25% nos anos 3 a 12; VPL R$ 36,47 mi, TIR 21,1%', () => {
+    const r = calcularEstudo(comIncentivo({}));
+    expect(r.incentivo).toEqual({ inicio: 3, fim: 12 });
+    for (const a of r.anos) expect(a.aliquotaIr).toBeCloseTo(a.ano >= 3 && a.ano <= 12 ? 0.1525 : 0.34, 10);
+    expect(r.vpl / 1e6).toBeCloseTo(36.47, 1);
+    expect(r.tir! * 100).toBeCloseTo(21.1, 1);
+    expect(r.economiaIr / 1e6).toBeCloseTo(15.73, 1);
+    expect(r.payback).toBe(7);
+  });
+  it('a economia de IR é a diferença entre o IR pago sem e com o incentivo', () => {
+    const r = calcularEstudo(comIncentivo({}));
+    const irSem = base.anos.reduce((s, a) => s + a.ir, 0), irCom = r.anos.reduce((s, a) => s + a.ir, 0);
+    expect(irSem - irCom).toBeCloseTo(r.economiaIr, 4);
+  });
+  it('o que não é IR (EBITDA, CapEx, depreciação) não muda; só IR e caixa', () => {
+    const r = calcularEstudo(comIncentivo({}));
+    r.anos.forEach((a, i) => { expect(a.ebitda).toBeCloseTo(base.anos[i].ebitda, 6); expect(a.depreciacao).toBeCloseTo(base.anos[i].depreciacao, 6); expect(a.capex).toBeCloseTo(base.anos[i].capex, 6); });
+  });
+  it('início "ano do projeto" e duração: janela exata', () => {
+    const r = calcularEstudo(comIncentivo({ inicio: 'ano', anoInicio: 6, anos: 3 }));
+    expect(r.incentivo).toEqual({ inicio: 6, fim: 8 });
+    expect(r.anos.filter(a => a.aliquotaIr < 0.34).map(a => a.ano)).toEqual([6, 7, 8]);
+  });
+  it('janela maior que o horizonte é cortada no último ano', () => {
+    const r = calcularEstudo(comIncentivo({ anos: 50 }));
+    expect(r.incentivo).toEqual({ inicio: 3, fim: 22 });
+  });
+  it('início "1º ano com lucro tributável": espera o EBITDA passar a depreciação', () => {
+    // depreciação de 10 anos sobre R$ 48 mi = 4,8 mi/ano; com receita baixa nos primeiros anos da operação o lucro tributável só aparece depois
+    const e = comIncentivo({ inicio: 'lucro', anos: 2 }, { rampa: [0.1, 0.1, 0.1] });
+    const r = calcularEstudo(e);
+    const primeiro = r.anos.find(a => a.ebitda - a.depreciacao > 0 && a.fase === 'operacao')!;
+    expect(primeiro.ano).toBeGreaterThan(3);
+    expect(r.incentivo).toEqual({ inicio: primeiro.ano, fim: primeiro.ano + 1 });
+    // e, no modo "1º ano de operação", o incentivo começaria antes (no ano 3) e seria desperdiçado em anos sem lucro
+    const r2 = calcularEstudo(comIncentivo({ inicio: 'operacao', anos: 2 }, { rampa: [0.1, 0.1, 0.1] }));
+    expect(r2.incentivo).toEqual({ inicio: 3, fim: 4 });
+    expect(r.economiaIr).toBeGreaterThan(r2.economiaIr);
+  });
+  it('parcela maior que a alíquota é limitada à alíquota; sem lucro tributável não há economia', () => {
+    const r = calcularEstudo(comIncentivo({ parcela: 1, reducao: 1 }));
+    expect(r.anos.find(a => a.ano === 5)!.aliquotaIr).toBe(0);                 // toda a alíquota reduzida em 100%
+    expect(r.anos.find(a => a.ano === 5)!.ir).toBe(0);
+    const prejuizo = calcularEstudo(comIncentivo({}, { rampa: [0.02] }));
+    expect(prejuizo.anos.find(a => a.ano === 3)!.ir).toBe(0);
+  });
+  it('redução ou parcela zero equivalem a nenhum incentivo', () => {
+    expect(calcularEstudo(comIncentivo({ reducao: 0 })).vpl).toBeCloseTo(base.vpl, 6);
+    expect(calcularEstudo(comIncentivo({ parcela: 0 })).incentivo).toBeNull();
+  });
+  it('tornado e cenários seguem o incentivo (usam a mesma função)', () => {
+    const e = comIncentivo({});
+    const t = tornado(e);
+    expect(t.base / 1e6).toBeCloseTo(36.47, 1);
+    expect(cenario(e, { preco: -0.1, volume: -0.1, capex: 0.15, opex: 0.1 }).vpl).toBeLessThan(calcularEstudo(e).vpl);
+  });
+  it('normalização: valores inválidos viram o padrão e limites', () => {
+    expect(normalizarIncentivo(null)).toBeUndefined();
+    expect(normalizarIncentivo({ ativo: true, reducao: 7, parcela: -1, anos: 'x' as never, inicio: 'xyz' as never, anoInicio: 0 }))
+      .toEqual({ ativo: true, reducao: 1, parcela: 0, anos: 10, inicio: 'operacao', anoInicio: 1 });
+    expect(normalizarPremissas({ incentivoIR: { ...INCENTIVO_PADRAO } }).incentivoIR).toEqual(INCENTIVO_PADRAO);
+    expect(normalizarPremissas({}).incentivoIR).toBeUndefined();
+  });
+});
+

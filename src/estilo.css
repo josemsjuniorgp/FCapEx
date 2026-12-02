@@ -888,3 +888,6 @@ table.grid.estudo-tab thead tr.h th{white-space:nowrap}
 .pag-padrao table.cg-lig td{white-space:nowrap}
 .pag-padrao table.cg-lig td:first-child{width:168px}
 .pag-padrao table.cg-lig td.note{font-size:12.5px}
+
+/* Incentivo fiscal sobre o IR: anos com a alíquota reduzida ficam em verde claro no fluxo ano a ano */
+.estudo-fluxo tbody tr.inc td{background:var(--ok-soft) !important}

@@ -83,6 +83,38 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     const esperado = { VPL: 'R$ 28,8 mi', TIR: '18,7% a.a.', Payback: 'ano 7', CapEx: 'R$ 48,0 mi', 'OpEx anual': 'R$ 12,0 mi', 'Custo do ciclo de vida': 'R$ 286 mi' };
     for (const [k, v] of Object.entries(esperado)) { const x = await kpi(k); if (x !== v) throw new Error(`${k}: ${x} (esperado ${v})`); }
   });
+  await passo('incentivo fiscal sobre o IR: liga, muda VPL e TIR, mostra com × sem, marca os anos e desliga de volta ao modelo', async () => {
+    await p.getByRole('tab', { name: 'Premissas' }).click();
+    await p.getByText(/Marque a caixa para considerar um incentivo fiscal/).waitFor();
+    await p.getByLabel('Incentivo fiscal sobre o IR', { exact: true }).check(); await p.waitForTimeout(700);
+    // 75% sobre a parcela de 25 p.p. dos 34% = alíquota de 15,25%, por 10 anos a partir do 1º ano de operação (anos 3 a 12)
+    await p.getByText(/nos anos 3 a 12/).waitFor();
+    await p.getByText('15,25%').first().waitFor();
+    const v = await kpi('VPL'); if (!/R\$ 36,5 mi/.test(v)) throw new Error('VPL com incentivo: ' + v);
+    const tir = await kpi('TIR'); if (!/21,1%/.test(tir)) throw new Error('TIR com incentivo: ' + tir);
+    await p.locator('section.estudo-bloco', { has: p.getByRole('heading', { name: 'Incentivo fiscal sobre o IR' }) }).screenshot({ path: `${S}/shots/86-incentivo-premissas.png` });
+    // mudar o início para um ano do projeto
+    await p.getByLabel('Início do incentivo').selectOption('ano');
+    await campo('Ano do projeto em que começa', '6'); await campo('Duração (anos)', '3');
+    await p.getByText(/nos anos 6 a 8/).waitFor();
+    await campo('Ano do projeto em que começa', '3'); await campo('Duração (anos)', '10');
+    await p.getByLabel('Início do incentivo').selectOption('operacao');
+    await p.getByText(/nos anos 3 a 12/).waitFor();
+    await p.getByRole('tab', { name: 'Resultados' }).click();
+    const card = p.locator('section.estudo-bloco', { has: p.getByRole('heading', { name: /Incentivo fiscal sobre o IR/ }) });
+    await card.getByText('R$ 28,82 mi').first().waitFor(); await card.getByText('R$ 36,47 mi').first().waitFor();
+    await card.getByText(/\+ R\$ 7,65 mi/).waitFor(); await card.getByText('18,7%', { exact: true }).waitFor(); await card.getByText('21,1%', { exact: true }).waitFor();
+    { const t = (await card.innerText()).replace(/\s+/g, ' '); if (!/IR \+ CSLL pago no horizonte R\$ 76,13 mi R\$ 60,40 mi [−-] R\$ 15,73 mi/.test(t)) throw new Error('linha do IR: ' + t.slice(0, 700)); }
+    if (await p.locator('.estudo-fluxo tbody tr.inc').count() !== 10) throw new Error('anos com incentivo: ' + await p.locator('.estudo-fluxo tbody tr.inc').count());
+    await card.screenshot({ path: `${S}/shots/86-incentivo-resultados.png` });
+    await p.locator('section.estudo-bloco', { has: p.locator('table.estudo-fluxo') }).screenshot({ path: `${S}/shots/86-incentivo-fluxo.png` });
+    // desligar: o estudo volta ao modelo (VPL R$ 28,8 mi) e a coluna de alíquota some
+    await card.getByLabel('Considerar o incentivo no cálculo').uncheck(); await p.waitForTimeout(700);
+    const v2 = await kpi('VPL'); if (!/R\$ 28,8 mi/.test(v2)) throw new Error('VPL desligado: ' + v2);
+    if (await p.locator('.estudo-fluxo tbody tr.inc').count() !== 0) throw new Error('linhas de incentivo com o benefício desligado');
+    if (await p.locator('.estudo-fluxo th', { hasText: 'Alíq. IR' }).count() !== 0) throw new Error('coluna de alíquota deveria sumir');
+    await card.getByText('R$ 28,82 mi').first().waitFor();        // o card continua mostrando o que o incentivo valeria
+  });
   await passo('resultados: gráfico do fluxo, tornado (preço primeiro) e tabela ano a ano', async () => {
     await p.getByRole('tab', { name: 'Resultados' }).click();
     await p.getByRole('img', { name: 'Fluxo de caixa por ano e acumulado' }).waitFor();
