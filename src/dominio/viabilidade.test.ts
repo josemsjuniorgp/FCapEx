@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calcularEstudo, cenario, indiceLucratividade, INCENTIVO_PADRAO, normalizarCapex, normalizarIncentivo, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
-  type EntradaEstudo, type LinhaEstudo,
+  anosDaParada, calcularEstudo, cenario, indiceLucratividade, INCENTIVO_PADRAO, normalizarCapex, normalizarIncentivo, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
+  type EntradaEstudo, type LinhaEstudo, type ParadaRecorrente,
 } from './viabilidade';
 
 let k = 0;
@@ -312,6 +312,94 @@ describe('incentivo fiscal sobre o IR', () => {
       .toEqual({ ativo: true, reducao: 1, parcela: 0, anos: 10, inicio: 'operacao', anoInicio: 1 });
     expect(normalizarPremissas({ incentivoIR: { ...INCENTIVO_PADRAO } }).incentivoIR).toEqual(INCENTIVO_PADRAO);
     expect(normalizarPremissas({}).incentivoIR).toBeUndefined();
+  });
+});
+
+describe('parada de manutenção recorrente', () => {
+  const PAR: ParadaRecorrente = { id: 'p1', descricao: 'Parada geral', valor: 3_000_000, primeiro: 5, cada: 2, ate: 0, base: 'projeto', tratamento: 'capex' };
+  const com = (paradas: Partial<ParadaRecorrente>[], ajusta: Partial<EntradaEstudo['capex']> = {}): EntradaEstudo => {
+    const e = britagem();
+    return { ...e, capex: normalizarCapex({ ...e.capex, ...ajusta, paradas: paradas.map((x, i) => ({ ...PAR, id: 'p' + i, ...x })) }) };
+  };
+  const base = calcularEstudo(britagem());
+  const irTotal = (r: ReturnType<typeof calcularEstudo>) => r.anos.reduce((s, a) => s + a.ir, 0);
+
+  it('anos da parada: a cada 2 anos do 5º ao último', () => {
+    expect(anosDaParada(PAR, 2, 22)).toEqual([5, 7, 9, 11, 13, 15, 17, 19, 21]);
+  });
+  it('"ate" corta a série; ate = 0 vai até o fim; cada = 1 é anual', () => {
+    expect(anosDaParada({ ...PAR, ate: 11 }, 2, 22)).toEqual([5, 7, 9, 11]);
+    expect(anosDaParada({ ...PAR, ate: 99 }, 2, 22).at(-1)).toBe(21);
+    expect(anosDaParada({ ...PAR, primeiro: 3, cada: 1, ate: 6 }, 2, 22)).toEqual([3, 4, 5, 6]);
+  });
+  it('contado a partir da operação: 1 = primeiro ano de operação (depois da obra)', () => {
+    expect(anosDaParada({ ...PAR, base: 'operacao', primeiro: 3, cada: 4 }, 2, 22)).toEqual([5, 9, 13, 17, 21]);
+    expect(anosDaParada({ ...PAR, base: 'operacao', primeiro: 3, cada: 4 }, 3, 23)[0]).toBe(6);     // obra mais longa: a parada acompanha a operação
+  });
+  it('sem paradas, nada muda', () => {
+    const r = calcularEstudo(com([]));
+    expect(r.vpl).toBeCloseTo(base.vpl, 6);
+    expect(r.anos.every(a => a.paradaCapex === 0 && a.paradaDespesa === 0)).toBe(true);
+  });
+  it('CapEx de sustentação: VPL R$ 21,63 mi, TIR 16,7%, payback 8, ciclo de vida R$ 312,68 mi, IR pago R$ 69,50 mi', () => {
+    const r = calcularEstudo(com([{}]));
+    expect(r.vpl / 1e6).toBeCloseTo(21.63, 1);
+    expect(r.tir! * 100).toBeCloseTo(16.75, 1);
+    expect(r.payback).toBe(8);
+    expect(r.lcc / 1e6).toBeCloseTo(312.68, 1);
+    expect(irTotal(r) / 1e6).toBeCloseTo(69.5, 1);
+    expect(r.reinvestimentos).toBe(27_000_000);
+    expect(r.anos.filter(a => a.paradaCapex > 0).map(a => a.ano)).toEqual([5, 7, 9, 11, 13, 15, 17, 19, 21]);
+    expect(r.anos.find(a => a.ano === 5)!.capex).toBe(3_000_000);
+  });
+  it('despesa do ano: VPL R$ 23,01 mi, TIR 17,2%, mesmo ciclo de vida, IR pago R$ 66,95 mi; OpEx de ano cheio não muda', () => {
+    const r = calcularEstudo(com([{ tratamento: 'despesa' }]));
+    expect(r.vpl / 1e6).toBeCloseTo(23.01, 1);
+    expect(r.tir! * 100).toBeCloseTo(17.2, 1);
+    expect(r.lcc / 1e6).toBeCloseTo(312.68, 1);
+    expect(irTotal(r) / 1e6).toBeCloseTo(66.95, 1);
+    expect(r.opexAnoCheio).toBeCloseTo(base.opexAnoCheio, 4);
+    expect(r.reinvestimentos).toBe(0);
+    expect(r.anos.find(a => a.ano === 5)!.paradaDespesa).toBe(3_000_000);
+    expect(r.anos.find(a => a.ano === 5)!.capex).toBe(0);
+    // despesa deduz o IR no mesmo ano: o caixa do ano de parada fica R$ 3 mi − economia de IR (34%) abaixo do caixa sem parada
+    const a5 = r.anos.find(a => a.ano === 5)!, b5 = base.anos.find(a => a.ano === 5)!;
+    expect(b5.caixa - a5.caixa).toBeCloseTo(3_000_000 * (1 - 0.34), 0);
+  });
+  it('a despesa vale mais em VPL que o CapEx de sustentação (o benefício fiscal vem na hora)', () => {
+    expect(calcularEstudo(com([{ tratamento: 'despesa' }])).vpl).toBeGreaterThan(calcularEstudo(com([{}])).vpl);
+  });
+  it('CapEx de sustentação deprecia por 10 anos a partir do ano seguinte', () => {
+    const r = calcularEstudo(com([{ cada: 50 }]));          // uma só parada, no ano 5
+    expect(r.anos.find(a => a.ano === 5)!.depreciacao).toBeCloseTo(4_800_000, 4);          // ainda só a depreciação do CapEx inicial
+    expect(r.anos.find(a => a.ano === 6)!.depreciacao).toBeCloseTo(4_800_000 + 300_000, 4);
+    expect(r.anos.find(a => a.ano === 15)!.depreciacao).toBeCloseTo(300_000, 4);           // a do CapEx inicial acabou no ano 12; a da parada vai até o 15
+    expect(r.anos.find(a => a.ano === 16)!.depreciacao).toBeCloseTo(0, 4);
+  });
+  it('várias paradas no mesmo ano somam; tratamentos misturados convivem', () => {
+    const r = calcularEstudo(com([{ cada: 50 }, { valor: 1_000_000, cada: 50, tratamento: 'despesa' }, { primeiro: 5, cada: 50, valor: 500_000 }]));
+    const a5 = r.anos.find(a => a.ano === 5)!;
+    expect(a5.paradaCapex).toBe(3_500_000); expect(a5.paradaDespesa).toBe(1_000_000);
+    expect(a5.capex).toBe(3_500_000);
+  });
+  it('sensibilidade: o CapEx de sustentação segue o ajuste de CapEx; a despesa segue o ajuste de OpEx fixo', () => {
+    const cap = com([{}]), desp = com([{ tratamento: 'despesa' }]);
+    const t1 = calcularEstudo(cap, { capex: 0.2 }), t0 = calcularEstudo(cap);
+    expect(t1.anos.find(a => a.ano === 5)!.paradaCapex).toBeCloseTo(3_600_000, 4);
+    expect(t1.vpl).toBeLessThan(t0.vpl);
+    const d1 = calcularEstudo(desp, { opexFixo: 0.2 });
+    expect(d1.anos.find(a => a.ano === 5)!.paradaDespesa).toBeCloseTo(3_600_000, 4);
+    expect(calcularEstudo(desp, { capex: 0.2 }).anos.find(a => a.ano === 5)!.paradaDespesa).toBe(3_000_000);
+  });
+  it('tornado e cenários seguem as paradas', () => {
+    const e = com([{}]);
+    expect(tornado(e).base / 1e6).toBeCloseTo(21.63, 1);
+    expect(cenario(e, { preco: 0, volume: 0, capex: 0.15, opex: 0 }).vpl).toBeLessThan(calcularEstudo(e).vpl);
+  });
+  it('normalização: valores inválidos viram limites seguros; paradas ausentes = lista vazia', () => {
+    expect(normalizarCapex({}).paradas).toEqual([]);
+    const c = normalizarCapex({ paradas: [{ id: '', descricao: 'x', valor: -5, primeiro: 0, cada: 0, ate: -3, base: 'xyz' as never, tratamento: 'abc' as never }] });
+    expect(c.paradas![0]).toMatchObject({ valor: 0, primeiro: 1, cada: 1, ate: 0, base: 'projeto', tratamento: 'capex' });
   });
 });
 

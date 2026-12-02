@@ -52,12 +52,32 @@ export interface Premissas {
 }
 
 export interface Reinvestimento { ano: number; descricao: string; valor: number }
+
+/** Parada de manutenção recorrente: o mesmo valor repetido a cada `cada` anos, a partir de `primeiro`, até `ate` (0 = até o fim do horizonte). */
+export interface ParadaRecorrente {
+  id: string; descricao: string;
+  valor: number;                              // por parada (R$, moeda de hoje)
+  primeiro: number;                           // 1º ano da parada, contado a partir de `base`
+  cada: number;                               // intervalo em anos (1 = anual)
+  ate: number;                                // último ano do projeto com parada; 0 = até o fim
+  base: 'projeto' | 'operacao';               // 'projeto': ano do projeto; 'operacao': 1 = primeiro ano de operação
+  tratamento: 'capex' | 'despesa';            // CapEx de sustentação (deprecia) ou despesa do ano (deduz o IR no mesmo ano)
+}
+/** Anos do projeto (1…n) em que a parada acontece. */
+export function anosDaParada(pa: ParadaRecorrente, anosObra: number, n: number): number[] {
+  const ini = pa.base === 'operacao' ? anosObra + pa.primeiro : pa.primeiro;
+  const fim = pa.ate > 0 ? Math.min(pa.ate, n) : n, passo = Math.max(1, Math.round(pa.cada));
+  const anos: number[] = [];
+  for (let t = Math.max(1, Math.round(ini)); t <= fim && anos.length < 200; t += passo) anos.push(t);
+  return anos;
+}
 export interface CapexEstudo {
   mapas: string[];           // Mapas de Preços do projeto que compõem o CapEx
   adicional: number;         // CapEx fora dos Mapas (R$)
   adicionalDescricao: string;
   desembolso: number[];      // fração do CapEx em cada ano de obra (normalizada)
   reinvestimentos: Reinvestimento[];
+  paradas?: ParadaRecorrente[];  // paradas de manutenção recorrentes
   vinculoCronograma?: boolean; // anos de obra, ano 1 e desembolso vêm do Cronograma do projeto
   semTransicao?: boolean;      // vinculado, mas sem ano de transição: a operação só começa no 1º ano inteiro depois da obra
 }
@@ -135,6 +155,11 @@ export function normalizarCapex(c: Partial<CapexEstudo> | null | undefined): Cap
     semTransicao: q.semTransicao === true,
     reinvestimentos: Array.isArray(q.reinvestimentos)
       ? q.reinvestimentos.map(r => ({ ano: Math.round(num(r?.ano, 1)), descricao: String(r?.descricao ?? ''), valor: num(r?.valor, 0) })) : [],
+    paradas: Array.isArray(q.paradas) ? q.paradas.filter(x => x && typeof x === 'object').map((x, i) => ({
+      id: typeof x.id === 'string' && x.id ? x.id : `p${i}`, descricao: String(x.descricao ?? '').slice(0, 120), valor: Math.max(0, num(x.valor, 0)),
+      primeiro: Math.max(1, Math.round(num(x.primeiro, 1))), cada: Math.max(1, Math.round(num(x.cada, 1))), ate: Math.max(0, Math.round(num(x.ate, 0))),
+      base: x.base === 'operacao' ? 'operacao' as const : 'projeto' as const, tratamento: x.tratamento === 'despesa' ? 'despesa' as const : 'capex' as const,
+    })) : [],
   };
 }
 
@@ -154,6 +179,8 @@ export interface AnoFluxo {
   fracaoOperacao: number;             // parte do ano em operação: 0 na obra, a fração no ano de transição, 1 na operação
   receita: number; economia: number; opex: number; ebitda: number; depreciacao: number; ir: number;
   aliquotaIr: number;                 // alíquota de IR + CSLL aplicada no ano (menor nos anos do incentivo fiscal)
+  paradaCapex: number;                // parada de manutenção recorrente do ano tratada como CapEx de sustentação (já dentro de `capex`)
+  paradaDespesa: number;              // parada de manutenção recorrente do ano tratada como despesa (já dentro de `opex`)
   capex: number; caixa: number; acumulado: number; descontado: number; acumuladoDescontado: number;
 }
 export interface ResultadoEstudo {
@@ -253,7 +280,16 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
   // desembolso: frações normalizadas nos anos de obra (sem obra → tudo no ano 1)
   const fr = p.anosObra > 0 ? Array.from({ length: p.anosObra }, (_, i) => Math.max(0, e.capex.desembolso[i] ?? 0)) : [1];
   const somaFr = fr.reduce((a, b) => a + b, 0) || 1;
-  const reinv = e.capex.reinvestimentos.filter(r => r.ano >= 1 && r.ano <= n).map(r => ({ ...r, valor: r.valor * fCapex }));
+  // paradas recorrentes: como CapEx de sustentação viram reinvestimentos; como despesa entram no OpEx do ano
+  const paradaCapexAno = new Map<number, number>(), paradaDespAno = new Map<number, number>();
+  for (const pa of e.capex.paradas ?? []) for (const t of anosDaParada(pa, p.anosObra, n)) {
+    const m = pa.tratamento === 'despesa' ? paradaDespAno : paradaCapexAno;
+    m.set(t, (m.get(t) ?? 0) + pa.valor);
+  }
+  const reinv = [
+    ...e.capex.reinvestimentos.filter(r => r.ano >= 1 && r.ano <= n),
+    ...[...paradaCapexAno].map(([ano, valor]) => ({ ano, descricao: 'Parada de manutenção', valor })),
+  ].map(r => ({ ...r, valor: r.valor * fCapex }));
   const inicioDep = p.anosObra + 1;
   const f = e.fracaoTransicao ?? 0, trans = comTransicao(f, p);
   const linhas = e.linhas.filter(l => !l.titulo);
@@ -271,10 +307,13 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
       else if (l.secao === 'economia') economia += v * fPreco * (l.comportamento === 'variavel' ? fVol : 1);
       else opex += v * (l.comportamento === 'variavel' ? fOpVar * fVol : fOpFixo);
     }
+    const paradaDespesa = (paradaDespAno.get(t) ?? 0) * fOpFixo;
+    opex += paradaDespesa;
     if (e.tipo === 'economia') receita = 0; else economia = 0;
     const capexIni = t <= fr.length ? capexTotal * fr[t - 1] / somaFr : 0;
     vpCapex += capexIni / Math.pow(1 + taxa, t);
     const capexAno = capexIni + reinv.filter(r => r.ano === t).reduce((a, r) => a + r.valor, 0);
+    const paradaCapex = (paradaCapexAno.get(t) ?? 0) * fCapex;
     let dep = 0;
     if (!trans) { if (t >= inicioDep && t < inicioDep + p.depreciacaoAnos) dep += capexTotal / p.depreciacaoAnos; }
     else if (t >= p.anosObra) {   // começa no ano de transição, proporcional à parte do ano em operação, e vai até depreciar tudo
@@ -303,7 +342,7 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     const descontado = caixa / Math.pow(1 + taxa, t);
     acumDesc += descontado;
     const fase: AnoFluxo['fase'] = t < p.anosObra || (t === p.anosObra && !trans) ? 'obra' : t === p.anosObra ? 'transicao' : 'operacao';
-    anos.push({ ano: t, fase, fracaoOperacao: fase === 'obra' ? 0 : fase === 'transicao' ? f : 1, receita, economia, opex, ebitda, depreciacao: dep, ir, aliquotaIr,
+    anos.push({ ano: t, fase, fracaoOperacao: fase === 'obra' ? 0 : fase === 'transicao' ? f : 1, receita, economia, opex, ebitda, depreciacao: dep, ir, aliquotaIr, paradaCapex, paradaDespesa,
       capex: capexAno, caixa, acumulado: acum, descontado, acumuladoDescontado: acumDesc });
   }
   const caixas = anos.map(a => a.caixa);
@@ -317,7 +356,7 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     capexTotal,
     vpCapex,
     reinvestimentos: reinv.reduce((a, r) => a + r.valor, 0),
-    opexAnoCheio: primeiroPleno?.opex ?? 0,
+    opexAnoCheio: (primeiroPleno?.opex ?? 0) - (primeiroPleno?.paradaDespesa ?? 0),
     receitaAnoCheio: (primeiroPleno?.receita ?? 0) + (primeiroPleno?.economia ?? 0),
     lcc: capexTotal + reinv.reduce((a, r) => a + r.valor, 0) + anos.reduce((a, x) => a + x.opex, 0),
     incentivo: usouInc && inicioInc !== null && inc ? { inicio: inicioInc, fim: Math.min(n, inicioInc + inc.anos - 1) } : null,

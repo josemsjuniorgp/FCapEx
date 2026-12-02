@@ -115,6 +115,39 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     if (await p.locator('.estudo-fluxo th', { hasText: 'Alíq. IR' }).count() !== 0) throw new Error('coluna de alíquota deveria sumir');
     await card.getByText('R$ 28,82 mi').first().waitFor();        // o card continua mostrando o que o incentivo valeria
   });
+  await passo('parada de manutenção recorrente: lança com prévia, mede os dois tratamentos, edita para despesa, marca o fluxo e exclui', async () => {
+    await p.getByRole('tab', { name: 'CapEx' }).click();
+    await p.getByRole('button', { name: 'Recorrente', exact: true }).click();
+    await campo('Descrição', 'Parada geral da planta'); await campo('Valor por parada (R$)', '3000000'); await campo('Primeiro ano', '5'); await campo('A cada (anos)', '2');
+    await p.getByText(/9 paradas nos anos 5, 7, 9, 11, 13, 15, 17, 19, 21/).waitFor();
+    await p.getByText(/R\$ 27,00 mi no total/).waitFor();
+    await p.getByRole('button', { name: 'Adicionar parada recorrente' }).click(); await p.waitForTimeout(700);
+    const lin = p.locator('tr', { hasText: 'Parada geral da planta' });
+    await lin.getByText('a cada 2 anos').waitFor(); await lin.getByText('anos 5 a 21 · 9 paradas').waitFor(); await lin.getByText('27.000.000,00').waitFor();
+    const v1 = await kpi('VPL'); if (!/R\$ 21,6 mi/.test(v1)) throw new Error('VPL com parada (CapEx): ' + v1);
+    await p.getByRole('tab', { name: 'Resultados' }).click();
+    const card = p.locator('section.estudo-bloco', { has: p.getByRole('heading', { name: /^Paradas de manutenção/ }) });
+    { const t = (await card.innerText()).replace(/\s+/g, ' ');
+      for (const x of ['R$ 28,82 mi', 'R$ 21,63 mi', 'R$ 23,01 mi', 'R$ 312,68 mi', 'R$ 69,50 mi', 'R$ 66,95 mi', '− R$ 7,19 mi', '− R$ 5,81 mi', 'em uso']) if (!t.includes(x)) throw new Error('card das paradas sem "' + x + '": ' + t.slice(0, 900)); }
+    if (await p.locator('.estudo-fluxo tbody tr.par').count() !== 9) throw new Error('anos de parada no fluxo: ' + await p.locator('.estudo-fluxo tbody tr.par').count());
+    await card.screenshot({ path: `${S}/shots/87-paradas-resultados.png` });
+    // editar: passa a despesa do ano
+    await p.getByRole('tab', { name: 'CapEx' }).click();
+    await p.locator('tr', { hasText: 'Parada geral da planta' }).getByRole('button', { name: 'Editar' }).click();
+    await p.locator('section.estudo-bloco', { has: p.getByRole('heading', { name: 'Reinvestimentos ao longo da vida' }) }).screenshot({ path: `${S}/shots/87-paradas-capex.png` });
+    await p.getByLabel('Tratamento').selectOption('despesa');
+    await p.getByRole('button', { name: 'Salvar parada' }).click(); await p.waitForTimeout(700);
+    await p.locator('tr', { hasText: 'Parada geral da planta' }).getByText('Despesa do ano').waitFor();
+    const v2 = await kpi('VPL'); if (!/R\$ 23,0 mi/.test(v2)) throw new Error('VPL com parada (despesa): ' + v2);
+    await p.getByRole('tab', { name: 'Resultados' }).click();
+    await p.getByText(/Paradas de manutenção \(despesa\): R\$\s1,35 mi por ano em média/).waitFor();     // R$ 27 mi ÷ 20 anos de operação, fora do custo industrial
+    const opex = await kpi('OpEx anual'); if (!/R\$ 12,0 mi/.test(opex)) throw new Error('OpEx de ano cheio mudou com a parada: ' + opex);
+    // excluir: volta ao modelo
+    await p.getByRole('tab', { name: 'CapEx' }).click();
+    await p.locator('tr', { hasText: 'Parada geral da planta' }).getByRole('button', { name: 'Excluir' }).click(); await p.waitForTimeout(700);
+    await p.getByText('Nenhum reinvestimento previsto.').waitFor();
+    const v3 = await kpi('VPL'); if (!/R\$ 28,8 mi/.test(v3)) throw new Error('VPL depois de excluir: ' + v3);
+  });
   await passo('resultados: gráfico do fluxo, tornado (preço primeiro) e tabela ano a ano', async () => {
     await p.getByRole('tab', { name: 'Resultados' }).click();
     await p.getByRole('img', { name: 'Fluxo de caixa por ano e acumulado' }).waitFor();

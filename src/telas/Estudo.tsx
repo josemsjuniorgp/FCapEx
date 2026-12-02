@@ -16,6 +16,8 @@ import {
 import { GradeEstudo } from './GradeEstudo';
 import { QuadroCusto } from './QuadroCusto';
 import { IncentivoPremissas, IncentivoResultados } from './IncentivoIR';
+import { Reinvestimentos } from './Reinvestimentos';
+import { ParadasResultados, type ParadasComparacao } from './ParadasResultados';
 import { comCronograma, entradaCompleta, entradaDoEstudo, resumoDoCronograma, totaisDosMapas } from './estudoDados';
 import { capexPorAnoCalendario, dataBrCompleta, somarDias, type ResumoCrono } from '../dominio/cronograma';
 
@@ -92,6 +94,14 @@ export function Estudo() {
     const roda = (ativo: boolean) => calcularEstudo({ ...entrada, premissas: { ...entrada.premissas, incentivoIR: { ...inc, ativo } } });
     return { com: roda(true), sem: roda(false) };
   }, [entrada]);
+
+  // paradas de manutenção: sem as paradas, todas como CapEx de sustentação e todas como despesa (para mostrar o que o tratamento muda)
+  const paradasCmp = useMemo<ParadasComparacao | null>(() => {
+    const ps = entrada?.capex.paradas ?? [];
+    if (!entrada || !ps.length || !r) return null;
+    const roda = (lista: typeof ps) => calcularEstudo({ ...entrada, capex: { ...entrada.capex, paradas: lista } });
+    return { sem: roda([]), capex: roda(ps.map(x => ({ ...x, tratamento: 'capex' as const }))), despesa: roda(ps.map(x => ({ ...x, tratamento: 'despesa' as const }))), atual: r };
+  }, [entrada, r]);
 
   if (erro) return <div className="banner">Não foi possível abrir o estudo: {erro}</div>;
   if (!estudo || !entrada || !r || !parametros) return <p className="note">Carregando…</p>;
@@ -226,9 +236,10 @@ export function Estudo() {
         {aba === 'resultados' && <AbaResultados r={r} p={premissas} tipo={estudo.tipo} torn={tornado(entrada)} editavel={editavel} calendario={calendario}
           ligacao={vinculado && crono && projeto ? { partida: projeto.data_partida, dias: crono.totalDias, fracaoCrono: crono.fracaoTransicao, ativa: !!entrada.fracaoTransicao, vplOutro, capexTransicao: r.anos.find(a => a.fase === 'transicao')?.capex ?? null } : null}
           onTransicao={usar => salvarCapex({ semTransicao: !usar })}
+          paradas={paradasCmp ? <ParadasResultados cmp={paradasCmp} p={premissas} c={capex} /> : null}
           incentivo={incentivoPar ? <IncentivoResultados p={premissas} com={incentivoPar.com} sem={incentivoPar.sem} editavel={editavel}
             onLigar={ativo => salvarPremissas({ incentivoIR: { ...premissas.incentivoIR!, ativo } })} /> : null}
-          quadro={<QuadroCusto linhas={[...linhas.filter(l => l.secao === 'opex'), ...linhasOrcSel]} cambio={parametros.cambio} producao={premissas.producaoRef ?? 0}
+          quadro={<QuadroCusto paradaDespesaAnual={r.anos.reduce((s, a) => s + a.paradaDespesa, 0) / Math.max(1, premissas.anosOperacao)} linhas={[...linhas.filter(l => l.secao === 'opex'), ...linhasOrcSel]} cambio={parametros.cambio} producao={premissas.producaoRef ?? 0}
             unidade={premissas.unidadeProducao ?? 't'} editavel={editavel} onProducao={(producaoRef, unidadeProducao) => salvarPremissas({ producaoRef, unidadeProducao })} />} />}
         {aba === 'risco' && (
           <AbaRisco base={r} entrada={entrada} p={premissas} editavel={editavel} nome={estudo.nome} outros={outros} totaisMapas={totaisMapas} crono={crono}
@@ -339,7 +350,6 @@ function AbaCapex({ c, p, vinculado, onDesvincular, mapas, totais, r, editavel, 
 }) {
   const [adicional, setAdicional] = useState(nf(c.adicional, 2));
   const [desc, setDesc] = useState(c.adicionalDescricao);
-  const [novo, setNovo] = useState({ ano: '', descricao: '', valor: '' });
   useEffect(() => { setAdicional(nf(c.adicional, 2)); setDesc(c.adicionalDescricao); }, [c.adicional, c.adicionalDescricao]);
   const fr = Array.from({ length: p.anosObra }, (_, i) => c.desembolso[i] ?? 0);
   const soma = fr.reduce((a, b) => a + b, 0);
@@ -392,39 +402,16 @@ function AbaCapex({ c, p, vinculado, onDesvincular, mapas, totais, r, editavel, 
             </>
           )}
       </section>
-      <section className="card estudo-bloco">
-        <h2>Reinvestimentos ao longo da vida</h2>
-        <p className="note">Trocas e reformas previstas (CapEx de manutenção). Entram no caixa do ano e depreciam a partir do ano seguinte.</p>
-        <table className="t">
-          <thead><tr><th>Ano</th><th>Descrição</th><th className="num">Valor (R$)</th><th /></tr></thead>
-          <tbody>
-            {c.reinvestimentos.map((x, i) => (
-              <tr key={i}><td>{x.ano} ({p.anoBase + x.ano - 1})</td><td>{x.descricao}</td><td className="num">{brl(x.valor)}</td>
-                <td>{editavel && <button className="btn small danger" onClick={() => onCapex({ reinvestimentos: c.reinvestimentos.filter((_, j) => j !== i) })}>Excluir</button>}</td></tr>
-            ))}
-            {!c.reinvestimentos.length && <tr><td colSpan={4} className="note">Nenhum reinvestimento previsto.</td></tr>}
-          </tbody>
-        </table>
-        {editavel && (
-          <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
-            <label className="fld" style={{ width: 90 }}>Ano<input className="in num" value={novo.ano} onChange={e => setNovo({ ...novo, ano: e.target.value })} /></label>
-            <label className="fld" style={{ flex: 1 }}>Descrição<input className="in" value={novo.descricao} onChange={e => setNovo({ ...novo, descricao: e.target.value })} /></label>
-            <label className="fld" style={{ width: 160 }}>Valor (R$)<input className="in num" value={novo.valor} onChange={e => setNovo({ ...novo, valor: e.target.value })} /></label>
-            <button className="btn" disabled={!(parseNum(novo.ano) >= 1) || Number.isNaN(parseNum(novo.valor))}
-              onClick={() => { onCapex({ reinvestimentos: [...c.reinvestimentos, { ano: Math.round(parseNum(novo.ano)), descricao: novo.descricao.trim(), valor: parseNum(novo.valor) }].sort((a, b) => a.ano - b.ano) }); setNovo({ ano: '', descricao: '', valor: '' }); }}>
-              Adicionar</button>
-          </div>
-        )}
-      </section>
+      <Reinvestimentos c={c} p={p} editavel={editavel} onCapex={onCapex} />
     </div>
   );
 }
 
 interface LigacaoCrono { partida: string; dias: number; fracaoCrono: number; ativa: boolean; vplOutro: number | null; capexTransicao: number | null }
 
-function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTransicao, quadro, incentivo }: {
+function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTransicao, quadro, incentivo, paradas }: {
   r: ResultadoEstudo; p: Premissas; tipo: string; torn: ReturnType<typeof tornado>; editavel: boolean; calendario: Record<number, number>;
-  ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void; quadro: React.ReactNode; incentivo: React.ReactNode;
+  ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void; quadro: React.ReactNode; incentivo: React.ReactNode; paradas: React.ReactNode;
 }) {
   const m = (v: number) => (Math.abs(v) < 0.5 ? '' : nf(v / 1e6, 2));
   const anosCal = Object.keys(calendario).map(Number).sort((a, b) => a - b);
@@ -432,6 +419,7 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
   return (
     <div className="estudo-resultados resultados-coluna">
       {quadro}
+      {paradas}
       {incentivo}
       {ligacao && <LinhaDoTempo l={ligacao} p={p} />}
       {ligacao && ligacao.fracaoCrono > 0 && vplCom !== null && vplSem !== null && (
@@ -480,10 +468,10 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
               <th className="num">Caixa do ano</th><th className="num">Acumulado</th><th className="num">Acum. descontado</th></tr></thead>
             <tbody>
               {r.anos.map(a => (
-                <tr key={a.ano} className={(a.ano === r.payback ? 'sel' : '') + (p.incentivoIR?.ativo && a.aliquotaIr < p.ir - 1e-9 ? ' inc' : '')}>
+                <tr key={a.ano} className={(a.ano === r.payback ? 'sel' : '') + (p.incentivoIR?.ativo && a.aliquotaIr < p.ir - 1e-9 ? ' inc' : '') + (a.paradaCapex > 0 || a.paradaDespesa > 0 ? ' par' : '')}>
                   <td>{a.ano} <span className="note">({p.anoBase + a.ano - 1})</span></td><td>{a.fase === 'obra' ? 'Obra' : a.fase === 'transicao' ? `Transição (${nf(a.fracaoOperacao * 100, 0)}% em operação)` : 'Operação'}</td>
-                  <td className="num">{m(a.receita + a.economia)}</td><td className="num">{m(-a.opex)}</td><td className="num">{m(a.ebitda)}</td>
-                  <td className="num">{m(a.depreciacao)}</td>{p.incentivoIR?.ativo && <td className="num">{a.fase === 'obra' ? '' : nf(a.aliquotaIr * 100, a.aliquotaIr < p.ir - 1e-9 ? 2 : 1) + '%'}</td>}<td className="num">{m(-a.ir)}</td><td className="num">{m(-a.capex)}</td>
+                  <td className="num">{m(a.receita + a.economia)}</td><td className="num">{m(-a.opex)}{a.paradaDespesa > 0 && <> <span className="pill p-warn" style={{ fontSize: 10.5 }} title="Parada de manutenção como despesa"><i />parada</span></>}</td><td className="num">{m(a.ebitda)}</td>
+                  <td className="num">{m(a.depreciacao)}</td>{p.incentivoIR?.ativo && <td className="num">{a.fase === 'obra' ? '' : nf(a.aliquotaIr * 100, a.aliquotaIr < p.ir - 1e-9 ? 2 : 1) + '%'}</td>}<td className="num">{m(-a.ir)}</td><td className="num">{m(-a.capex)}{a.paradaCapex > 0 && <> <span className="pill p-warn" style={{ fontSize: 10.5 }} title="Parada de manutenção como CapEx de sustentação"><i />parada</span></>}</td>
                   <td className={'num' + (a.caixa < 0 ? ' neg' : '')}><b>{m(a.caixa)}</b></td><td className="num">{m(a.acumulado)}</td><td className="num">{m(a.acumuladoDescontado)}</td>
                 </tr>
               ))}

@@ -4,7 +4,7 @@
  */
 import type ExcelJS from 'exceljs';
 import { nomeOrigem } from './maturidade';
-import { calcularEstudo, cenario, tornado, valorLinha, type EntradaEstudo, type LinhaEstudo, type Premissas, type ResultadoEstudo, type TipoEstudo } from './viabilidade';
+import { anosDaParada, calcularEstudo, cenario, tornado, valorLinha, type EntradaEstudo, type LinhaEstudo, type Premissas, type ResultadoEstudo, type TipoEstudo } from './viabilidade';
 
 export interface DadosEstudo {
   empresa: string; cliente: string; projeto: string; nome: string; tipo: TipoEstudo;
@@ -30,6 +30,16 @@ export function textoIncentivo(p: Premissas, r: ResultadoEstudo): string {
   if (!i.ativo) return 'desligado (alíquota cheia em todos os anos)';
   const quando = i.inicio === 'operacao' ? '1º ano de operação' : i.inicio === 'lucro' ? '1º ano com lucro tributável' : `ano ${i.anoInicio}`;
   return `redução de ${pc(i.reducao, 0)} sobre ${pc(i.parcela, 0)} da alíquota, por ${i.anos} anos (início: ${quando}); alíquota ${pc(efet, 2)} nos anos ${r.incentivo ? `${r.incentivo.inicio} a ${r.incentivo.fim}` : '(nenhum)'}`;
+}
+
+/** Uma linha de texto com as paradas recorrentes do estudo (para a aba Premissas do Excel). */
+export function textoParadas(e: EntradaEstudo, p: Premissas): string {
+  const ps = e.capex.paradas ?? [];
+  if (!ps.length) return 'nenhuma';
+  return ps.map(pa => {
+    const anos = anosDaParada(pa, p.anosObra, p.anosObra + p.anosOperacao);
+    return `${pa.descricao || 'Parada'}: ${anos.length} × R$ ${pa.valor.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} a cada ${pa.cada} ${pa.cada === 1 ? 'ano' : 'anos'}, ${pa.tratamento === 'despesa' ? 'despesa do ano' : 'CapEx de sustentação'}`;
+  }).join(' · ');
 }
 
 export const nomeArquivoEstudo = (nome: string) => `Viabilidade_${nome.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Estudo'}.xlsx`;
@@ -95,6 +105,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
     ['Taxa de desconto real (a.a.)', p.taxa], ['IR + CSLL', p.ir], ['Depreciação linear (anos)', p.depreciacaoAnos],
     ['Valor residual (% do CapEx)', p.valorResidual], ['Rampa de partida', p.rampa.map(x => `${Math.round(x * 100)}%`).join(' · ') || 'produção plena desde o início'],
     ['Incentivo fiscal sobre o IR', textoIncentivo(p, r)],
+    ['Paradas de manutenção recorrentes', textoParadas(e, p)],
   ], [null, null], [36, 30]);
   [7, 8, 10].forEach(i => { pr.getCell(i + 1, 2).numFmt = PCT; pr.getCell(i + 1, 2).alignment = { horizontal: 'right' }; });
 
@@ -107,8 +118,14 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
   lc += 1;
   lc = tabela(cx, lc + 1, ['Ano de obra', 'Ano', 'Desembolso (R$)'],
     r.anos.filter(a => a.fase !== 'operacao').map(a => [`Ano ${a.ano}`, p.anoBase + a.ano - 1, a.capex]), [null, null, BRL]);
+  let lr = lc + 2;
   if (e.capex.reinvestimentos.length)
-    tabela(cx, lc + 2, ['Reinvestimento (ano do projeto)', 'Descrição', 'Valor (R$)'], e.capex.reinvestimentos.map(x => [x.ano, x.descricao, x.valor]), [null, null, BRL]);
+    lr = tabela(cx, lr, ['Reinvestimento (ano do projeto)', 'Descrição', 'Valor (R$)'], e.capex.reinvestimentos.map(x => [x.ano, x.descricao, x.valor]), [null, null, BRL]) + 2;
+  const paradas = e.capex.paradas ?? [];
+  if (paradas.length)
+    tabela(cx, lr, ['Parada de manutenção recorrente', 'Tratamento', 'Valor por parada (R$)', 'A cada (anos)', 'Anos do projeto', 'Total (R$)'],
+      paradas.map(pa => { const anos = anosDaParada(pa, p.anosObra, p.anosObra + p.anosOperacao); return [pa.descricao || 'Parada de manutenção', pa.tratamento === 'despesa' ? 'Despesa do ano' : 'CapEx de sustentação', pa.valor, pa.cada, anos.join(', ') || 'nenhum', pa.valor * anos.length]; }),
+      [null, null, BRL, null, null, BRL]);
 
   // OpEx e Receitas/Economias
   const grade = (nome: string, secao: LinhaEstudo['secao']) => {
@@ -134,10 +151,10 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
   const fx = wb.addWorksheet('Fluxo de caixa', { views: [{ showGridLines: false, state: 'frozen', ySplit: 4 }] });
   cabecalho(fx, 'FLUXO DE CAIXA (valores reais, R$)', d, quando);
   tabela(fx, 4, ['Ano', 'Calendário', 'Fase', d.tipo === 'economia' ? 'Economia' : 'Receita líquida', 'OpEx', 'EBITDA', 'Depreciação', 'IR+CSLL', 'Alíquota IR', 'CapEx',
-    'Caixa do ano', 'Acumulado', 'Descontado', 'Acumulado descontado'],
+    'Caixa do ano', 'Acumulado', 'Descontado', 'Acumulado descontado', 'Parada de manutenção'],
   r.anos.map(a => [a.ano, p.anoBase + a.ano - 1, a.fase === 'obra' ? 'Obra' : a.fase === 'transicao' ? 'Transição' : 'Operação', a.receita + a.economia, -a.opex, a.ebitda, a.depreciacao, -a.ir, a.aliquotaIr, -a.capex,
-    a.caixa, a.acumulado, a.descontado, a.acumuladoDescontado]),
-  [null, null, null, BRL, BRL, BRL, BRL, BRL, PCT, BRL, BRL, BRL, BRL, BRL], [7, 11, 11, 18, 18, 18, 16, 16, 12, 18, 18, 18, 18, 20]);
+    a.caixa, a.acumulado, a.descontado, a.acumuladoDescontado, -(a.paradaCapex + a.paradaDespesa)]),
+  [null, null, null, BRL, BRL, BRL, BRL, BRL, PCT, BRL, BRL, BRL, BRL, BRL, BRL], [7, 11, 11, 18, 18, 18, 16, 16, 12, 18, 18, 18, 18, 20, 20]);
   r.anos.forEach((a, i) => { const c = fx.getCell(5 + i, 11); c.font = { name: F, size: 10, bold: true, color: { argb: a.caixa < 0 ? COR.ruim : COR.tinta } }; });
 
   // Sensibilidade

@@ -8,8 +8,8 @@ import type { LinhaEstudo } from '../dominio/viabilidade';
  * Quadro executivo de custo por tonelada (ou outra unidade): o OpEx de ano cheio do estudo por grupo de custo e por área.
  * Usa as linhas de OpEx do estudo (orçamentos marcados + OpEx adicional), sem rampa nem reajuste.
  */
-export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onProducao }: {
-  linhas: LinhaEstudo[]; cambio: Record<string, number | null>; producao: number; unidade: string; editavel: boolean;
+export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onProducao, paradaDespesaAnual = 0 }: {
+  paradaDespesaAnual?: number; linhas: LinhaEstudo[]; cambio: Record<string, number | null>; producao: number; unidade: string; editavel: boolean;
   onProducao: (producao: number, unidade: string) => void;
 }) {
   const q = useMemo(() => quadroCusto(linhas, cambio), [linhas, cambio]);
@@ -85,6 +85,7 @@ export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onPro
             {!!q.destino.length && linhaTotal('CUSTO ATÉ O DESTINO', 'com logística e SG&A', q.ateODestino)}
           </tbody>
         </table>
+        {paradaDespesaAnual > 0 && <span className="note"><b>Paradas de manutenção (despesa):</b> {simb} {mi(paradaDespesaAnual)} mi por ano em média nos anos de operação, fora do custo industrial acima (a parada não acontece todo ano).</span>}
         <span className="note">Cada grupo soma as linhas de OpEx do estudo (orçamentos marcados + OpEx adicional) com aquele grupo.
           {q.semGrupo > 0 && <> <b>{simb} {mi(q.semGrupo)} mi</b> estão em linhas sem grupo.</>}</span>
       </section>

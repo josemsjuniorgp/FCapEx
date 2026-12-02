@@ -159,6 +159,14 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   Premissas (com a faixa dos anos) e no card "Incentivo fiscal sobre o IR" de Resultados (com × sem: VPL, TIR, payback, IR pago); desligado, o estudo usa a
   alíquota cheia e o card continua mostrando o que o benefício valeria. O fluxo ano a ano ganha "Alíq. IR" e destaca os anos do incentivo; o Excel ganha a coluna
   "Alíquota IR" e uma linha em Premissas. Tornado e cenários seguem o incentivo.
+- **Parada de manutenção recorrente** (`capex.paradas`, sem migração: jsonb do estudo; `src/telas/Reinvestimentos.tsx`, `ParadasResultados.tsx`; motor em `calcularEstudo`):
+  `{id, descricao, valor, primeiro, cada, ate (0 = fim), base: 'projeto'|'operacao', tratamento: 'capex'|'despesa'}`; `anosDaParada()` expande os anos do projeto
+  (base 'operacao': 1 = 1º ano de operação, acompanha a obra; cortada no fim do horizonte). **CapEx de sustentação** vira reinvestimento (entra no caixa, deprecia
+  por `depreciacaoAnos` a partir do ano seguinte, segue o ajuste de CapEx do tornado/cenários); **despesa do ano** soma ao OpEx do ano (reduz o IR no mesmo ano,
+  segue o ajuste de OpEx fixo) mas **não** entra em `opexAnoCheio`. Cada ano traz `paradaCapex`/`paradaDespesa`. Aba CapEx: card "Reinvestimentos" de largura total
+  (lista unificada, formulário Pontual/Recorrente com prévia e faixa dos anos, Editar/Excluir). Resultados: card "Paradas de manutenção" (sem × CapEx × despesa; com
+  tratamentos misturados aparece "Como configurado"), anos destacados no fluxo e nota "Paradas de manutenção (despesa)" no quadro de custo (média por ano de operação,
+  fora do custo industrial). Excel: tabela de paradas na aba CapEx, linha em Premissas e coluna "Parada de manutenção" no fluxo. Valor fixo em moeda de hoje (sem reajuste).
 - **Excel do estudo:** Resumo · Premissas · CapEx · OpEx · Receitas/Economias · Fluxo de caixa · Sensibilidade.
 - Próximo: relatório em PDF.
 
