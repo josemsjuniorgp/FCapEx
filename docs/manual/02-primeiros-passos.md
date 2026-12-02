@@ -1,0 +1,153 @@
+# 2. Primeiros passos
+
+> **Capítulo-piloto.** Estilo e profundidade para aprovação. As imagens são geradas pelo roteiro `e2e/manual.cjs` (`npm run test:e2e -- manual`) e se atualizam quando a tela mudar.
+
+**Para que serve:** criar a sua conta, entrar no sistema, cadastrar a sua empresa e se orientar na tela inicial.
+**Quem faz:** qualquer pessoa. Quem cadastra a empresa vira o **Administrador** dela.
+**Quanto tempo leva:** poucos minutos.
+**Depois deste capítulo:** você estará dentro do FCapEx, com a empresa criada, pronto para convidar a equipe ([capítulo 3](03-equipe-e-permissoes.md)) e criar o primeiro cliente e projeto ([capítulo 4](04-clientes-e-projetos.md)).
+
+---
+
+## Antes de começar
+
+Você só precisa de:
+
+- um **e-mail** que você consiga abrir agora (o sistema envia um link de confirmação);
+- um navegador atualizado (Chrome, Edge, Firefox ou Safari);
+- o nome da sua **empresa**, como você quer que apareça no sistema.
+
+> **Se você foi convidado por um colega,** não precisa criar a conta por aqui: o convite chega por e-mail e você só cria a senha. Veja o [capítulo 3](03-equipe-e-permissoes.md).
+
+---
+
+## 1. Criar a conta
+
+1. Abra **www.fcapex.com.br**. Você verá a tela **Entrar**.
+
+   ![Tela de entrada](img/02-01-entrar.png)
+
+2. Clique em **Não tem conta? Criar conta**.
+3. Preencha o **E-mail** e a **Senha**.
+4. Marque **Li e aceito os Termos de Uso e a Política de Privacidade**. Os dois nomes são links: você pode abri-los para ler antes de aceitar. Sem essa marcação o sistema **não cria a conta**.
+5. Clique em **Criar conta**.
+
+   ![Formulário de criar conta, com a mensagem de conta criada](img/02-03-conta-criada.png)
+
+6. O sistema avisa: *"Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre."*
+
+> **Sobre a senha.** Ao criar a conta, o sistema aceita senhas de **6 caracteres ou mais**. Use uma senha mais longa, com pelo menos **8 caracteres**: é o mínimo que o sistema exige quando você redefine a senha ou cria a senha por convite (seções 3 e 5).
+
+---
+
+## 2. Confirmar o e-mail
+
+Procure na sua caixa de entrada a mensagem **Confirme seu e-mail**, enviada pelo FCapEx.
+
+![E-mail de confirmação](img/02-04-email-confirmacao.png)
+
+1. Clique no botão **Confirmar e-mail**.
+2. Você volta ao FCapEx. Agora é só **entrar** com o e-mail e a senha que cadastrou.
+
+**Não achou o e-mail?**
+
+- Olhe a pasta de **spam** ou **lixo eletrônico**.
+- Espere alguns minutos e atualize a caixa de entrada.
+- Confira se digitou o e-mail certo. Se errou, crie a conta de novo com o e-mail correto.
+
+> Se você não criou nenhuma conta e recebeu esse e-mail, pode ignorá-lo: nada acontece sem o clique no botão.
+
+---
+
+## 3. Entrar e sair
+
+- **Entrar:** na tela inicial, informe e-mail e senha e clique em **Entrar**. Se algum estiver errado, o sistema responde *"E-mail ou senha incorretos."*
+- **Sair:** use o botão **Sair** no cartão da sua conta, no canto inferior esquerdo (veja a seção 6).
+
+### Esqueci minha senha
+
+1. Na tela **Entrar**, clique em **Esqueci minha senha**.
+2. Informe o e-mail da sua conta e clique em **Enviar link**.
+
+   ![Tela de esqueci minha senha](img/02-05-esqueci-senha.png)
+
+3. O sistema responde sempre com a mesma mensagem, exista a conta ou não: *"Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha. Confira sua caixa de entrada e o spam."* Isso protege a privacidade de quem tem conta.
+4. Abra o e-mail, clique no link e escolha a **nova senha**. Ela precisa ter **pelo menos 8 caracteres**, e você a digita duas vezes (**Nova senha** e **Repita a senha**). Se as duas não forem iguais, o sistema avisa: *"As duas senhas não são iguais."*
+5. Clique em **Salvar nova senha**.
+
+---
+
+## 4. Cadastrar a sua empresa
+
+Na primeira vez que você entra, o sistema pede o cadastro da empresa.
+
+![Tela de cadastro da empresa](img/02-06-criar-empresa.png)
+
+1. Em **Nova empresa**, digite o nome da empresa.
+2. Clique em **Criar**.
+
+Pronto: a empresa existe e **você é o Administrador** dela. Tudo o que você criar (clientes, projetos, Mapas de Preços, estudos) fica dentro dessa empresa e só é visto por quem for convidado para ela.
+
+> **Você pode participar de mais de uma empresa** (por exemplo, a sua e a de um cliente que o convidou). Nesse caso, depois de entrar aparece a tela **Escolha a empresa**, com a lista e o seu papel em cada uma. Para trocar de empresa depois, use **Trocar empresa** no cartão da conta.
+
+---
+
+## 5. Conhecer a tela
+
+Depois de criar a empresa você chega à tela de **Projetos**, ainda vazia.
+
+![Tela inicial do sistema](img/02-07-tela-inicial.png)
+
+### Menu lateral
+
+![Menu lateral](img/02-08-menu-lateral.png)
+
+| Item | Para que serve | Capítulos |
+|---|---|---|
+| **Projetos** | Clientes e projetos. É a tela de trabalho: cada projeto tem o seu CapEx, OpEx, cronograma e estudos. | 4 a 21 |
+| **Biblioteca** | Guarda os arquivos de PQ (planilhas de quantidades) que você envia para importar nos Mapas de Preços. | 6 |
+| **Carteira de Investimentos** | Compara os estudos de todos os projetos e mostra o que cabe no orçamento de investimento. | 20 |
+| **Equipe** | Quem faz parte da empresa e o papel de cada um. | 3 |
+
+### Cartão da conta (canto inferior esquerdo)
+
+- **Nome da empresa** e o seu **papel** nela (Administrador, Orçamentista, Revisor ou Somente leitura).
+- O **e-mail** da sua conta.
+- **Sair**.
+- **Trocar empresa** (aparece só se você participa de mais de uma).
+- Links para os **Termos de Uso** e a **Política de Privacidade**.
+
+> **Primeiro passo no sistema.** Na tela de Projetos, o sistema orienta: *"Crie o primeiro cliente no botão + Novo cliente, à esquerda."* É exatamente o que fazemos no [capítulo 4](04-clientes-e-projetos.md).
+
+---
+
+## 6. Termos de Uso e Política de Privacidade
+
+Os dois documentos são **páginas públicas** (abertas sem login), acessíveis na tela de entrada e no rodapé do cartão da conta.
+
+![Página dos Termos de Uso](img/02-09-termos.png)
+
+Ao criar a conta, o seu aceite fica **registrado** junto com a versão dos Termos vigente naquele momento.
+
+---
+
+## O que observar
+
+- **Confirmou o e-mail e mesmo assim não entra?** Confira se está usando a mesma senha que cadastrou. Se não lembrar, use **Esqueci minha senha**.
+- **A empresa é o limite de tudo.** Dados de uma empresa nunca aparecem em outra. Por isso, se você trabalha para dois clientes diferentes, o ideal é uma empresa para cada.
+- **Quem cria a empresa é o Administrador.** Só o Administrador convida e remove pessoas, cria clientes e altera câmbio, tributos e fretes (os BDIs também podem ser alterados pelo Orçamentista). Os detalhes estão no [capítulo 3](03-equipe-e-permissoes.md).
+
+## Erros comuns
+
+| O que aparece | O que significa | O que fazer |
+|---|---|---|
+| A conta não é criada ao clicar em **Criar conta** | A caixa de aceite dos Termos não foi marcada | Marque **Li e aceito os Termos de Uso e a Política de Privacidade** |
+| *"E-mail ou senha incorretos."* | Algum dos dois está errado, ou o e-mail ainda não foi confirmado | Confira os dois; confirme o e-mail pelo link; use **Esqueci minha senha** se preciso |
+| *"A senha precisa ter pelo menos 8 caracteres."* | Na tela de nova senha, a senha é curta demais | Escolha uma senha com 8 caracteres ou mais |
+| *"As duas senhas não são iguais."* | Os dois campos de senha diferem | Digite a senha de novo, com atenção |
+| Não chega o e-mail de confirmação ou de nova senha | Foi para o spam, ou o e-mail foi digitado errado | Veja o spam, espere alguns minutos, confira o e-mail digitado |
+
+## Veja também
+
+- Próximo capítulo: [3. Equipe e permissões](03-equipe-e-permissoes.md).
+- No curso: **Módulo 0** (como usar o curso e nivelamento).
