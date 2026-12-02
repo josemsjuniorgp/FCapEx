@@ -4,6 +4,7 @@ import { parseNum } from '../dominio/normalizacao';
 import { ORIGENS } from '../dominio/maturidade';
 import { problemaLinha, type LinhaEstudo, type Premissas, type Secao } from '../dominio/viabilidade';
 import type { Moeda } from '../dados/api';
+import { sugestoes } from '../dominio/opexCusto';
 
 const ROTULO: Record<Secao, { desc: string; valor: string; vazio: string }> = {
   opex: { desc: 'Descrição do custo', valor: 'Custo anual base (R$)', vazio: 'Nenhum custo de operação ainda. Use "Inserir linha".' },
@@ -31,8 +32,10 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
   const total = linhas.reduce((s, l) => s + (valorBase(l, cambio) ?? 0), 0);
   const fixo = linhas.filter(l => l.comportamento === 'fixo').reduce((s, l) => s + (valorBase(l, cambio) ?? 0), 0);
   let n = 0;
-  // larguras (px): Nº, Item, Descrição, Fixo/Var, Unid, Qtd, Preço, Moeda, [Dedução], Início, Fim, Reajuste, Origem, Valor, [Ações]
-  const larguras = [46, 50, 220, 108, 66, 150, 112, 72, ...(secao === 'receita' ? [130] : []), 80, 80, 130, 150, 200, ...(editavel ? [84] : [])];
+  const opex = secao === 'opex';
+  const sug = sugestoes(linhas);
+  // larguras (px): Nº, Item, Descrição, [Grupo, Área], Fixo/Var, Unid, Qtd, Preço, Moeda, [Dedução], Início, Fim, Reajuste, Origem, Valor, [Ações]
+  const larguras = [46, 50, 220, ...(opex ? [200, 150] : []), 108, 66, 150, 112, 72, ...(secao === 'receita' ? [130] : []), 80, 80, 130, 150, 200, ...(editavel ? [84] : [])];
   return (
     <div className="estudo-grade">
       {editavel && (
@@ -48,11 +51,11 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
           <colgroup>{larguras.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
           <thead>
             <tr className="g">
-              <th colSpan={3}>Identificação</th><th colSpan={secao === 'receita' ? 6 : 5}>Valor</th><th colSpan={3}>Período e reajuste</th>
+              <th colSpan={opex ? 5 : 3}>Identificação</th><th colSpan={secao === 'receita' ? 6 : 5}>Valor</th><th colSpan={3}>Período e reajuste</th>
               <th>Cotação</th><th>Resultado</th>{editavel && <th />}
             </tr>
             <tr className="h">
-              <th>Nº</th><th>Item</th><th>{r.desc}</th><th>Fixo / Variável</th><th>Unid</th><th>Quantidade por ano</th><th>Preço unit.</th><th>Moeda</th>
+              <th>Nº</th><th>Item</th><th>{r.desc}</th>{opex && <><th title="Grupo de custo: alimenta o quadro de custo por tonelada">Grupo de custo</th><th title="Área do processo">Área</th></>}<th>Fixo / Variável</th><th>Unid</th><th>Quantidade por ano</th><th>Preço unit.</th><th>Moeda</th>
               {secao === 'receita' && <th title="Impostos e deduções sobre a venda (PIS, COFINS, ICMS…)">Dedução s/ venda</th>}
               <th>Ano inicial</th><th>Ano final</th><th title="Quanto sobe acima da inflação, por ano">Reajuste real a.a.</th>
               <th>Origem do preço</th><th>{r.valor}</th>{editavel && <th />}
@@ -69,7 +72,7 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
                   <td className="centro">{n}</td>
                   <td className="in-c centro">{editavel ? <Texto valor={l.item} onSalvar={x => salvar({ item: x })} /> : l.item}</td>
                   <td className="in-c">{editavel ? <Texto valor={l.descricao} onSalvar={x => salvar({ descricao: x })} /> : l.descricao}</td>
-                  <td colSpan={secao === 'receita' ? 11 : 10} />
+                  <td colSpan={(secao === 'receita' ? 11 : 10) + (opex ? 2 : 0)} />
                   {editavel && <Acoes id={l.id} apagar={apagar} setApagar={setApagar} onExcluir={onExcluir} />}
                 </tr>
               );
@@ -78,6 +81,8 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
                   <td className="centro mono">{n}</td>
                   <td className="in-c centro">{editavel ? <Texto valor={l.item} onSalvar={x => salvar({ item: x })} /> : l.item}</td>
                   <td className={'in-c' + (!l.descricao ? ' miss' : '')}>{editavel ? <Texto valor={l.descricao} onSalvar={x => salvar({ descricao: x })} /> : l.descricao}</td>
+                  {opex && <><td className="in-c">{l.montador ? <span className="pill p-info" title="Gerada pelo montador de mão de obra"><i />{l.grupo}</span> : <Sugestao valor={l.grupo ?? ''} lista={sug.grupos} editavel={editavel} rotulo="Grupo de custo" onSalvar={x => salvar({ grupo: x })} />}</td>
+                  <td className="in-c">{l.montador ? (l.area ?? '') : <Sugestao valor={l.area ?? ''} lista={sug.areas} editavel={editavel} rotulo="Área" onSalvar={x => salvar({ area: x })} />}</td></>}
                   <td className="in-c">{editavel
                     ? <select value={l.comportamento} aria-label="Fixo ou variável" onChange={e => salvar({ comportamento: e.target.value as LinhaEstudo['comportamento'] })}>
                         <option value="fixo">Fixo</option><option value="variavel">Variável</option></select>
@@ -106,7 +111,7 @@ export function GradeEstudo({ secao, linhas, premissas, moedas, cambio, editavel
             {!!linhas.length && (
               <tr className="estudo-total">
                 <td /><td /><td>TOTAL (ano base)</td>
-                <td colSpan={secao === 'receita' ? 10 : 9} className="note">
+                <td colSpan={(secao === 'receita' ? 10 : 9) + (opex ? 2 : 0)} className="note">
                   {secao === 'opex' ? `Fixo R$ ${nf(fixo, 2)} · Variável R$ ${nf(total - fixo, 2)}` : ''}
                   {' '}Valores sem rampa nem reajuste; o ano a ano está em Resultados.</td>
                 <td className="num">{nf(total, 2)}</td>{editavel && <td />}
@@ -136,6 +141,22 @@ function Texto({ valor, onSalvar }: { valor: string; onSalvar: (v: string) => vo
   useEffect(() => setV(valor), [valor]);
   return <input value={v} onChange={e => setV(e.target.value)} onBlur={() => { if (v !== valor) onSalvar(v.trim()); }}
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); if (e.key === 'Escape') { setV(valor); (e.target as HTMLElement).blur(); } }} />;
+}
+
+/** Texto com sugestões (lista padrão + valores já usados); grava ao sair. */
+function Sugestao({ valor, lista, editavel, rotulo, onSalvar }: { valor: string; lista: string[]; editavel: boolean; rotulo: string; onSalvar: (v: string) => void }) {
+  const [v, setV] = useState(valor);
+  useEffect(() => setV(valor), [valor]);
+  const id = `sug-${rotulo.replace(/\W+/g, '')}`;
+  if (!editavel) return <span style={{ display: 'block', padding: '0 8px' }}>{valor}</span>;
+  return (
+    <>
+      <input list={id} value={v} aria-label={rotulo} maxLength={80} placeholder="escolher" onChange={e => setV(e.target.value)}
+        onBlur={() => { if (v.trim() !== valor) onSalvar(v.trim()); }}
+        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); if (e.key === 'Escape') { setV(valor); (e.target as HTMLElement).blur(); } }} />
+      <datalist id={id}>{lista.map(x => <option key={x} value={x} />)}</datalist>
+    </>
+  );
 }
 
 /** Número (ou % quando pct) que grava ao sair; vazio = null. */

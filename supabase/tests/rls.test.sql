@@ -444,3 +444,28 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000ff');
 select pg_temp.confere((select count(*) from public.carteiras) = 0, 'estranho não vê a carteira');
 select pg_temp.deve_falhar(format($q$insert into public.carteiras (empresa_id) values (%L)$q$, (select v from ids where k='A')), 'estranho gravar carteira de outra empresa');
 reset role;
+
+-- 26) OpEx por grupo/área e montador: orçamentista grava; valores inválidos são barrados; leitura e estranho não gravam
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into public.opex_orcamentos (id, empresa_id, projeto_id, nome, montador)
+  values ('cccccccc-0000-0000-0000-000000000001', (select v from ids where k='A'), (select v from ids where k='projA'), 'Mão de obra', '{"tipo": "mao_de_obra", "cargos": []}');
+insert into public.opex_linhas (empresa_id, orcamento_id, descricao, grupo, area, montador, quantidade, preco)
+  values ((select v from ids where k='A'), 'cccccccc-0000-0000-0000-000000000001', 'Mão de obra própria · Planta', 'Mão de obra própria', 'Planta', 'mo_proprio', 1, 1000000);
+select pg_temp.confere((select count(*) from public.opex_linhas where grupo = 'Mão de obra própria' and area = 'Planta' and montador = 'mo_proprio') = 1, 'orçamentista grava linha com grupo, área e montador');
+select pg_temp.confere((select montador->>'tipo' from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000001') = 'mao_de_obra', 'orçamento guarda a configuração do montador');
+select pg_temp.deve_falhar(format($q$insert into public.opex_linhas (empresa_id, orcamento_id, montador) values (%L, 'cccccccc-0000-0000-0000-000000000001', 'inventado')$q$, (select v from ids where k='A')), 'montador de linha inválido');
+select pg_temp.deve_falhar(format($q$insert into public.opex_linhas (empresa_id, orcamento_id, grupo) values (%L, 'cccccccc-0000-0000-0000-000000000001', repeat('x', 81))$q$, (select v from ids where k='A')), 'grupo grande demais');
+select pg_temp.deve_falhar($q$update public.opex_orcamentos set montador = '[1,2]' where id = 'cccccccc-0000-0000-0000-000000000001'$q$, 'montador que não é objeto');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.confere((select count(*) from public.opex_linhas where grupo <> '') = 1, 'leitura vê grupo e área');
+update public.opex_linhas set grupo = 'hack';
+update public.opex_orcamentos set montador = '{}';
+reset role;
+select pg_temp.confere((select count(*) from public.opex_linhas where grupo = 'hack') = 0 and (select montador->>'tipo' from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000001') = 'mao_de_obra', 'leitura não altera grupo nem montador');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ff');
+select pg_temp.confere((select count(*) from public.opex_linhas where grupo <> '') = 0, 'estranho não vê grupo e área do OpEx');
+reset role;
+delete from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000001';
+select pg_temp.confere((select count(*) from public.opex_linhas where montador = 'mo_proprio') = 0, 'excluir o orçamento apaga as linhas do montador');
+

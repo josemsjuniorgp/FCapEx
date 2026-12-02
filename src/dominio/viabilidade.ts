@@ -25,6 +25,8 @@ export interface Premissas {
   depreciacaoAnos: number;   // depreciação linear
   valorResidual: number;     // fração do CapEx recuperada no último ano
   rampa: number[];           // fração da capacidade nos primeiros anos de operação (ex.: [0,7; 0,9])
+  producaoRef?: number;      // produção anual de referência, para o custo por tonelada (0 = não informada)
+  unidadeProducao?: string;  // unidade da produção de referência (padrão: t)
   cenarios: { pessimista: AjusteCenario; otimista: AjusteCenario };
 }
 
@@ -62,6 +64,9 @@ export interface LinhaEstudo {
   reajuste: number;          // real a.a.
   deducao: number;           // receitas: impostos sobre a venda (fração)
   origem: string;
+  grupo?: string;            // OpEx: grupo de custo (combustíveis, mão de obra própria…)
+  area?: string;             // OpEx: área do processo
+  montador?: string;         // OpEx de orçamento: '' = digitada; 'mo_proprio' / 'mo_terceiro' = gerada pelo montador de mão de obra
 }
 
 export const AJUSTE_NEUTRO: AjusteCenario = { preco: 0, volume: 0, capex: 0, opex: 0 };
@@ -89,6 +94,8 @@ export function normalizarPremissas(p: Partial<Premissas> | null | undefined): P
     depreciacaoAnos: Math.max(1, Math.round(num(q.depreciacaoAnos, PREMISSAS_PADRAO.depreciacaoAnos))),
     valorResidual: num(q.valorResidual, PREMISSAS_PADRAO.valorResidual),
     rampa: Array.isArray(q.rampa) ? q.rampa.map(x => num(x, 1)) : [],
+    producaoRef: Math.max(0, num(q.producaoRef, 0)),
+    unidadeProducao: typeof q.unidadeProducao === 'string' && q.unidadeProducao.trim() ? q.unidadeProducao.trim().slice(0, 12) : 't',
     cenarios: {
       pessimista: aj(q.cenarios?.pessimista, PREMISSAS_PADRAO.cenarios.pessimista),
       otimista: aj(q.cenarios?.otimista, PREMISSAS_PADRAO.cenarios.otimista),

@@ -4,6 +4,7 @@ import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { DepCrono, ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
+import { normalizarMontador, type MontadorMO } from '../dominio/maoDeObra';
 
 export type Papel = 'admin' | 'orcamentista' | 'revisor' | 'leitura';
 export const NOME_PAPEL: Record<Papel, string> = {
@@ -328,22 +329,23 @@ export const excluirEstudo = async (id: string) => ok(await supabase.from('estud
 interface LinhaDb {
   id: string; secao: Secao; posicao: number; titulo: boolean; item: string; descricao: string; comportamento: 'fixo' | 'variavel';
   unidade: string; quantidade: number | null; preco: number | null; moeda: string; ano_inicio: number | null; ano_fim: number | null;
-  reajuste: number; deducao: number; origem: string;
+  reajuste: number; deducao: number; origem: string; grupo?: string; area?: string; montador?: string;
 }
 const linhaDoBanco = (r: LinhaDb): LinhaEstudo => ({
   id: r.id, secao: r.secao, posicao: Number(r.posicao), titulo: r.titulo, item: r.item, descricao: r.descricao,
   comportamento: r.comportamento, unidade: r.unidade, quantidade: num(r.quantidade), preco: num(r.preco), moeda: r.moeda,
   anoInicio: r.ano_inicio, anoFim: r.ano_fim, reajuste: Number(r.reajuste), deducao: Number(r.deducao), origem: r.origem,
+  grupo: r.grupo ?? '', area: r.area ?? '', montador: r.montador ?? '',
 });
 const MAPA_LINHA: Record<string, string> = {
   secao: 'secao', posicao: 'posicao', titulo: 'titulo', item: 'item', descricao: 'descricao', comportamento: 'comportamento',
   unidade: 'unidade', quantidade: 'quantidade', preco: 'preco', moeda: 'moeda', anoInicio: 'ano_inicio', anoFim: 'ano_fim',
-  reajuste: 'reajuste', deducao: 'deducao', origem: 'origem',
+  reajuste: 'reajuste', deducao: 'deducao', origem: 'origem', grupo: 'grupo', area: 'area',
 };
 const linhaParaBanco = (c: Partial<LinhaEstudo>) => {
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(c)) if (MAPA_LINHA[k]) o[MAPA_LINHA[k]] = v;
-  for (const k of ['item', 'descricao', 'unidade', 'origem']) if (k in o && (o[k] === null || o[k] === undefined)) o[k] = '';
+  for (const k of ['item', 'descricao', 'unidade', 'origem', 'grupo', 'area']) if (k in o && (o[k] === null || o[k] === undefined)) o[k] = '';
   for (const k of ['reajuste', 'deducao']) if (k in o && (o[k] === null || o[k] === undefined)) o[k] = 0;
   return o;
 };
@@ -358,11 +360,14 @@ export const atualizarLinhaEstudo = async (id: string, c: Partial<LinhaEstudo>) 
 export const excluirLinhasEstudo = async (ids: string[]) => ok(await supabase.from('estudo_linhas').delete().in('id', ids));
 
 // ------------------------------------------------------------------ orçamentos de OpEx do projeto
-export interface OrcamentoOpex { id: string; projeto_id: string; nome: string }
+export interface OrcamentoOpex { id: string; projeto_id: string; nome: string; montador: MontadorMO | null }
 export const listarOrcamentosOpex = async (emp: string) =>
-  ok(await supabase.from('opex_orcamentos').select('id, projeto_id, nome').eq('empresa_id', emp).order('criado_em')) as OrcamentoOpex[];
-export const criarOrcamentoOpex = async (emp: string, projeto_id: string, nome: string) =>
-  (ok(await supabase.from('opex_orcamentos').insert({ empresa_id: emp, projeto_id, nome: nome.trim() }).select('id').single()) as { id: string }).id;
+  (ok(await supabase.from('opex_orcamentos').select('id, projeto_id, nome, montador').eq('empresa_id', emp).order('criado_em')) as
+    { id: string; projeto_id: string; nome: string; montador: unknown }[]).map(o => ({ ...o, montador: normalizarMontador(o.montador) })) as OrcamentoOpex[];
+/** Cria um orçamento de OpEx; com `montador`, ele nasce gerenciado pelo montador (ex.: mão de obra). */
+export const criarOrcamentoOpex = async (emp: string, projeto_id: string, nome: string, montador: MontadorMO | null = null) =>
+  (ok(await supabase.from('opex_orcamentos').insert({ empresa_id: emp, projeto_id, nome: nome.trim(), montador }).select('id').single()) as { id: string }).id;
+export const salvarMontadorOpex = async (id: string, montador: MontadorMO) => ok(await supabase.from('opex_orcamentos').update({ montador }).eq('id', id));
 export const renomearOrcamentoOpex = async (id: string, nome: string) => ok(await supabase.from('opex_orcamentos').update({ nome: nome.trim() }).eq('id', id));
 export const excluirOrcamentoOpex = async (id: string) => ok(await supabase.from('opex_orcamentos').delete().eq('id', id));
 /** Linhas de um ou mais orçamentos de OpEx (todas com secao 'opex', para usar a mesma grade e o mesmo cálculo do estudo). */
@@ -373,13 +378,22 @@ export async function listarLinhasOpex(orcamentos: string[]): Promise<Record<str
   for (const l of r) por[l.orcamento_id]?.push(linhaDoBanco({ ...l, secao: 'opex', deducao: 0 }));
   return por;
 }
-const linhaOpexParaBanco = (c: Partial<LinhaEstudo>) => { const o = linhaParaBanco(c); delete o.secao; delete o.deducao; return o; };
+const linhaOpexParaBanco = (c: Partial<LinhaEstudo>) => {
+  const o = linhaParaBanco(c); delete o.secao; delete o.deducao;
+  if ('montador' in c) o.montador = c.montador ?? '';
+  return o;
+};
 export async function inserirLinhasOpex(emp: string, orcamento: string, linhas: LinhaEstudo[]) {
   for (let i = 0; i < linhas.length; i += 500)
     ok(await supabase.from('opex_linhas').insert(linhas.slice(i, i + 500).map(l => ({ id: l.id, empresa_id: emp, orcamento_id: orcamento, ...linhaOpexParaBanco(l) }))));
 }
 export const atualizarLinhaOpex = async (id: string, c: Partial<LinhaEstudo>) => ok(await supabase.from('opex_linhas').update(linhaOpexParaBanco(c)).eq('id', id));
 export const excluirLinhasOpex = async (ids: string[]) => ok(await supabase.from('opex_linhas').delete().in('id', ids));
+/** Troca as linhas geradas pelo montador (as digitadas à mão, com montador vazio, ficam como estão). */
+export async function substituirLinhasDoMontador(emp: string, orcamento: string, linhas: LinhaEstudo[]) {
+  ok(await supabase.from('opex_linhas').delete().eq('orcamento_id', orcamento).neq('montador', ''));
+  await inserirLinhasOpex(emp, orcamento, linhas);
+}
 
 // ------------------------------------------------------------------ cronograma do projeto
 interface ItemCronoDb {

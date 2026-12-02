@@ -14,6 +14,7 @@ import {
   type AjusteCenario, type CapexEstudo, type LinhaEstudo, type OpexEstudo, type Premissas, type ResultadoEstudo, type Secao,
 } from '../dominio/viabilidade';
 import { GradeEstudo } from './GradeEstudo';
+import { QuadroCusto } from './QuadroCusto';
 import { comCronograma, entradaCompleta, entradaDoEstudo, resumoDoCronograma, totaisDosMapas } from './estudoDados';
 import { capexPorAnoCalendario, dataBrCompleta, somarDias, type ResumoCrono } from '../dominio/cronograma';
 
@@ -215,7 +216,9 @@ export function Estudo() {
         )}
         {aba === 'resultados' && <AbaResultados r={r} p={premissas} tipo={estudo.tipo} torn={tornado(entrada)} editavel={editavel} calendario={calendario}
           ligacao={vinculado && crono && projeto ? { partida: projeto.data_partida, dias: crono.totalDias, fracaoCrono: crono.fracaoTransicao, ativa: !!entrada.fracaoTransicao, vplOutro, capexTransicao: r.anos.find(a => a.fase === 'transicao')?.capex ?? null } : null}
-          onTransicao={usar => salvarCapex({ semTransicao: !usar })} />}
+          onTransicao={usar => salvarCapex({ semTransicao: !usar })}
+          quadro={<QuadroCusto linhas={[...linhas.filter(l => l.secao === 'opex'), ...linhasOrcSel]} cambio={parametros.cambio} producao={premissas.producaoRef ?? 0}
+            unidade={premissas.unidadeProducao ?? 't'} editavel={editavel} onProducao={(producaoRef, unidadeProducao) => salvarPremissas({ producaoRef, unidadeProducao })} />} />}
         {aba === 'risco' && (
           <AbaRisco base={r} entrada={entrada} p={premissas} editavel={editavel} nome={estudo.nome} outros={outros} totaisMapas={totaisMapas} crono={crono}
             onCenarios={c => salvarPremissas({ cenarios: c })} />
@@ -407,15 +410,16 @@ function AbaCapex({ c, p, vinculado, onDesvincular, mapas, totais, r, editavel, 
 
 interface LigacaoCrono { partida: string; dias: number; fracaoCrono: number; ativa: boolean; vplOutro: number | null; capexTransicao: number | null }
 
-function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTransicao }: {
+function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTransicao, quadro }: {
   r: ResultadoEstudo; p: Premissas; tipo: string; torn: ReturnType<typeof tornado>; editavel: boolean; calendario: Record<number, number>;
-  ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void;
+  ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void; quadro: React.ReactNode;
 }) {
   const m = (v: number) => (Math.abs(v) < 0.5 ? '' : nf(v / 1e6, 2));
   const anosCal = Object.keys(calendario).map(Number).sort((a, b) => a - b);
   const vplCom = ligacao ? (ligacao.ativa ? r.vpl : ligacao.vplOutro) : null, vplSem = ligacao ? (ligacao.ativa ? ligacao.vplOutro : r.vpl) : null;
   return (
     <div className="estudo-resultados resultados-coluna">
+      {quadro}
       {ligacao && <LinhaDoTempo l={ligacao} p={p} />}
       {ligacao && ligacao.fracaoCrono > 0 && vplCom !== null && vplSem !== null && (
         <section className="card estudo-bloco">

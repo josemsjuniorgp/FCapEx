@@ -35,7 +35,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await U.aba(p, 'OpEx');
     await p.getByRole('heading', { name: 'Orçamentos de OpEx do projeto' }).waitFor();
     await p.getByText('Nenhum orçamento de OpEx ainda.').waitFor();
-    await p.getByRole('button', { name: 'Novo orçamento de OpEx' }).click();
+    await p.getByRole('button', { name: 'Novo orçamento de OpEx' }).click(); await p.getByRole('menuitem', { name: /Em branco/ }).click();
     await p.getByLabel('Nome do orçamento de OpEx').fill('Operação e manutenção');
     await p.getByRole('button', { name: 'Criar orçamento' }).click();
     await p.getByRole('heading', { name: 'Operação e manutenção' }).waitFor();

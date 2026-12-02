@@ -60,6 +60,16 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   (`estudos.opex = {orcamentos: [ids]}`, como `capex.mapas`) e pode ter **OpEx adicional** próprio (`estudo_linhas`, seção opex).
   Estudo novo já usa todos os orçamentos do projeto. No cálculo, as linhas dos orçamentos somam-se às do estudo
   (`entradaDoEstudo(..., linhasOrcamentos)`); `opexAnualBase` dá o custo de ano cheio. Anos vazios = toda a operação do estudo.
+- **OpEx por grupo de custo e área** (`src/dominio/opexCusto.ts`): as linhas de OpEx (estudo e orçamento) têm **Grupo de custo** e **Área**
+  (texto livre com sugestões: `GRUPOS_CUSTO`, `AREAS_SUGERIDAS`; grupos "destino" = frete, portos, SG&A ficam fora do custo industrial).
+  `quadroCusto()` soma o OpEx de ano cheio por grupo (variável/fixo/destino) e por área. A aba **Resultados** do estudo abre com o
+  **quadro de custo por tonelada** (`src/telas/QuadroCusto.tsx`): produção de referência e unidade em `premissas.producaoRef`/`unidadeProducao`,
+  seletor R$/US$ (câmbio USD das Moedas), custo industrial e até o destino, % fixo/variável. Grupos com outra grafia só nas maiúsculas viram um.
+- **Montador de mão de obra** (`src/dominio/maoDeObra.ts`, `src/telas/MontadorMaoDeObra.tsx`): "Novo orçamento de OpEx ▾" escolhe Em branco ou
+  Mão de obra (Frota e Energia aparecem "em seguida"). A configuração fica em `opex_orcamentos.montador` (jsonb: parâmetros + cargos);
+  efetivo = base × (1 + férias + reserva) arredondado para cima só no regime de turno; custo = efetivo × salário × fator de encargos
+  (2,4 próprio / 3,2 terceiro) × 12. A cada alteração o montador **regrava as linhas** do orçamento (`opex_linhas.montador` = `mo_proprio`/
+  `mo_terceiro`; uma linha fixa por vínculo e área); linhas digitadas à mão (montador vazio) nunca são apagadas.
 - **Cronograma** (aba do projeto, `src/telas/Cronograma.tsx`; cálculo puro em `src/dominio/cronograma.ts`): EAP em lista ordenada
   (`cronograma_itens`: posicao, nivel 1–6, tipo pacote/atividade/marco; código 1, 1.1, 1.1.1 calculado; filhos = linhas seguintes de nível maior)
   e dependências **só Término → Início** com defasagem em dias (`cronograma_deps`; o banco barra ciclos, pacotes e itens de outro projeto).
@@ -219,7 +229,7 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 16 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 17 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
 Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, legal, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 
