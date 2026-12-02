@@ -137,7 +137,7 @@ export function Estudo() {
         </button>
         <div className="px-cab-txt">
           <nav className="trilha" aria-label="Trilha">
-            <Link to="/negocio">Modelo de Negócio</Link>
+            <Link to="/negocio">Carteira de Investimentos</Link>
             {cliente && <><span className="sep">›</span><span>{cliente.nome}</span></>}
             {projeto && <><span className="sep">›</span><Link to={`/projeto/${projeto.id}/negocio`} className="atual">{projeto.nome}</Link></>}
           </nav>

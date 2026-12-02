@@ -1,4 +1,4 @@
-// Carteira (menu Modelo de Negócio): ranking por índice de lucratividade, orçamento por ano-calendário, situação de cada estudo,
+// Carteira (menu Carteira de Investimentos): ranking por índice de lucratividade, orçamento por ano-calendário, situação de cada estudo,
 // sugestão da melhor combinação, decisões (forçar/excluir) salvas, taxa única, Excel e o estudo com IL e CapEx por ano-calendário.
 const { chromium } = require('playwright');
 const U = require('./util.cjs');
@@ -48,8 +48,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('button', { name: 'Criar conta' }).click();
     await p.getByPlaceholder('Nome da empresa').fill('Empresa Carteira'); await p.getByRole('button', { name: 'Criar', exact: true }).click();
     await p.getByRole('button', { name: '+ Novo cliente' }).click(); await p.getByPlaceholder('Nome do cliente').fill('Cliente K'); await p.getByRole('button', { name: 'Criar cliente' }).click();
-    await U.nav(p).getByRole('link', { name: 'Modelo de Negócio' }).click();
-    await p.getByRole('heading', { name: 'Modelo de Negócio' }).waitFor(); await p.getByText('Nenhum estudo ainda.').waitFor();
+    await U.nav(p).getByRole('link', { name: 'Carteira de Investimentos' }).click();
+    await p.getByRole('heading', { name: 'Carteira de Investimentos' }).waitFor(); await p.getByText('Nenhum estudo ainda.').waitFor();
   });
   await passo('4 projetos e 5 estudos (um projeto com 2 alternativas), todos com partida em 01/01/2030', async () => {
     await novoProjeto('Alfa'); await novoEstudo('Alfa único', 10000000, 4000000);
@@ -60,7 +60,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await novoProjeto('Delta'); await novoEstudo('Delta fraco', 10000000, 300000);
   });
   await passo('ranking por IL e situação com orçamento de R$ 20 mi em 2030 e 2031', async () => {
-    await U.nav(p).getByRole('link', { name: 'Modelo de Negócio' }).click();
+    await U.nav(p).getByRole('link', { name: 'Carteira de Investimentos' }).click();
     await p.locator('.ct-rk tbody tr:not(.total)').first().waitFor();
     await orcamento(2030, '20'); await orcamento(2031, '20');
     const ord = (await ordemRanking()).join('|');

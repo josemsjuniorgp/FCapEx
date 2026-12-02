@@ -23,7 +23,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('heading', { name: 'Unidade de Britagem' }).waitFor();
   });
   await passo('menu Viabilidade e novo estudo "com receita"', async () => {
-    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Modelo de Negócio' }).click();
+    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Carteira de Investimentos' }).click();
     await p.getByText('Nenhum estudo ainda.').waitFor();
     await p.getByRole('button', { name: 'Novo estudo' }).click();
     await p.getByLabel('Nome da alternativa').fill('Britagem nova');
@@ -95,7 +95,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('tab', { name: 'Risco e cenários' }).click();
     const cards = (await p.locator('.estudo-cenario').allInnerTexts()).map(x => x.replace(/\s+/g, ' '));
     if (cards.length !== 3 || !cards[1].includes('R$ 28,8 mi')) throw new Error('cenários: ' + cards.join(' | '));
-    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Modelo de Negócio' }).click();
+    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Carteira de Investimentos' }).click();
     await p.getByRole('button', { name: 'Novo estudo' }).click();
     await p.getByLabel('Nome da alternativa').fill('Reformar atual');
     await p.getByRole('button', { name: 'Criar estudo' }).click();
@@ -104,8 +104,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.locator('table th', { hasText: 'Britagem nova' }).waitFor();
   });
   await passo('lista de estudos com VPL e Excel do estudo', async () => {
-    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Modelo de Negócio' }).click();
-    // o menu Modelo de Negócio é a Carteira: o estudo aparece no ranking com VPL e índice de lucratividade (VPL ÷ VP do CapEx)
+    await p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: 'Carteira de Investimentos' }).click();
+    // o menu Carteira de Investimentos: o estudo aparece no ranking com VPL e índice de lucratividade (VPL ÷ VP do CapEx)
     const linha = p.locator('.ct-rk tbody tr', { hasText: 'Britagem nova' });
     await linha.getByText('28,8', { exact: true }).waitFor();
     await linha.getByText('0,71', { exact: true }).waitFor();

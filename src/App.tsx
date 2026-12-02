@@ -20,7 +20,7 @@ const I = (d: string) => <svg viewBox="0 0 24 24"><path d={d} /></svg>;
 const MENU: [string, string, string][] = [
   ['/', 'Projetos', 'M3 7h18M3 12h18M3 17h12'],
   ['/biblioteca', 'Biblioteca', 'M4 4h6l2 2h8v14H4z'],
-  ['/negocio', 'Modelo de Negócio', 'M3 17l6-6 4 4 8-8M15 7h6v6'],
+  ['/negocio', 'Carteira de Investimentos', 'M3 17l6-6 4 4 8-8M15 7h6v6'],
   ['/equipe', 'Equipe', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-5-5'],
 ];
 

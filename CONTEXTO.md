@@ -43,11 +43,11 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 
 ## Regras de negócio (estado atual)
 
-### Estrutura por projeto (menu: Projetos · Biblioteca · Modelo de Negócio · Equipe)
+### Estrutura por projeto (menu: Projetos · Biblioteca · Carteira de Investimentos · Equipe)
 - **Projeto é um espaço de trabalho** (`/projeto/:id/:aba`) com abas: Visão geral · CapEx · OpEx · Cronograma · BDI ·
   Parâmetros · Maturidade · Modelo de Negócio.
-- A aba CapEx lista os Mapas de Preços do projeto (o editor continua em `/px/:id`). "Modelo de Negócio" no menu é a
-  carteira (todos os estudos); por projeto, é a aba. Os estudos continuam em `/estudo/:id`.
+- A aba CapEx lista os Mapas de Preços do projeto (o editor continua em `/px/:id`). "Carteira de Investimentos" no menu é a
+  carteira (todos os estudos); por projeto, a aba "Modelo de Negócio" lista os estudos do projeto. Os estudos continuam em `/estudo/:id`.
 - **Moedas, tributos, fretes e BDIs são por projeto** (`projeto_id` nas 4 tabelas; `null` = padrão da empresa, editável
   só pelo administrador em "Padrões da empresa", `/padroes`). Projeto novo **nasce com cópia** dos padrões (trigger
   `projeto_recebe_padroes`); mudar o padrão depois não altera projetos existentes. Orçamentista/administrador alteram
@@ -74,7 +74,7 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   ano de obra (`fracaoTransicaoDe(totalDias)`), esse ano recebe CapEx e já opera a fração do ano (receita e OpEx proporcionais; rampa conta
   esse ano como o 1º de operação; depreciação começa nele, proporcional). Fase `transicao` no fluxo. Linhas com ano inicial explícito
   na obra não são reduzidas. Estudo digitado à mão não tem transição.
-- **Carteira** (menu Modelo de Negócio, `/negocio`, `src/telas/Carteira.tsx`; regras puras em `src/dominio/carteira.ts`): uma por
+- **Carteira** (menu Carteira de Investimentos, `/negocio`, `src/telas/Carteira.tsx`; regras puras em `src/dominio/carteira.ts`): uma por
   empresa (`carteiras`: orçamento por ano-calendário em R$, taxa única opcional, decisões por estudo `forcar`/`excluir`). **IL = VPL ÷ VP do
   CapEx inicial** (`vpCapex`, sem reinvestimentos; taxa do estudo, ou taxa única escolhida para comparar). Seleção por IL, do maior para o
   menor, enquanto couber no orçamento **de cada ano-calendário**; um estudo por projeto (as outras alternativas ficam "Alternativa");

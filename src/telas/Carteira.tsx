@@ -20,7 +20,7 @@ const mesCurto = (iso: string) => `${MES[Number(iso.slice(5, 7)) - 1]}/${iso.sli
 interface Linha { ec: EstudoCarteira; r: ResultadoEstudo; il: number | null; taxa: number }
 
 /**
- * Carteira de estudos (menu Modelo de Negócio): ranking por índice de lucratividade (IL = VPL ÷ VP do CapEx), orçamento disponível
+ * Carteira de estudos (menu Carteira de Investimentos): ranking por índice de lucratividade (IL = VPL ÷ VP do CapEx), orçamento disponível
  * por ano-calendário e o que cabe nele. Uma carteira por empresa; as decisões "forçar"/"excluir" e o orçamento ficam salvos.
  */
 export function Carteira() {
@@ -129,7 +129,7 @@ export function Carteira() {
 
   return (
     <div className="stack" style={{ maxWidth: 1480 }}>
-      <div className="row"><h1>Modelo de Negócio</h1><span className="chip estudo-tipo-chip">Carteira</span><span className="spacer" />
+      <div className="row"><h1>Carteira de Investimentos</h1><span className="spacer" />
         {podeEditar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!dados.projetos.length}
           title={dados.projetos.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}
         <button className="btn" onClick={exportar} disabled={!linhas.length}>Exportar Excel</button></div>
