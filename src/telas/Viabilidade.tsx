@@ -51,7 +51,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
 
   if (!empresa) return null;
   return (
-    <div className="stack" style={{ maxWidth: 1180 }}>
+    <div className="stack pag-padrao" style={{ maxWidth: 1180 }}>
       <div className="row">{projetoId ? <h2 style={{ margin: 0 }}>Estudos de Modelo de Negócio deste projeto</h2> : <h1>Modelo de Negócio</h1>}<span className="spacer" />
         {podeEditar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!projetos.length}
           title={projetos.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}</div>

@@ -167,7 +167,7 @@ export function Estudo() {
         {ABAS.map(([k, n]) => <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{n}</button>)}
       </nav>
 
-      <div className="estudo-corpo">
+      <div className="estudo-corpo pag-padrao">
         {aba === 'premissas' && (
           <AbaPremissas estudo={estudo} p={premissas} vinculado={vinculado} editavel={editavel} onEstudo={salvarEstudo} onPremissas={salvarPremissas}
             apagar={apagar} setApagar={setApagar}
