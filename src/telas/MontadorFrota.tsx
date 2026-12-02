@@ -87,7 +87,7 @@ export function MontadorFrotaTela({ orc, empresaId, podeEditar, onSalvo }: {
                 <td><Txt valor={c.nome} rot="Equipamento" editavel={podeEditar} onSalvar={v => mudaEquip(c.id, { nome: v })} /></td>
                 <td><Txt valor={c.area} rot="Área" lista="areas-frota" editavel={podeEditar} onSalvar={v => mudaEquip(c.id, { area: v })} /></td>
                 <td className="num"><Num rot={`Quantidade de ${c.nome || 'equipamento'}`} sem valor={c.quantidade} dec={0} editavel={podeEditar} onSalvar={v => mudaEquip(c.id, { quantidade: Math.max(0, Math.round(v)) })} /></td>
-                <td>{podeEditar ? <select value={c.modo} aria-label={`Ativo de ${c.nome || 'equipamento'}`} onChange={e => mudaEquip(c.id, { modo: e.target.value as EquipFrota['modo'] })}>
+                <td>{podeEditar ? <select style={{ width: '100%', minWidth: 0 }} value={c.modo} aria-label={`Ativo de ${c.nome || 'equipamento'}`} onChange={e => mudaEquip(c.id, { modo: e.target.value as EquipFrota['modo'] })}>
                   <option value="compra">Compra</option><option value="locacao">Locação</option></select> : c.modo === 'compra' ? 'Compra' : 'Locação'}</td>
                 <td className="num"><Num rot={`Valor de ${c.nome || 'equipamento'}`} sem valor={c.valor} dec={0} editavel={podeEditar} onSalvar={v => mudaEquip(c.id, { valor: Math.max(0, v) })} /></td>
                 <td className="num"><Num rot={`Horas por ano de ${c.nome || 'equipamento'}`} sem valor={c.horasAno} dec={0} editavel={podeEditar} onSalvar={v => mudaEquip(c.id, { horasAno: Math.max(0, v) })} /></td>

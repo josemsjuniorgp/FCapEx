@@ -47,7 +47,7 @@ export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onPro
 
   const barra = (v: number, forte = false) => (
     <span style={{ display: 'inline-block', width: Math.max(2, pctDe(v) * 1.2), height: 8, borderRadius: 3, background: forte ? 'var(--cab-g)' : 'var(--accent)', verticalAlign: 'middle' }} />);
-  const origem = (g: GrupoQuadro) => (g.montador ? (g.tipoMontador === 'frota' ? 'montador de frota' : g.tipoMontador === 'mao_de_obra' ? 'montador de mão de obra' : 'montadores') : `${g.linhas} ${g.linhas === 1 ? 'linha' : 'linhas'}`);
+  const origem = (g: GrupoQuadro) => (g.montador ? (g.tipoMontador === 'frota' ? 'montador de frota' : g.tipoMontador === 'energia' ? 'montador de energia' : g.tipoMontador === 'mao_de_obra' ? 'montador de mão de obra' : 'montadores') : `${g.linhas} ${g.linhas === 1 ? 'linha' : 'linhas'}`);
   const linhaGrupo = (g: GrupoQuadro, tag: string) => (
     <tr key={tag + g.grupo}><td>{g.grupo}</td><td className="note" style={{ fontWeight: 400 }}>{origem(g)}</td>
       <td className="num">{mi(g.valor)}</td><td className="num">{unit(g.valor)}</td><td className="num">{nf(pctDe(g.valor), 1)}%</td><td>{barra(g.valor)}</td></tr>);

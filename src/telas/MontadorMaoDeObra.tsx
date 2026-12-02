@@ -96,10 +96,10 @@ export function MontadorMaoDeObra({ orc, empresaId, podeEditar, onSalvo }: {
             {res.cargos.map(({ cargo: c, base, efetivo, anual }) => (
               <tr key={c.id}>
                 <td><Txt valor={c.funcao} rot="Função" editavel={podeEditar} onSalvar={v => mudaCargo(c.id, { funcao: v })} /></td>
-                <td>{podeEditar ? <select value={c.vinculo} aria-label={`Vínculo de ${c.funcao || 'cargo'}`} onChange={e => mudaCargo(c.id, { vinculo: e.target.value as CargoMO['vinculo'] })}>
+                <td>{podeEditar ? <select style={{ width: '100%', minWidth: 0 }} value={c.vinculo} aria-label={`Vínculo de ${c.funcao || 'cargo'}`} onChange={e => mudaCargo(c.id, { vinculo: e.target.value as CargoMO['vinculo'] })}>
                   <option value="proprio">Próprio</option><option value="terceiro">Terceiro</option></select> : c.vinculo === 'proprio' ? 'Próprio' : 'Terceiro'}</td>
                 <td><Txt valor={c.area} rot="Área" lista="areas-mo" editavel={podeEditar} onSalvar={v => mudaCargo(c.id, { area: v })} /></td>
-                <td>{podeEditar ? <select value={c.regime} aria-label={`Regime de ${c.funcao || 'cargo'}`} onChange={e => mudaCargo(c.id, { regime: e.target.value as CargoMO['regime'] })}>
+                <td>{podeEditar ? <select style={{ width: '100%', minWidth: 0 }} value={c.regime} aria-label={`Regime de ${c.funcao || 'cargo'}`} onChange={e => mudaCargo(c.id, { regime: e.target.value as CargoMO['regime'] })}>
                   <option value="turno">Turno</option><option value="adm">Adm.</option></select> : c.regime === 'turno' ? 'Turno' : 'Adm.'}</td>
                 <td className="num"><Num rot={`Posições por turno de ${c.funcao || 'cargo'}`} sem valor={c.posicoes} dec={0} editavel={podeEditar} onSalvar={v => mudaCargo(c.id, { posicoes: Math.max(0, v) })} /></td>
                 <td className="num">{c.regime === 'adm' ? 1 : <Num rot={`Turnos de ${c.funcao || 'cargo'}`} sem valor={c.turnos} dec={0} editavel={podeEditar} onSalvar={v => mudaCargo(c.id, { turnos: Math.max(1, Math.round(v)) })} />}</td>

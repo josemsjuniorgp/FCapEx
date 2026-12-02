@@ -7,10 +7,12 @@ import {
   renomearOrcamentoOpex, type OrcamentoOpex, type Projeto,
 } from '../dados/api';
 import { opexAnualBase, type LinhaEstudo } from '../dominio/viabilidade';
+import { MONTADOR_ENERGIA_PADRAO } from '../dominio/energia';
 import { MONTADOR_FROTA_PADRAO } from '../dominio/frota';
 import { MONTADOR_MO_PADRAO } from '../dominio/maoDeObra';
 import { resumoMontador, type MontadorOpex } from '../dominio/montadores';
 import { GradeEstudo } from './GradeEstudo';
+import { MontadorEnergiaTela } from './MontadorEnergia';
 import { MontadorFrotaTela } from './MontadorFrota';
 import { MontadorMaoDeObra } from './MontadorMaoDeObra';
 
@@ -26,7 +28,7 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
   const [orcs, setOrcs] = useState<OrcamentoOpex[]>([]);
   const [linhas, setLinhas] = useState<Record<string, LinhaEstudo[]>>({});
   const [carregado, setCarregado] = useState(false);
-  const [novo, setNovo] = useState<null | 'livre' | 'mao_de_obra' | 'frota'>(null);
+  const [novo, setNovo] = useState<null | 'livre' | 'mao_de_obra' | 'frota' | 'energia'>(null);
   const [menu, setMenu] = useState(false);
   const [renomear, setRenomear] = useState<OrcamentoOpex | null>(null);
   const [apagar, setApagar] = useState<OrcamentoOpex | null>(null);
@@ -78,6 +80,9 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
         ) : aberto.montador?.tipo === 'frota' ? (
           <MontadorFrotaTela orc={aberto} empresaId={empresa.id} podeEditar={podeEditar}
             onSalvo={async () => { await carregar(); }} />
+        ) : aberto.montador?.tipo === 'energia' ? (
+          <MontadorEnergiaTela orc={aberto} empresaId={empresa.id} podeEditar={podeEditar}
+            onSalvo={async () => { await carregar(); }} />
         ) : (
           <>
             <p className="note" style={{ maxWidth: 860, margin: 0 }}>
@@ -107,7 +112,7 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
                   <ItemMenu titulo="Em branco" nota="Grade livre, linha a linha" onClick={() => { setMenu(false); setNovo('livre'); }} />
                   <ItemMenu titulo="Mão de obra" etiqueta="montador" nota="Cargos, turnos, encargos e efetivo" onClick={() => { setMenu(false); setNovo('mao_de_obra'); }} />
                   <ItemMenu titulo="Frota e equipamentos" etiqueta="montador" nota="Ativo, locação, manutenção e diesel" onClick={() => { setMenu(false); setNovo('frota'); }} />
-                  <ItemMenu titulo="Energia elétrica" etiqueta="em seguida" nota="Potência, fator de demanda e kWh/t" />
+                  <ItemMenu titulo="Energia elétrica" etiqueta="montador" nota="Potência, fator de demanda e kWh/t" onClick={() => { setMenu(false); setNovo('energia'); }} />
                 </div>
               </>
             )}
@@ -161,18 +166,18 @@ function ItemMenu({ titulo, nota, etiqueta, onClick }: { titulo: string; nota: s
   );
 }
 
-function Novo({ projeto, tipo, onFechar, onCriado }: { projeto: Projeto; tipo: 'livre' | 'mao_de_obra' | 'frota'; onFechar: () => void; onCriado: (id: string) => void }) {
+function Novo({ projeto, tipo, onFechar, onCriado }: { projeto: Projeto; tipo: 'livre' | 'mao_de_obra' | 'frota' | 'energia'; onFechar: () => void; onCriado: (id: string) => void }) {
   const { empresa } = useSessao();
   const acao = useAcao();
-  const [nome, setNome] = useState(tipo === 'mao_de_obra' ? 'Mão de obra da operação' : tipo === 'frota' ? 'Frota e equipamentos' : 'OpEx base');
+  const [nome, setNome] = useState(tipo === 'mao_de_obra' ? 'Mão de obra da operação' : tipo === 'frota' ? 'Frota e equipamentos' : tipo === 'energia' ? 'Energia elétrica' : 'OpEx base');
   async function criar() {
     if (!empresa || !nome.trim()) return;
     let id = '';
-    const montador: MontadorOpex | null = tipo === 'mao_de_obra' ? MONTADOR_MO_PADRAO : tipo === 'frota' ? MONTADOR_FROTA_PADRAO : null;
+    const montador: MontadorOpex | null = tipo === 'mao_de_obra' ? MONTADOR_MO_PADRAO : tipo === 'frota' ? MONTADOR_FROTA_PADRAO : tipo === 'energia' ? MONTADOR_ENERGIA_PADRAO : null;
     if (await acao(async () => { id = await criarOrcamentoOpex(empresa.id, projeto.id, nome, montador); }, 'Orçamento de OpEx criado.')) onCriado(id);
   }
   return (
-    <Dialogo titulo={tipo === 'mao_de_obra' ? 'Novo orçamento de mão de obra' : tipo === 'frota' ? 'Novo orçamento de frota e equipamentos' : 'Novo orçamento de OpEx'} onFechar={onFechar}>
+    <Dialogo titulo={tipo === 'mao_de_obra' ? 'Novo orçamento de mão de obra' : tipo === 'frota' ? 'Novo orçamento de frota e equipamentos' : tipo === 'energia' ? 'Novo orçamento de energia elétrica' : 'Novo orçamento de OpEx'} onFechar={onFechar}>
       <label className="fld">Nome do orçamento
         <input className="in" autoFocus value={nome} maxLength={120} onChange={e => setNome(e.target.value)} onKeyDown={e => e.key === 'Enter' && criar()}
           placeholder="ex.: Operação e manutenção" aria-label="Nome do orçamento de OpEx" /></label>

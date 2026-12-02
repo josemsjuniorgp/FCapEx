@@ -75,7 +75,12 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   referência; ou **locação** = valor mensal × 12), horas/ano, diesel l/h e manutenção R$/h. Locação e manutenção = (ativo + manutenção) × (1 + margem 25%),
   custo **fixo** (grupo "Locação de equipamentos"); diesel = litros × preço do litro, custo **variável** (grupo "Diesel (equipamentos móveis)").
   Gera por área as linhas `frota_locacao` / `frota_diesel`; sem preço do diesel a linha de diesel não é gerada (a tela avisa). A mão de obra dos
-  operadores fica no montador de mão de obra (terceiro). `opex_orcamentos.montador.tipo` = 'mao_de_obra' | 'frota'.
+  operadores fica no montador de mão de obra (terceiro). `opex_orcamentos.montador.tipo` = 'mao_de_obra' | 'frota' | 'energia'.
+- **Montador de energia elétrica** (`src/dominio/energia.ts`, `src/telas/MontadorEnergia.tsx`): cargas com quantidade, potência instalada (kW), tipo de carga e
+  **fator de demanda** (tabela `TIPOS_CARGA`, a mesma da planilha de energia de referência: motor geral 0,8, bomba 0,9, correia 0,85, compressor 0,7,
+  solda e válvulas 0,3, iluminação e resistência 1; editável por carga) e horas/ano (vazio = horas gerais, padrão 8.000). Demanda = qtd × kW × FD;
+  consumo (MWh/ano) = demanda × horas ÷ 1000; custo = consumo × preço (R$/MWh, padrão 0 → a tela avisa e a linha não é gerada). Produtividade (t/h)
+  opcional só para mostrar kWh/t. Gera uma linha **variável** por área (`montador = 'energia'`, grupo "Energia elétrica", quantidade em MWh).
 - **Cronograma** (aba do projeto, `src/telas/Cronograma.tsx`; cálculo puro em `src/dominio/cronograma.ts`): EAP em lista ordenada
   (`cronograma_itens`: posicao, nivel 1–6, tipo pacote/atividade/marco; código 1, 1.1, 1.1.1 calculado; filhos = linhas seguintes de nível maior)
   e dependências **só Término → Início** com defasagem em dias (`cronograma_deps`; o banco barra ciclos, pacotes e itens de outro projeto).
@@ -235,7 +240,7 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 18 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 19 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
 Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, legal, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 

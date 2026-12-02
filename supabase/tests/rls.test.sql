@@ -482,3 +482,15 @@ reset role;
 delete from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000002';
 select pg_temp.confere((select count(*) from public.opex_linhas where montador like 'frota%') = 0, 'excluir o orçamento da frota apaga as linhas dele');
 
+-- 28) Montador de energia: a linha de energia gerada pelo montador é aceita; marca inventada continua barrada
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into public.opex_orcamentos (id, empresa_id, projeto_id, nome, montador)
+  values ('cccccccc-0000-0000-0000-000000000003', (select v from ids where k='A'), (select v from ids where k='projA'), 'Energia', '{"tipo": "energia", "cargas": []}');
+insert into public.opex_linhas (empresa_id, orcamento_id, descricao, grupo, area, montador, comportamento, unidade, quantidade, preco)
+  values ((select v from ids where k='A'), 'cccccccc-0000-0000-0000-000000000003', 'Energia elétrica · Processo principal', 'Energia elétrica', 'Processo principal', 'energia', 'variavel', 'MWh', 4431.36, 340);
+select pg_temp.confere((select count(*) from public.opex_linhas where montador = 'energia') = 1, 'orçamentista grava a linha do montador de energia');
+select pg_temp.deve_falhar(format($q$insert into public.opex_linhas (empresa_id, orcamento_id, montador) values (%L, 'cccccccc-0000-0000-0000-000000000003', 'energia_inventada')$q$, (select v from ids where k='A')), 'marca de energia inventada');
+reset role;
+delete from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000003';
+select pg_temp.confere((select count(*) from public.opex_linhas where montador = 'energia') = 0, 'excluir o orçamento de energia apaga as linhas dele');
+

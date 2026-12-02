@@ -364,7 +364,7 @@ export interface OrcamentoOpex { id: string; projeto_id: string; nome: string; m
 export const listarOrcamentosOpex = async (emp: string) =>
   (ok(await supabase.from('opex_orcamentos').select('id, projeto_id, nome, montador').eq('empresa_id', emp).order('criado_em')) as
     { id: string; projeto_id: string; nome: string; montador: unknown }[]).map(o => ({ ...o, montador: normalizarMontadorOpex(o.montador) })) as OrcamentoOpex[];
-/** Cria um orçamento de OpEx; com `montador`, ele nasce gerenciado pelo montador (mão de obra ou frota). */
+/** Cria um orçamento de OpEx; com `montador`, ele nasce gerenciado pelo montador (mão de obra, frota ou energia). */
 export const criarOrcamentoOpex = async (emp: string, projeto_id: string, nome: string, montador: MontadorOpex | null = null) =>
   (ok(await supabase.from('opex_orcamentos').insert({ empresa_id: emp, projeto_id, nome: nome.trim(), montador }).select('id').single()) as { id: string }).id;
 export const salvarMontadorOpex = async (id: string, montador: MontadorOpex) => ok(await supabase.from('opex_orcamentos').update({ montador }).eq('id', id));
