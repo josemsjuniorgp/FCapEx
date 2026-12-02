@@ -45,11 +45,11 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('button', { name: 'Novo projeto' }).click(); await p.getByPlaceholder('Nome do projeto').fill('Planta Custo'); await p.getByRole('button', { name: 'Criar projeto' }).click();
     await p.getByRole('heading', { name: 'Planta Custo' }).waitFor();
   });
-  await passo('menu "Novo orçamento de OpEx": mão de obra é montador; frota e energia aparecem como "em seguida"', async () => {
+  await passo('menu "Novo orçamento de OpEx": mão de obra é montador; energia aparece como "em seguida"', async () => {
     await U.aba(p, 'OpEx');
     await p.getByRole('button', { name: 'Novo orçamento de OpEx' }).click();
-    await p.getByRole('menuitem', { name: /Frota e equipamentos/ }).waitFor();
-    if ((await p.getByRole('menuitem', { name: /Frota e equipamentos/ }).getAttribute('aria-disabled')) !== 'true') throw new Error('frota deveria estar desabilitada');
+    await p.getByRole('menuitem', { name: /Energia elétrica/ }).waitFor();
+    if ((await p.getByRole('menuitem', { name: /Energia elétrica/ }).getAttribute('aria-disabled')) !== 'true') throw new Error('energia deveria estar desabilitada');
     await p.getByRole('menuitem', { name: /Mão de obra/ }).click();
     await p.getByLabel('Nome do orçamento de OpEx').waitFor().catch(() => {});
     await p.getByRole('button', { name: 'Criar orçamento' }).click();

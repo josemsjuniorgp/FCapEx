@@ -70,6 +70,12 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   efetivo = base × (1 + férias + reserva) arredondado para cima só no regime de turno; custo = efetivo × salário × fator de encargos
   (2,4 próprio / 3,2 terceiro) × 12. A cada alteração o montador **regrava as linhas** do orçamento (`opex_linhas.montador` = `mo_proprio`/
   `mo_terceiro`; uma linha fixa por vínculo e área); linhas digitadas à mão (montador vazio) nunca são apagadas.
+- **Montador de frota e equipamentos** (`src/dominio/frota.ts`, `src/telas/MontadorFrota.tsx`; `montadores.ts` unifica os tipos): equipamentos com
+  quantidade, ativo (**compra** = parcela anual de financiamento `valor × i ÷ (1 − (1+i)^−n)`, taxa 9% e prazo 5 anos por padrão, igual à planilha de
+  referência; ou **locação** = valor mensal × 12), horas/ano, diesel l/h e manutenção R$/h. Locação e manutenção = (ativo + manutenção) × (1 + margem 25%),
+  custo **fixo** (grupo "Locação de equipamentos"); diesel = litros × preço do litro, custo **variável** (grupo "Diesel (equipamentos móveis)").
+  Gera por área as linhas `frota_locacao` / `frota_diesel`; sem preço do diesel a linha de diesel não é gerada (a tela avisa). A mão de obra dos
+  operadores fica no montador de mão de obra (terceiro). `opex_orcamentos.montador.tipo` = 'mao_de_obra' | 'frota'.
 - **Cronograma** (aba do projeto, `src/telas/Cronograma.tsx`; cálculo puro em `src/dominio/cronograma.ts`): EAP em lista ordenada
   (`cronograma_itens`: posicao, nivel 1–6, tipo pacote/atividade/marco; código 1, 1.1, 1.1.1 calculado; filhos = linhas seguintes de nível maior)
   e dependências **só Término → Início** com defasagem em dias (`cronograma_deps`; o banco barra ciclos, pacotes e itens de outro projeto).
@@ -229,7 +235,7 @@ US$       = valores em R$ ÷ câmbio do dólar
 ```bash
 npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest)
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
-npm run test:e2e  # 17 roteiros no navegador contra o Supabase local (Docker + Playwright)
+npm run test:e2e  # 18 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
 Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, legal, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 

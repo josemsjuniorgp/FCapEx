@@ -4,7 +4,7 @@ import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { DepCrono, ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
-import { normalizarMontador, type MontadorMO } from '../dominio/maoDeObra';
+import { normalizarMontadorOpex, type MontadorOpex } from '../dominio/montadores';
 
 export type Papel = 'admin' | 'orcamentista' | 'revisor' | 'leitura';
 export const NOME_PAPEL: Record<Papel, string> = {
@@ -360,14 +360,14 @@ export const atualizarLinhaEstudo = async (id: string, c: Partial<LinhaEstudo>) 
 export const excluirLinhasEstudo = async (ids: string[]) => ok(await supabase.from('estudo_linhas').delete().in('id', ids));
 
 // ------------------------------------------------------------------ orçamentos de OpEx do projeto
-export interface OrcamentoOpex { id: string; projeto_id: string; nome: string; montador: MontadorMO | null }
+export interface OrcamentoOpex { id: string; projeto_id: string; nome: string; montador: MontadorOpex | null }
 export const listarOrcamentosOpex = async (emp: string) =>
   (ok(await supabase.from('opex_orcamentos').select('id, projeto_id, nome, montador').eq('empresa_id', emp).order('criado_em')) as
-    { id: string; projeto_id: string; nome: string; montador: unknown }[]).map(o => ({ ...o, montador: normalizarMontador(o.montador) })) as OrcamentoOpex[];
-/** Cria um orçamento de OpEx; com `montador`, ele nasce gerenciado pelo montador (ex.: mão de obra). */
-export const criarOrcamentoOpex = async (emp: string, projeto_id: string, nome: string, montador: MontadorMO | null = null) =>
+    { id: string; projeto_id: string; nome: string; montador: unknown }[]).map(o => ({ ...o, montador: normalizarMontadorOpex(o.montador) })) as OrcamentoOpex[];
+/** Cria um orçamento de OpEx; com `montador`, ele nasce gerenciado pelo montador (mão de obra ou frota). */
+export const criarOrcamentoOpex = async (emp: string, projeto_id: string, nome: string, montador: MontadorOpex | null = null) =>
   (ok(await supabase.from('opex_orcamentos').insert({ empresa_id: emp, projeto_id, nome: nome.trim(), montador }).select('id').single()) as { id: string }).id;
-export const salvarMontadorOpex = async (id: string, montador: MontadorMO) => ok(await supabase.from('opex_orcamentos').update({ montador }).eq('id', id));
+export const salvarMontadorOpex = async (id: string, montador: MontadorOpex) => ok(await supabase.from('opex_orcamentos').update({ montador }).eq('id', id));
 export const renomearOrcamentoOpex = async (id: string, nome: string) => ok(await supabase.from('opex_orcamentos').update({ nome: nome.trim() }).eq('id', id));
 export const excluirOrcamentoOpex = async (id: string) => ok(await supabase.from('opex_orcamentos').delete().eq('id', id));
 /** Linhas de um ou mais orçamentos de OpEx (todas com secao 'opex', para usar a mesma grade e o mesmo cálculo do estudo). */

@@ -20,6 +20,8 @@ export const AREAS_SUGERIDAS = [
   'Carga e transporte', 'Britagem e preparação', 'Processo principal', 'Expedição e logística', 'Utilidades e apoio', 'Administração',
 ];
 export const GRUPO_MO_PROPRIA = 'Mão de obra própria';
+export const GRUPO_LOCACAO = 'Locação de equipamentos';
+export const GRUPO_DIESEL = 'Diesel (equipamentos móveis)';
 export const GRUPO_MO_TERCEIRA = 'Mão de obra terceirizada';
 
 const norm = (t: string) => t.trim().toLocaleLowerCase('pt-BR');
@@ -27,7 +29,9 @@ const ehDestino = (grupo: string) => GRUPOS_CUSTO.some(g => g.destino && norm(g.
 const ordemGrupo = (nome: string) => { const i = GRUPOS_CUSTO.findIndex(g => norm(g.nome) === norm(nome)); return i < 0 ? 1000 : i; };
 const ordemArea = (nome: string) => { const i = AREAS_SUGERIDAS.findIndex(a => norm(a) === norm(nome)); return i < 0 ? 1000 : i; };
 
-export interface GrupoQuadro { grupo: string; valor: number; linhas: number; montador: boolean }
+export type TipoMontador = 'mao_de_obra' | 'frota';
+export interface GrupoQuadro { grupo: string; valor: number; linhas: number; montador: boolean; tipoMontador: TipoMontador | null }
+export const tipoDoMontador = (m: string | undefined): TipoMontador | null => (m === 'mo_proprio' || m === 'mo_terceiro' ? 'mao_de_obra' : m === 'frota_locacao' || m === 'frota_diesel' ? 'frota' : null);
 export interface AreaQuadro { area: string; fixo: number; variavel: number; total: number }
 export interface QuadroCusto {
   variavel: GrupoQuadro[]; fixo: GrupoQuadro[]; destino: GrupoQuadro[];
@@ -47,17 +51,17 @@ export function quadroCusto(linhas: LinhaEstudo[], cambio: Record<string, number
   const variavel: Acc = new Map(), fixo: Acc = new Map(), destino: Acc = new Map();
   const areas = new Map<string, AreaQuadro>();
   let semGrupo = 0;
-  const somar = (m: Acc, grupo: string, v: number, montador: boolean) => {
+  const somar = (m: Acc, grupo: string, v: number, montador: TipoMontador | null) => {
     const chave = norm(grupo);     // "Energia elétrica" e "energia elétrica" são o mesmo grupo (vale o primeiro escrito)
-    const g = m.get(chave) ?? { grupo, valor: 0, linhas: 0, montador: true };
-    g.valor += v; g.linhas += 1; g.montador = g.montador && montador; m.set(chave, g);
+    const g = m.get(chave) ?? { grupo, valor: 0, linhas: 0, montador: true, tipoMontador: montador };
+    g.valor += v; g.linhas += 1; g.montador = g.montador && !!montador; if (g.tipoMontador !== montador) g.tipoMontador = null; m.set(chave, g);
   };
   for (const l of linhas) {
     const v = valorAnoCheio(l, cambio);
     if (v === null) continue;
     const grupo = (l.grupo ?? '').trim() || SEM_GRUPO;
     if (grupo === SEM_GRUPO) semGrupo += v;
-    const montador = !!l.montador;
+    const montador = tipoDoMontador(l.montador);
     if (ehDestino(grupo)) { somar(destino, grupo, v, montador); continue; }
     somar(l.comportamento === 'variavel' ? variavel : fixo, grupo, v, montador);
     const area = (l.area ?? '').trim() || SEM_AREA;

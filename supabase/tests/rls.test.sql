@@ -469,3 +469,16 @@ reset role;
 delete from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000001';
 select pg_temp.confere((select count(*) from public.opex_linhas where montador = 'mo_proprio') = 0, 'excluir o orçamento apaga as linhas do montador');
 
+-- 27) Montador de frota: linhas de locação e diesel geradas pelo montador são aceitas; marca inventada continua barrada
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into public.opex_orcamentos (id, empresa_id, projeto_id, nome, montador)
+  values ('cccccccc-0000-0000-0000-000000000002', (select v from ids where k='A'), (select v from ids where k='projA'), 'Frota', '{"tipo": "frota", "equipamentos": []}');
+insert into public.opex_linhas (empresa_id, orcamento_id, descricao, grupo, area, montador, comportamento, quantidade, preco)
+  values ((select v from ids where k='A'), 'cccccccc-0000-0000-0000-000000000002', 'Locação de equipamentos · Mina', 'Locação de equipamentos', 'Mina', 'frota_locacao', 'fixo', 1, 2000000),
+         ((select v from ids where k='A'), 'cccccccc-0000-0000-0000-000000000002', 'Diesel dos equipamentos · Mina', 'Diesel (equipamentos móveis)', 'Mina', 'frota_diesel', 'variavel', 60000, 5);
+select pg_temp.confere((select count(*) from public.opex_linhas where montador in ('frota_locacao', 'frota_diesel')) = 2, 'orçamentista grava as linhas do montador de frota');
+select pg_temp.deve_falhar(format($q$insert into public.opex_linhas (empresa_id, orcamento_id, montador) values (%L, 'cccccccc-0000-0000-0000-000000000002', 'frota_inventada')$q$, (select v from ids where k='A')), 'marca de montador inventada');
+reset role;
+delete from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000002';
+select pg_temp.confere((select count(*) from public.opex_linhas where montador like 'frota%') = 0, 'excluir o orçamento da frota apaga as linhas dele');
+

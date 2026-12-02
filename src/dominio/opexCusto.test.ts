@@ -50,7 +50,7 @@ describe('quadroCusto', () => {
   });
   it('ordena os grupos pela lista padrão e marca grupos 100% vindos do montador', () => {
     expect(q.fixo.map(g => g.grupo)).toEqual(['Mão de obra própria', SEM_GRUPO]);
-    expect(q.fixo[0]).toMatchObject({ valor: 400, linhas: 2, montador: true });
+    expect(q.fixo[0]).toMatchObject({ valor: 400, linhas: 2, montador: true, tipoMontador: 'mao_de_obra' });
     expect(q.variavel[0].montador).toBe(false);
   });
   it('por área: fixo e variável separados, na ordem sugerida', () => {

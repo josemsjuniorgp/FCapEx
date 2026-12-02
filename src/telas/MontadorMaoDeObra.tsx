@@ -18,8 +18,8 @@ export function MontadorMaoDeObra({ orc, empresaId, podeEditar, onSalvo }: {
   orc: OrcamentoOpex; empresaId: string; podeEditar: boolean; onSalvo: (m: MontadorMO) => void;
 }) {
   const acao = useAcao();
-  const [cfg, setCfg] = useState<MontadorMO>(orc.montador!);
-  useEffect(() => setCfg(orc.montador!), [orc.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [cfg, setCfg] = useState<MontadorMO>(orc.montador as MontadorMO);
+  useEffect(() => setCfg(orc.montador as MontadorMO), [orc.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const res = useMemo(() => calcularMaoDeObra(cfg), [cfg]);
   const areas = useMemo(() => {
     const usadas = cfg.cargos.map(c => c.area.trim()).filter(Boolean);

@@ -7,8 +7,11 @@ import {
   renomearOrcamentoOpex, type OrcamentoOpex, type Projeto,
 } from '../dados/api';
 import { opexAnualBase, type LinhaEstudo } from '../dominio/viabilidade';
-import { calcularMaoDeObra, MONTADOR_MO_PADRAO, type MontadorMO } from '../dominio/maoDeObra';
+import { MONTADOR_FROTA_PADRAO } from '../dominio/frota';
+import { MONTADOR_MO_PADRAO } from '../dominio/maoDeObra';
+import { resumoMontador, type MontadorOpex } from '../dominio/montadores';
 import { GradeEstudo } from './GradeEstudo';
+import { MontadorFrotaTela } from './MontadorFrota';
 import { MontadorMaoDeObra } from './MontadorMaoDeObra';
 
 /**
@@ -23,7 +26,7 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
   const [orcs, setOrcs] = useState<OrcamentoOpex[]>([]);
   const [linhas, setLinhas] = useState<Record<string, LinhaEstudo[]>>({});
   const [carregado, setCarregado] = useState(false);
-  const [novo, setNovo] = useState<null | 'livre' | 'mao_de_obra'>(null);
+  const [novo, setNovo] = useState<null | 'livre' | 'mao_de_obra' | 'frota'>(null);
   const [menu, setMenu] = useState(false);
   const [renomear, setRenomear] = useState<OrcamentoOpex | null>(null);
   const [apagar, setApagar] = useState<OrcamentoOpex | null>(null);
@@ -69,8 +72,11 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
           <h2 style={{ margin: 0 }}>{aberto.nome}</h2>{aberto.montador && <span className="pill p-info" style={{ fontSize: 11 }}><i />montador</span>}<span className="spacer" />
           {podeEditar && <button className="btn" onClick={() => setRenomear(aberto)}>Renomear</button>}
         </div>
-        {aberto.montador ? (
+        {aberto.montador?.tipo === 'mao_de_obra' ? (
           <MontadorMaoDeObra orc={aberto} empresaId={empresa.id} podeEditar={podeEditar}
+            onSalvo={async () => { await carregar(); }} />
+        ) : aberto.montador?.tipo === 'frota' ? (
+          <MontadorFrotaTela orc={aberto} empresaId={empresa.id} podeEditar={podeEditar}
             onSalvo={async () => { await carregar(); }} />
         ) : (
           <>
@@ -100,7 +106,7 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
                 <div role="menu" style={{ position: 'absolute', right: 0, top: 42, zIndex: 5, width: 340, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, boxShadow: 'var(--shadow)', padding: 6 }}>
                   <ItemMenu titulo="Em branco" nota="Grade livre, linha a linha" onClick={() => { setMenu(false); setNovo('livre'); }} />
                   <ItemMenu titulo="Mão de obra" etiqueta="montador" nota="Cargos, turnos, encargos e efetivo" onClick={() => { setMenu(false); setNovo('mao_de_obra'); }} />
-                  <ItemMenu titulo="Frota e equipamentos" etiqueta="em seguida" nota="Ativo, locação, manutenção e diesel" />
+                  <ItemMenu titulo="Frota e equipamentos" etiqueta="montador" nota="Ativo, locação, manutenção e diesel" onClick={() => { setMenu(false); setNovo('frota'); }} />
                   <ItemMenu titulo="Energia elétrica" etiqueta="em seguida" nota="Potência, fator de demanda e kWh/t" />
                 </div>
               </>
@@ -115,13 +121,14 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
       <div className="cards">
         {orcs.map(o => {
           const ls = linhas[o.id] ?? [], a = opexAnualBase(ls, par.p.cambio);
-          const mo = o.montador ? calcularMaoDeObra(o.montador) : null;
+          const rs = o.montador ? resumoMontador(o.montador, brlCurto, plural) : null;
           return (
             <article key={o.id} className="card px-card">
               <div><strong>{o.nome}</strong>
-                <div className="note">{mo && <><span className="pill p-info" style={{ fontSize: 11 }}><i />montador</span>{' '}</>}{mo ? `${plural(o.montador!.cargos.length, 'cargo', 'cargos')} · ${plural(mo.efetivo, 'pessoa', 'pessoas')}` : plural(ls.filter(l => !l.titulo).length, 'linha', 'linhas')}</div></div>
+                {rs && <div style={{ margin: '3px 0' }}><span className="pill p-info" style={{ fontSize: 11 }}><i />montador</span></div>}
+                <div className="note">{rs ? rs.contem : plural(ls.filter(l => !l.titulo).length, 'linha', 'linhas')}</div></div>
               <div className="tot">{brl(a.total)} / ano</div>
-              <span className="note">{mo ? `Próprio ${brlCurto(mo.proprio.anual)} · Terceiro ${brlCurto(mo.terceiro.anual)}` : `Fixo ${brl(a.fixo)} · Variável ${brl(a.variavel)} (ano cheio, sem rampa nem reajuste)`}</span>
+              <span className="note">{rs ? rs.divisao : `Fixo ${brl(a.fixo)} · Variável ${brl(a.variavel)} (ano cheio, sem rampa nem reajuste)`}</span>
               <div className="row acoes-card"><span className="spacer" />
                 {podeEditar && <button className="btn small" onClick={() => setRenomear(o)}>Renomear</button>}
                 {podeEditar && <button className="btn small danger" onClick={() => setApagar(o)}>Excluir</button>}
@@ -154,18 +161,18 @@ function ItemMenu({ titulo, nota, etiqueta, onClick }: { titulo: string; nota: s
   );
 }
 
-function Novo({ projeto, tipo, onFechar, onCriado }: { projeto: Projeto; tipo: 'livre' | 'mao_de_obra'; onFechar: () => void; onCriado: (id: string) => void }) {
+function Novo({ projeto, tipo, onFechar, onCriado }: { projeto: Projeto; tipo: 'livre' | 'mao_de_obra' | 'frota'; onFechar: () => void; onCriado: (id: string) => void }) {
   const { empresa } = useSessao();
   const acao = useAcao();
-  const [nome, setNome] = useState(tipo === 'mao_de_obra' ? 'Mão de obra da operação' : 'OpEx base');
+  const [nome, setNome] = useState(tipo === 'mao_de_obra' ? 'Mão de obra da operação' : tipo === 'frota' ? 'Frota e equipamentos' : 'OpEx base');
   async function criar() {
     if (!empresa || !nome.trim()) return;
     let id = '';
-    const montador: MontadorMO | null = tipo === 'mao_de_obra' ? MONTADOR_MO_PADRAO : null;
+    const montador: MontadorOpex | null = tipo === 'mao_de_obra' ? MONTADOR_MO_PADRAO : tipo === 'frota' ? MONTADOR_FROTA_PADRAO : null;
     if (await acao(async () => { id = await criarOrcamentoOpex(empresa.id, projeto.id, nome, montador); }, 'Orçamento de OpEx criado.')) onCriado(id);
   }
   return (
-    <Dialogo titulo={tipo === 'mao_de_obra' ? 'Novo orçamento de mão de obra' : 'Novo orçamento de OpEx'} onFechar={onFechar}>
+    <Dialogo titulo={tipo === 'mao_de_obra' ? 'Novo orçamento de mão de obra' : tipo === 'frota' ? 'Novo orçamento de frota e equipamentos' : 'Novo orçamento de OpEx'} onFechar={onFechar}>
       <label className="fld">Nome do orçamento
         <input className="in" autoFocus value={nome} maxLength={120} onChange={e => setNome(e.target.value)} onKeyDown={e => e.key === 'Enter' && criar()}
           placeholder="ex.: Operação e manutenção" aria-label="Nome do orçamento de OpEx" /></label>
