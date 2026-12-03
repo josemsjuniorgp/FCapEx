@@ -41,7 +41,7 @@ export function Entrar() {
         </label>
         {modo !== 'esqueci' && (
           <label className="stack" style={{ gap: 4 }}><span className="note">Senha</span>
-            <input className="in" type="password" required minLength={8} autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
+            <input className="in" type="password" required minLength={modo === 'cadastrar' ? 8 : undefined} autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
             value={senha} onChange={e => setSenha(e.target.value)} />
           </label>
         )}

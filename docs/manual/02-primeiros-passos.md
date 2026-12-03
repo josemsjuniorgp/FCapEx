@@ -36,7 +36,7 @@ Você só precisa de:
 
 6. O sistema avisa: *"Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre."*
 
-> **Sobre a senha.** Ao criar a conta, o sistema aceita senhas de **6 caracteres ou mais**. Use uma senha mais longa, com pelo menos **8 caracteres**: é o mínimo que o sistema exige quando você redefine a senha ou cria a senha por convite (seções 3 e 5).
+> **Sobre a senha.** A senha precisa ter **pelo menos 8 caracteres**, ao criar a conta, ao redefinir a senha e ao criar a senha por convite. Quanto mais longa, melhor.
 
 ---
 
