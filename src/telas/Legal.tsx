@@ -42,7 +42,7 @@ export function Termos() {
       <ul>
         <li>Você precisa informar um e-mail válido e confirmá-lo pelo link que enviamos. Cada pessoa usa a sua própria conta; não compartilhe sua senha.</li>
         <li>Quem cria uma empresa no sistema torna-se o <b>Administrador</b> dela e responde pelas pessoas que convida e pelo papel que dá a cada uma
-          (Administrador, Orçamentista, Revisor ou Somente leitura).</li>
+          (Administrador, Orçamentista, Gerência ou Somente leitura).</li>
         <li>Você é responsável por manter as informações do cadastro corretas e por tudo que for feito com a sua conta.</li>
       </ul>
 
@@ -147,7 +147,7 @@ export function Privacidade() {
       <h2>5. Como protegemos</h2>
       <ul>
         <li>Conexão criptografada (HTTPS) e senhas guardadas com criptografia.</li>
-        <li>Isolamento entre empresas: cada empresa só acessa os próprios dados, garantido por regras no banco de dados, e acesso por papéis (Administrador, Orçamentista, Revisor, Somente leitura).</li>
+        <li>Isolamento entre empresas: cada empresa só acessa os próprios dados, garantido por regras no banco de dados, e acesso por papéis (Administrador, Orçamentista, Gerência, Somente leitura).</li>
         <li>Cópias de segurança periódicas e acesso restrito à infraestrutura.</li>
       </ul>
       <p>Nenhum sistema é totalmente imune a falhas. Se houver um incidente que possa trazer risco relevante aos titulares, comunicaremos você e a Autoridade Nacional de Proteção de Dados nos termos da lei.</p>

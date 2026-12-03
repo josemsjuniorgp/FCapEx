@@ -21,7 +21,7 @@ Para que serve · Quem faz (papel) · Antes de começar · Passo a passo (com te
 ## Parte A — Começando
 1. **O que é o FCapEx e como ele pensa** — do orçamento à decisão de investimento; mapa das telas; os 4 elementos (cliente › projeto › Mapa de Preços › estudo); quem faz o quê.
 2. **Primeiros passos** — criar conta, confirmar o e-mail, "esqueci minha senha", criar a empresa, o menu lateral, Termos e Privacidade.
-3. **Equipe e permissões** — papéis (Administrador, Orçamentista, Revisor, Somente leitura), convidar por e-mail, "convite pendente", o que cada papel pode alterar.
+3. **Equipe e permissões** — papéis (Administrador, Orçamentista, Gerência, Somente leitura), convidar por e-mail, "convite pendente", o que cada papel pode alterar.
 4. **Clientes e projetos** — criar cliente e projeto, fase e classe AACE, data de partida, o espaço do projeto e suas abas.
 5. **Padrões da empresa e parâmetros do projeto** — moedas e câmbio, tributos, fretes, BDIs; "padrão da empresa" × "do projeto"; copiar de outro projeto.
 

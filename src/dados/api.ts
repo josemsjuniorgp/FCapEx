@@ -6,9 +6,9 @@ import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAn
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 import { normalizarMontadorOpex, type MontadorOpex } from '../dominio/montadores';
 
-export type Papel = 'admin' | 'orcamentista' | 'revisor' | 'leitura';
+export type Papel = 'admin' | 'orcamentista' | 'gerencia' | 'leitura';
 export const NOME_PAPEL: Record<Papel, string> = {
-  admin: 'Administrador', orcamentista: 'Orçamentista', revisor: 'Revisor', leitura: 'Somente leitura',
+  admin: 'Administrador', orcamentista: 'Orçamentista', gerencia: 'Gerência', leitura: 'Somente leitura',
 };
 
 export interface Empresa { id: string; nome: string; papel: Papel }

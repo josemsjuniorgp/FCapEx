@@ -29,7 +29,7 @@ export function Equipe() {
     <div className="stack" style={{ maxWidth: 800 }}>
       <h1>Equipe · {empresa.nome}</h1>
       <p className="note">A pessoa convidada recebe um e-mail para criar a senha e já entra na empresa. Quem já tem conta entra direto, sem e-mail.</p>
-      <p className="note">Administrador: tudo, inclusive clientes, parâmetros e equipe. Orçamentista: projetos, Mapas e biblioteca. Revisor e Somente leitura: consultam.</p>
+      <p className="note">Administrador: controla tudo (clientes, parâmetros, equipe e Carteira de Investimentos) e vê tudo. Orçamentista: edita projetos, Mapas, estudos e biblioteca; não tem acesso à Carteira de Investimentos. Gerência: consulta tudo, inclusive a Carteira, sem editar. Somente leitura: consulta tudo, exceto a Carteira, sem editar.</p>
       {ehAdmin && (
         <div className="card row" style={{ padding: 12 }}>
           <input className="in" style={{ flex: 1 }} type="email" placeholder="e-mail da pessoa" value={email} onChange={e => setEmail(e.target.value)} />

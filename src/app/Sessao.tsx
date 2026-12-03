@@ -19,6 +19,8 @@ interface Ctx {
   recarregarParametros: () => Promise<void>;
   podeEditar: boolean;
   ehAdmin: boolean;
+  /** vê o painel Carteira de Investimentos: Administrador e Gerência (os outros papéis nem o enxergam) */
+  veCarteira: boolean;
   sair: () => Promise<void>;
   /** chegou por link de convite ou de recuperação: precisa escolher a senha */
   definirSenha: 'invite' | 'recovery' | null;
@@ -84,6 +86,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       recarregarParametros,
       podeEditar: empresa?.papel === 'admin' || empresa?.papel === 'orcamentista',
       ehAdmin: empresa?.papel === 'admin',
+      veCarteira: empresa?.papel === 'admin' || empresa?.papel === 'gerencia',
       sair,
       definirSenha,
       senhaDefinida: () => setDefinirSenha(null),

@@ -25,7 +25,7 @@ const MENU: [string, string, string][] = [
 ];
 
 function Shell() {
-  const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha } = useSessao();
+  const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha, veCarteira } = useSessao();
   const local = useLocation();
   // documentos legais: públicos, abrem com ou sem login
   if (local.pathname === '/termos') return <Termos />;
@@ -39,7 +39,7 @@ function Shell() {
       <nav className="side" aria-label="Navegação">
         <div className="brand2"><i>FC</i><div><b>FCapEx</b><small>Mapas de Preços CapEx</small></div></div>
         <div className="nav-label">Menu</div>
-        {MENU.map(([to, nome, d]) => (
+        {MENU.filter(([to]) => to !== '/negocio' || veCarteira).map(([to, nome, d]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'nav-item' + (isActive || (to === '/' && (local.pathname.startsWith('/px/') || local.pathname.startsWith('/projeto/'))) || (to === '/negocio' && local.pathname.startsWith('/estudo/')) ? ' ativo' : '')}>
             {I(d)}{nome}
           </NavLink>
@@ -67,7 +67,7 @@ function Shell() {
                 <Route path="/" element={<Projetos />} />
                 <Route path="/px/:id/comparar" element={<Comparar />} />
                 <Route path="/biblioteca" element={<Biblioteca />} />
-                <Route path="/negocio" element={<Carteira />} />
+                <Route path="/negocio" element={veCarteira ? <Carteira /> : <Navigate to="/" replace />} />
                 <Route path="/projeto/:id/:aba?" element={<ProjetoEspaco />} />
                 <Route path="/padroes" element={<Padroes />} />
                 <Route path="/equipe" element={<Equipe />} />

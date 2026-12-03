@@ -111,7 +111,7 @@ Depois de criar a empresa você chega à tela de **Projetos**, ainda vazia.
 
 ### Cartão da conta (canto inferior esquerdo)
 
-- **Nome da empresa** e o seu **papel** nela (Administrador, Orçamentista, Revisor ou Somente leitura).
+- **Nome da empresa** e o seu **papel** nela (Administrador, Orçamentista, Gerência ou Somente leitura).
 - O **e-mail** da sua conta.
 - **Sair**.
 - **Trocar empresa** (aparece só se você participa de mais de uma).

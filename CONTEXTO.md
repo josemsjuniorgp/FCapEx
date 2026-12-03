@@ -39,7 +39,10 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 - `src/dominio/` — regras puras, testadas: `calculo.ts` (cálculo e Check), `colunas.ts`, `pq.ts` (leitura de PQ),
   `excel.ts` (ExcelJS sob demanda), `exportar.ts` (Excel profissional), `normalizacao.ts`.
 - `src/dados/` — acesso ao Supabase (`api.ts`). `src/telas/` — telas React. `src/app/` — sessão, UI comum, larguras.
-- Banco: toda tabela tem `empresa_id` com RLS. Papéis: Administrador, Orçamentista, Revisor, Somente leitura.
+- Banco: toda tabela tem `empresa_id` com RLS. Papéis (enum `papel`: admin, orcamentista, gerencia, leitura):
+  Administrador controla tudo e vê tudo; Orçamentista edita tudo **exceto** a Carteira de Investimentos (o menu nem aparece e o banco não deixa ler a tabela `carteiras`);
+  Gerência (antes "Revisor") só consulta, tudo, inclusive a Carteira; Somente leitura só consulta, exceto a Carteira.
+  Carteira: lê Administrador e Gerência (`pode_ver_carteira`), só o Administrador grava. `Sessao.veCarteira` controla menu, rota `/negocio` e links para a Carteira.
 
 ## Regras de negócio (estado atual)
 

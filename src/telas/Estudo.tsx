@@ -27,7 +27,7 @@ const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefi
 /** Tela de um Estudo de Viabilidade: premissas, CapEx, OpEx, Receitas/Economias, Resultados, Risco e Relatório. */
 export function Estudo() {
   const { id = '' } = useParams();
-  const { empresa, parametrosDe, podeEditar } = useSessao();
+  const { empresa, parametrosDe, podeEditar, veCarteira } = useSessao();
   const acao = useAcao();
   const ir = useNavigate();
   const [estudo, setEstudo] = useState<EstudoDb | null>(null);
@@ -157,7 +157,7 @@ export function Estudo() {
         </button>
         <div className="px-cab-txt">
           <nav className="trilha" aria-label="Trilha">
-            <Link to="/negocio">Carteira de Investimentos</Link>
+            {veCarteira ? <Link to="/negocio">Carteira de Investimentos</Link> : <Link to="/">Projetos</Link>}
             {cliente && <><span className="sep">›</span><span>{cliente.nome}</span></>}
             {projeto && <><span className="sep">›</span><Link to={`/projeto/${projeto.id}/negocio`} className="atual">{projeto.nome}</Link></>}
           </nav>
@@ -179,7 +179,7 @@ export function Estudo() {
         <Kpi rot="Payback" val={r.payback ? `ano ${r.payback}` : 'não paga'} sub={opNoAno ? `${opNoAno} anos após a partida` : 'no horizonte do estudo'} tom={r.payback ? 'bom' : 'ruim'} />
         <Kpi rot="CapEx" val={`R$ ${nf(r.capexTotal / 1e6, 1)} mi`} sub={`${capex.mapas.length} ${capex.mapas.length === 1 ? 'Mapa de Preços' : 'Mapas de Preços'}${capex.adicional ? ' + adicional' : ''}`} />
         <Kpi rot="OpEx anual (ano cheio)" val={`R$ ${nf(r.opexAnoCheio / 1e6, 1)} mi`} sub={estudo.tipo === 'economia' ? `economia R$ ${nf(r.receitaAnoCheio / 1e6, 1)} mi/ano` : `receita R$ ${nf(r.receitaAnoCheio / 1e6, 1)} mi/ano`} />
-        <Kpi rot="Índice de lucratividade" val={indiceLucratividade(r) === null ? '—' : nf(indiceLucratividade(r)!, 2)} sub={`VPL ÷ VP do CapEx (R$ ${nf(r.vpCapex / 1e6, 1)} mi) · ver na Carteira`} />
+        <Kpi rot="Índice de lucratividade" val={indiceLucratividade(r) === null ? '—' : nf(indiceLucratividade(r)!, 2)} sub={`VPL ÷ VP do CapEx (R$ ${nf(r.vpCapex / 1e6, 1)} mi)${veCarteira ? ' · ver na Carteira' : ''}`} />
         <Kpi rot="Custo do ciclo de vida" val={`R$ ${nf(r.lcc / 1e6, 0)} mi`} sub={`CapEx + OpEx em ${premissas.anosObra + premissas.anosOperacao} anos`} />
       </div>
 
@@ -413,6 +413,7 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
   r: ResultadoEstudo; p: Premissas; tipo: string; torn: ReturnType<typeof tornado>; editavel: boolean; calendario: Record<number, number>;
   ligacao: LigacaoCrono | null; onTransicao: (usar: boolean) => void; quadro: React.ReactNode; incentivo: React.ReactNode; paradas: React.ReactNode;
 }) {
+  const { veCarteira } = useSessao();
   const m = (v: number) => (Math.abs(v) < 0.5 ? '' : nf(v / 1e6, 2));
   const anosCal = Object.keys(calendario).map(Number).sort((a, b) => a - b);
   const vplCom = ligacao ? (ligacao.ativa ? r.vpl : ligacao.vplOutro) : null, vplSem = ligacao ? (ligacao.ativa ? ligacao.vplOutro : r.vpl) : null;
@@ -441,7 +442,7 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
       )}
       {anosCal.length > 0 && (
         <section className="card estudo-bloco">
-          <h2>CapEx por ano-calendário <small className="note">alimenta o orçamento da Carteira</small></h2>
+          <h2>CapEx por ano-calendário {veCarteira && <small className="note">alimenta o orçamento da Carteira</small>}</h2>
           <table className="t estudo-comp"><tbody>
             {anosCal.map(a => <tr key={a}><td>{a}</td><td className="num"><b>R$ {nf(calendario[a] / 1e6, 2)} mi</b></td></tr>)}
           </tbody></table>

@@ -24,7 +24,7 @@ interface Linha { ec: EstudoCarteira; r: ResultadoEstudo; il: number | null; tax
  * por ano-calendário e o que cabe nele. Uma carteira por empresa; as decisões "forçar"/"excluir" e o orçamento ficam salvos.
  */
 export function Carteira() {
-  const { empresa, parametrosDe, podeEditar } = useSessao();
+  const { empresa, parametrosDe, ehAdmin: podeEditar } = useSessao();  // só o Administrador altera a Carteira; a Gerência consulta
   const acao = useAcao();
   const ir = useNavigate();
   const [dados, setDados] = useState<DadosCarteira | null>(null);

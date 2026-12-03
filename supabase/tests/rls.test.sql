@@ -132,8 +132,8 @@ reset role;
 
 -- 13) Equipe: admin adiciona por e-mail; orçamentista não; empresa não fica sem admin
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
-select public.adicionar_membro((select v from ids where k='A'), 'EVE@X', 'revisor');
-select pg_temp.confere((select papel::text from public.listar_membros((select v from ids where k='A')) where email = 'eve@x') = 'revisor', 'admin adiciona membro por e-mail');
+select public.adicionar_membro((select v from ids where k='A'), 'EVE@X', 'gerencia');
+select pg_temp.confere((select papel::text from public.listar_membros((select v from ids where k='A')) where email = 'eve@x') = 'gerencia', 'admin adiciona membro por e-mail');
 select pg_temp.confere((select count(*) from public.listar_membros((select v from ids where k='B'))) = 0, 'não lista membros de outra empresa');
 select pg_temp.deve_falhar(format($q$select public.adicionar_membro(%L, 'ninguem@x', 'leitura')$q$, (select v from ids where k='A')), 'e-mail inexistente');
 select pg_temp.deve_falhar(format($q$delete from public.membros where empresa_id = %L and usuario_id = '00000000-0000-0000-0000-00000000000a'$q$, (select v from ids where k='A')), 'remover o único admin');
@@ -423,23 +423,37 @@ select pg_temp.confere((select mapa_id from public.cronograma_itens where id = '
 delete from public.projetos where id = (select v from ids where k='projA2');
 select pg_temp.confere((select count(*) from public.cronograma_itens where projeto_id = (select v from ids where k='projA2')) = 0, 'excluir projeto apaga o cronograma dele');
 
--- 25) Carteira da empresa: orçamentista salva; leitura só vê; outra empresa não vê nem grava; uma por empresa
-select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+-- 25) Carteira da empresa: só o Administrador grava; Administrador e Gerência veem; Orçamentista e Somente leitura não enxergam; uma por empresa
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 insert into public.carteiras (empresa_id, orcamento, taxa_unica, decisoes)
   values ((select v from ids where k='A'), '{"2027": 45000000, "2028": 30000000}', 0.10, '{"x": "forcar"}');
-select pg_temp.confere((select count(*) from public.carteiras) = 1, 'orçamentista salva a carteira');
+select pg_temp.confere((select count(*) from public.carteiras) = 1, 'administrador salva a carteira');
 update public.carteiras set orcamento = '{"2027": 50000000}' where empresa_id = (select v from ids where k='A');
-select pg_temp.confere((select orcamento->>'2027' from public.carteiras) = '50000000', 'orçamentista altera o orçamento');
+select pg_temp.confere((select orcamento->>'2027' from public.carteiras) = '50000000', 'administrador altera o orçamento');
 select pg_temp.deve_falhar(format($q$insert into public.carteiras (empresa_id) values (%L)$q$, (select v from ids where k='A')), 'segunda carteira da mesma empresa');
 select pg_temp.deve_falhar(format($q$insert into public.carteiras (empresa_id, taxa_unica) values (%L, 9)$q$, (select v from ids where k='B')), 'taxa única fora do limite (e empresa alheia)');
 reset role;
-select pg_temp.como('00000000-0000-0000-0000-00000000000c');
-select pg_temp.confere((select count(*) from public.carteiras) = 1 and (select taxa_unica from public.carteiras) = 0.10, 'leitura vê a carteira');
+-- orçamentista não enxerga nem grava
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select pg_temp.confere((select count(*) from public.carteiras) = 0, 'orçamentista não vê a carteira');
 update public.carteiras set taxa_unica = 0.5;
 delete from public.carteiras;
-select pg_temp.deve_falhar(format($q$insert into public.carteiras (empresa_id) values (%L)$q$, (select v from ids where k='B')), 'leitura gravar carteira de outra empresa');
+select pg_temp.deve_falhar(format($q$insert into public.carteiras (empresa_id) values (%L)$q$, (select v from ids where k='B')), 'orçamentista gravar carteira');
 reset role;
-select pg_temp.confere((select count(*) from public.carteiras) = 1 and (select taxa_unica from public.carteiras) = 0.10, 'leitura não altera nem apaga a carteira');
+-- somente leitura não enxerga nem grava
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.confere((select count(*) from public.carteiras) = 0, 'somente leitura não vê a carteira');
+update public.carteiras set taxa_unica = 0.5;
+delete from public.carteiras;
+reset role;
+-- gerência vê, mas não altera
+select pg_temp.como('00000000-0000-0000-0000-0000000000ee');
+select pg_temp.confere((select count(*) from public.carteiras) = 1 and (select taxa_unica from public.carteiras) = 0.10, 'gerência vê a carteira');
+update public.carteiras set taxa_unica = 0.5;
+delete from public.carteiras;
+select pg_temp.deve_falhar(format($q$insert into public.carteiras (empresa_id) values (%L)$q$, (select v from ids where k='B')), 'gerência gravar carteira');
+reset role;
+select pg_temp.confere((select count(*) from public.carteiras) = 1 and (select taxa_unica from public.carteiras) = 0.10 and (select orcamento->>'2027' from public.carteiras) = '50000000', 'ninguém além do administrador altera ou apaga a carteira');
 select pg_temp.como('00000000-0000-0000-0000-0000000000ff');
 select pg_temp.confere((select count(*) from public.carteiras) = 0, 'estranho não vê a carteira');
 select pg_temp.deve_falhar(format($q$insert into public.carteiras (empresa_id) values (%L)$q$, (select v from ids where k='A')), 'estranho gravar carteira de outra empresa');
