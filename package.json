@@ -16,6 +16,7 @@
     "@sentry/browser": "^11.21.0",
     "@supabase/supabase-js": "^2.119.2",
     "exceljs": "^4.4.0",
+    "marked": "^18.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.6"

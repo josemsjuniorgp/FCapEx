@@ -93,7 +93,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   }, [convidado, EX2]));
   await passo('equipe: tela e formulário de convite', async () => {
     await irMenu('Equipe'); await p.getByRole('heading', { name: /Equipe/ }).waitFor(); await p.waitForTimeout(400);
-    await limpa2(); await foto(main(), '03-01-equipe.png');
+    await limpa2(); await foto(main().locator('div.stack').first(), '03-01-equipe.png');
   });
   await passo('equipe: lista de papéis', async () => {
     await p.getByPlaceholder('e-mail da pessoa').fill(convidado);
@@ -103,7 +103,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   await passo('equipe: convite pendente', async () => {
     await p.getByRole('button', { name: 'Convidar' }).click();
     await p.getByText('convite pendente').waitFor(); await p.waitForTimeout(500);
-    await limpa2(); await foto(main(), '03-03-convite-pendente.png');
+    await limpa2(); await foto(main().locator('div.stack').first(), '03-03-convite-pendente.png');
   });
 
   // ------------------------------------------------------------ Capítulo 4 — Clientes e projetos

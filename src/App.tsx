@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ProvedorSessao, useSessao } from './app/Sessao';
 import { iniciais, ProvedorAviso } from './app/ui';
@@ -16,12 +17,16 @@ import { Padroes } from './telas/Padroes';
 import { ProjetoEspaco } from './telas/ProjetoEspaco';
 import { Projetos } from './telas/Projetos';
 
+// manual e curso (textos e imagens) só são baixados quando alguém abre a Ajuda
+const Ajuda = lazy(() => import('./telas/Ajuda').then(m => ({ default: m.Ajuda })));
+
 const I = (d: string) => <svg viewBox="0 0 24 24"><path d={d} /></svg>;
 const MENU: [string, string, string][] = [
   ['/', 'Projetos', 'M3 7h18M3 12h18M3 17h12'],
   ['/biblioteca', 'Biblioteca', 'M4 4h6l2 2h8v14H4z'],
   ['/negocio', 'Carteira de Investimentos', 'M3 17l6-6 4 4 8-8M15 7h6v6'],
   ['/equipe', 'Equipe', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-5-5'],
+  ['/ajuda', 'Ajuda e Curso', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 17h.01'],
 ];
 
 function Shell() {
@@ -40,7 +45,7 @@ function Shell() {
         <div className="brand2"><i>FC</i><div><b>FCapEx</b><small>Mapas de Preços CapEx</small></div></div>
         <div className="nav-label">Menu</div>
         {MENU.filter(([to]) => to !== '/negocio' || veCarteira).map(([to, nome, d]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'nav-item' + (isActive || (to === '/' && (local.pathname.startsWith('/px/') || local.pathname.startsWith('/projeto/'))) || (to === '/negocio' && local.pathname.startsWith('/estudo/')) ? ' ativo' : '')}>
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'nav-item' + (isActive || (to === '/' && (local.pathname.startsWith('/px/') || local.pathname.startsWith('/projeto/'))) || (to === '/negocio' && local.pathname.startsWith('/estudo/')) || (to === '/ajuda' && local.pathname.startsWith('/curso')) ? ' ativo' : '')}>
             {I(d)}{nome}
           </NavLink>
         ))}
@@ -71,6 +76,8 @@ function Shell() {
                 <Route path="/projeto/:id/:aba?" element={<ProjetoEspaco />} />
                 <Route path="/padroes" element={<Padroes />} />
                 <Route path="/equipe" element={<Equipe />} />
+                <Route path="/ajuda/:slug?" element={<Suspense fallback={<p className="note">Carregando…</p>}><Ajuda tipo="manual" /></Suspense>} />
+                <Route path="/curso/:slug?" element={<Suspense fallback={<p className="note">Carregando…</p>}><Ajuda tipo="curso" /></Suspense>} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </section>

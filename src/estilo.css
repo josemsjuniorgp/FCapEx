@@ -892,3 +892,74 @@ table.grid.estudo-tab thead tr.h th{white-space:nowrap}
 /* Incentivo fiscal sobre o IR: anos com a alíquota reduzida ficam em verde claro no fluxo ano a ano */
 .estudo-fluxo tbody tr.inc td{background:var(--ok-soft) !important}
 .estudo-fluxo tbody tr.par td{background:var(--warn-soft) !important}
+
+/* ---------------------------------------------------------------- Ajuda: manual e curso (src/telas/Ajuda.tsx) */
+.ajuda{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--bg)}
+.ajuda-cab{display:flex;align-items:center;gap:12px;padding:14px 22px;background:var(--surface);border-bottom:1px solid var(--line)}
+.ajuda-cab h1{font-size:18px}
+.ajuda-abas{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}
+.ajuda-abas a{padding:5px 16px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:600}
+.ajuda-abas a.on{background:var(--accent);color:var(--accent-ink)}
+.ajuda-corpo{display:grid;grid-template-columns:300px minmax(0,1fr);flex:1;min-height:0}
+.ajuda-lateral{display:flex;flex-direction:column;gap:14px;padding:16px 14px;overflow:auto;background:var(--surface);border-right:1px solid var(--line)}
+.ajuda-lateral .in{width:100%}
+.ajuda-parte{display:flex;flex-direction:column;gap:2px}
+.ajuda-parte h3{margin:2px 0 4px;padding:0 8px}
+.ajuda-parte a,.ajuda-parte .breve{display:block;padding:6px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px;line-height:1.3}
+.ajuda-parte a:hover{background:var(--accent-soft)}
+.ajuda-parte a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.ajuda-parte .breve{color:var(--muted);opacity:.7;cursor:default}
+.ajuda-parte .breve i{display:inline-block;margin-left:6px;font-size:10px;font-style:normal;border:1px solid var(--line);border-radius:999px;padding:0 6px;vertical-align:1px}
+.ajuda-outro{margin-top:auto;padding:10px 8px;border-top:1px solid var(--line);color:var(--accent);font-weight:600;text-decoration:none}
+.ajuda-achados{display:flex;flex-direction:column;gap:6px}
+.ajuda-achado{display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none}
+.ajuda-achado:hover{background:var(--accent-soft)}
+.ajuda-achado small{color:var(--muted);line-height:1.35}
+.ajuda-texto{overflow:auto;padding:26px 34px 60px;min-width:0}
+.ajuda-prox{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:860px;margin:36px auto 0;padding-top:18px;border-top:1px solid var(--line)}
+.ajuda-prox a{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none}
+.ajuda-prox a:hover{border-color:var(--accent)}
+.ajuda-prox small{color:var(--muted)}
+/* texto em Markdown */
+.md{max-width:860px;margin:0 auto;font-size:15px;line-height:1.65;color:var(--ink)}
+.md h1{font-size:28px;line-height:1.2;margin:0 0 14px}
+.md h2{font-size:20px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+.md h3{font-size:16px;text-transform:none;letter-spacing:0;color:var(--ink);margin:24px 0 8px}
+.md h4{font-size:14px;margin:18px 0 6px}
+.md p{margin:0 0 12px}
+.md a{color:var(--accent)}
+.md hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+.md ul,.md ol{margin:0 0 12px;padding-left:24px}
+.md li{margin:3px 0}
+.md li>p{margin:6px 0}
+.md code{font-family:var(--mono);font-size:.9em;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+.md pre{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;line-height:1.45}
+.md pre code{background:none;padding:0}
+.md blockquote{margin:14px 0;padding:10px 16px;background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:0 8px 8px 0}
+.md blockquote p:last-child{margin-bottom:0}
+.md img{display:block;max-width:100%;height:auto;margin:12px 0;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.md-tabela{overflow-x:auto;margin:12px 0}
+.md table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+.md th,.md td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.md th{background:var(--accent-soft);font-weight:600}
+.md th[align=center],.md td[align=center]{text-align:center}
+.md th[align=right],.md td[align=right]{text-align:right}
+/* versão para PDF */
+.ajuda-papel{padding:24px 34px}
+.ajuda-impressao{overflow:auto}
+.capa{padding:60px 0 40px;border-bottom:1px solid var(--line);margin-bottom:30px}
+.capa small{letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.capa h1{font-size:38px;margin:8px 0}
+.capa-indice{columns:2;color:var(--muted);margin-top:26px}
+.doc-impresso{margin-bottom:40px}
+@media (max-width:900px){.ajuda-corpo{grid-template-columns:1fr}.ajuda-lateral{max-height:40vh;border-right:0;border-bottom:1px solid var(--line)}.ajuda-texto{padding:20px 16px 50px}}
+@media print{
+  html,body,.app,.main,.view,.ajuda,.ajuda-impressao{height:auto !important;overflow:visible !important;display:block !important}
+  nav.side,.nao-imprime,.toast{display:none !important}
+  body{background:#fff;color:#000}
+  .ajuda-papel{padding:0}
+  .md{max-width:none;font-size:11pt}
+  .capa,.doc-impresso{break-after:page}
+  .md h2,.md h3,.md img,.md table,.md blockquote{break-inside:avoid}
+  .md img{box-shadow:none}
+}
