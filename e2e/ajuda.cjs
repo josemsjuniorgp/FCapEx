@@ -85,12 +85,36 @@ const email = `ajuda${Date.now()}@teste.dev`;
     await p.locator('.md').getByRole('link', { name: /capítulo 13/i }).first().click();
     await p.getByRole('heading', { name: '13. Os montadores' }).waitFor();
   });
+  await passo('lote 5: capítulos 15 a 21 do manual e módulos 7 a 10 do curso abrem, com imagens e links', async () => {
+    await p.getByRole('link', { name: 'Manual', exact: true }).click();
+    await p.locator('.ajuda-parte').getByRole('link', { name: /Criar o estudo/ }).first().click();
+    await p.getByRole('heading', { name: '15. Criar o estudo' }).waitFor();
+    await p.waitForFunction(() => { const i = document.querySelector('.md img'); return i && i.complete && i.naturalWidth > 0; });
+    const nav = () => p.getByRole('navigation', { name: 'Anterior e próximo' });
+    for (const t of ['16. CapEx, receitas e OpEx do estudo', '17. Resultados', '18. Risco e cenários', '19. Incentivo fiscal e paradas de manutenção', '20. Carteira de Investimentos', '21. Exportar e apresentar']) {
+      await nav().getByRole('link', { name: /Próximo/ }).click();
+      await p.getByRole('heading', { name: t }).waitFor();
+    }
+    await p.waitForFunction(() => { const i = document.querySelector('.md img'); return i && i.complete && i.naturalWidth > 0; });
+    await p.getByRole('link', { name: 'Curso', exact: true }).click();
+    await p.locator('.ajuda-parte').getByRole('link', { name: /Matemática financeira/ }).first().click();
+    await p.getByRole('heading', { name: /Módulo 7\. Matemática financeira/ }).waitFor();
+    for (const t of [/Módulo 8\. Fluxo de caixa/, /Módulo 9\. Incerteza e risco/, /Módulo 10\. Decisão em portfólio/]) {
+      await nav().getByRole('link', { name: /Próximo/ }).click();
+      await p.getByRole('heading', { name: t }).waitFor();
+    }
+    await p.screenshot({ path: `${S}/shots/ajuda-6-modulo10.png` });
+    await p.locator('.md').getByRole('link', { name: /capítulo 20/i }).first().click();
+    await p.getByRole('heading', { name: '20. Carteira de Investimentos' }).waitFor();
+  });
   await passo('versão para PDF mostra o texto completo e o botão de imprimir', async () => {
     await p.goto(SITE + '/ajuda/imprimir');
     await p.getByRole('button', { name: 'Imprimir / salvar em PDF' }).waitFor();
     await p.getByRole('heading', { name: '5. Padrões da empresa e parâmetros do projeto' }).waitFor();
     await p.getByRole('heading', { name: '1. O que é o FCapEx e como ele pensa' }).waitFor();
     await p.getByRole('heading', { name: '14. Cronograma' }).waitFor();
+    await p.getByRole('heading', { name: '15. Criar o estudo' }).waitFor();
+    await p.getByRole('heading', { name: '21. Exportar e apresentar' }).waitFor();
   });
   console.log('FIM');
   await b.close();

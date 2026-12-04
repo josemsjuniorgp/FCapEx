@@ -2,6 +2,7 @@
 // Para cada capítulo há um bloco; quando uma tela mudar, rode de novo e as imagens do manual se atualizam.
 const { chromium } = require('playwright');
 const fs = require('fs');
+const ExcelJS = require('exceljs');
 const path = require('path');
 const SITE = 'http://127.0.0.1:5173';
 const IMG = path.join(__dirname, '..', 'docs', 'manual', 'img');
@@ -12,7 +13,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   const b = await chromium.launch({ args: ['--lang=pt-BR'], env: { ...process.env, LANGUAGE: 'pt_BR', LANG: 'pt_BR.UTF-8' } });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
   const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
-  const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); process.exit(1); } };
+  const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('.estudo-kpis').innerText().catch(() => '')).replace(/\s+/g, ' ')); await p.screenshot({ path: '/tmp/manual-erro.png', fullPage: true }).catch(() => {}); process.exit(1); } };
   // troca o e-mail real (com carimbo de tempo) pelo e-mail de exemplo nos textos da página, para as imagens ficarem limpas
   const limpa = real => p.evaluate(([r, ex]) => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
@@ -816,6 +817,215 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await aba('CapEx'); await p.getByText(/Vinculado ao Cronograma do projeto/).waitFor(); await p.waitForTimeout(500);
     await foto(p.getByText(/Vinculado ao Cronograma do projeto/).locator('xpath=ancestor-or-self::*[contains(@class,"card")][1]'), '14-08-estudo-vinculado.png');
   });
+
+  // ================================================================ Lote 5 — decisão de investimento (capítulos 15 a 21)
+  const secao = h => p.locator('section.card', { has: p.getByRole('heading', { name: h }) }).first();
+  const noTopo = () => p.evaluate(() => window.scrollTo(0, 0));
+  const abrirProjeto = async nome => { await irMenu('Projetos'); await p.locator('.proj-card', { hasText: nome }).getByRole('button', { name: 'Abrir projeto' }).click(); await p.getByRole('tab', { name: 'CapEx' }).waitFor(); };
+  const kpiOk = async (rot, re) => { let t = ''; for (let i = 0; i < 40; i++) { t = await kpiTxt(rot).catch(() => ''); if (re.test(t)) return; await p.waitForTimeout(250); } throw new Error(`${rot}: ${t}`); };
+
+  // ---- Capítulo 15 — Criar o estudo (premissas da "Alternativa base")
+  await passo('estudo (cap. 15): abrir a Alternativa base e preencher as premissas', async () => {
+    await abrirProjeto('Planta de Britagem'); await aba('Modelo de Negócio');
+    await p.locator('.px-card, tr', { hasText: 'Alternativa base' }).first().waitFor(); await p.waitForTimeout(500);
+    await foto(corpo(), '15-01-modelo-de-negocio.png');
+    await p.getByRole('button', { name: 'Abrir' }).first().click();
+    await p.locator('.px-cab', { hasText: 'Alternativa base' }).waitFor();
+    await aba('Premissas'); await p.getByRole('heading', { name: 'Horizonte' }).waitFor();
+    const r = p.getByLabel(/Rampa de partida/); await r.fill('70; 90'); await r.blur(); await p.waitForTimeout(800);
+    await comTela(1440, 1500, async () => { await noTopo(); await p.waitForTimeout(300); await foto(p.locator('.estudo-premissas'), '15-02-premissas.png'); });
+  });
+
+  // ---- Capítulo 16 — CapEx, receitas e OpEx do estudo
+  await passo('estudo (cap. 16): CapEx adicional, desembolso, receita e OpEx', async () => {
+    await aba('CapEx');
+    await campoEnter(p.getByLabel('CapEx adicional'), '1500000');
+    const dsc = p.getByLabel('Descrição do adicional'); await dsc.fill('Licenças ambientais e terreno'); await dsc.press('Tab'); await p.waitForTimeout(600);
+    await kpiOk('CapEx', /R\$ 9,7 mi/);
+    await foto(secao('Mapas de Preços do projeto'), '16-01-capex-mapas-e-adicional.png');
+    await foto(secao('Cronograma de desembolso'), '16-02-desembolso.png');
+    await aba('Receitas');
+    await inserirOpex([['Produto', 'Brita graduada'], ['Fixo / Variável', 'variavel'], ['Unid', 't'], ['Quantidade', '1200000'], ['Preço', '20'], ['Dedução', '9,25']]);
+    await p.waitForTimeout(700);
+    await kpiOk('OpEx anual', /R\$ 17,9 mi/); await kpiOk('VPL', /R\$ 10,7 mi/);
+    await comTela(1900, 700, () => foto(p.locator('.estudo-tab').first(), '16-03-receitas.png'));
+  });
+
+  // ---- Capítulo 17 — Resultados
+  await passo('estudo (cap. 17): indicadores, fluxo de caixa e fluxo ano a ano', async () => {
+    await kpiOk('TIR', /23,5%/); await kpiOk('Payback', /ano 6/); await kpiOk('Índice de lucratividade', /1,23/); await kpiOk('Custo do ciclo de vida', /R\$ 374 mi/);
+    await aba('Resultados'); await p.getByRole('heading', { name: 'Fluxo ano a ano' }).waitFor(); await p.waitForTimeout(600);
+    await noTopo();
+    await comTela(1440, 1100, async () => { await noTopo(); await p.waitForTimeout(300); await fotoUniao([p.locator('.estudo-chips'), p.locator('.estudo-kpis')], '17-01-indicadores.png'); });
+    await foto(secao('Fluxo de caixa do projeto'), '17-02-fluxo-de-caixa.png');
+    await comTela(1900, 1200, () => foto(secao('Fluxo ano a ano'), '17-03-fluxo-ano-a-ano.png'));
+    await secao('Partida no meio do ano').getByText(/VPL R\$ 8,66 mi/).waitFor();
+    await foto(secao('Partida no meio do ano'), '17-04-partida-no-meio-do-ano.png');
+    await foto(secao('CapEx por ano-calendário'), '17-05-capex-por-ano-calendario.png');
+  });
+
+  // ---- Capítulo 18 — Risco e cenários (tornado e cenários; a comparação vem depois, com a segunda alternativa)
+  await passo('estudo (cap. 18): tornado e cenários', async () => {
+    await foto(secao('O que mais mexe no VPL'), '18-01-tornado.png');
+    await aba('Risco e cenários'); await p.getByRole('heading', { name: 'Cenários' }).waitFor(); await p.waitForTimeout(500);
+    await foto(secao('Cenários'), '18-02-cenarios.png');
+  });
+
+  // ---- Capítulo 19 — Incentivo fiscal, reinvestimentos e paradas (ligados para a foto e desligados depois: o resto do manual usa o estudo sem eles)
+  await passo('estudo (cap. 19): incentivo fiscal sobre o IR', async () => {
+    await aba('Premissas');
+    await p.getByLabel('Incentivo fiscal sobre o IR', { exact: true }).check(); await p.waitForTimeout(900);
+    await p.getByText(/15,25%/).first().waitFor();
+    await foto(secao('Incentivo fiscal sobre o IR'), '19-01-incentivo-premissas.png');
+    await kpiOk('VPL', /R\$ 13,1 mi/); await kpiOk('TIR', /26,8%/);
+    await aba('Resultados'); await secao('Incentivo fiscal sobre o IR').waitFor(); await p.waitForTimeout(500);
+    await foto(secao('Incentivo fiscal sobre o IR'), '19-02-incentivo-resultados.png');
+    await aba('Premissas'); await p.getByLabel('Incentivo fiscal sobre o IR', { exact: true }).uncheck(); await p.waitForTimeout(800);
+    await kpiOk('VPL', /R\$ 10,7 mi/);
+  });
+  await passo('estudo (cap. 19): reinvestimento pontual e parada recorrente', async () => {
+    await aba('CapEx'); await p.getByRole('heading', { name: 'Reinvestimentos ao longo da vida' }).waitFor();
+    const rein = secao('Reinvestimentos ao longo da vida');
+    await rein.getByRole('button', { name: 'Pontual' }).click();
+    await rein.getByLabel('Ano', { exact: true }).fill('12'); await rein.getByLabel('Descrição', { exact: true }).fill('Troca do britador primário'); await rein.getByLabel('Valor (R$)').fill('2000000');
+    await rein.getByRole('button', { name: 'Adicionar', exact: true }).click(); await p.waitForTimeout(800);
+    await kpiOk('VPL', /R\$ 10,2 mi/);
+    await rein.getByRole('button', { name: 'Recorrente' }).click();
+    await rein.getByLabel('Descrição', { exact: true }).fill('Parada geral'); await rein.getByLabel('Valor por parada (R$)').fill('600000');
+    await rein.getByLabel('Primeiro ano', { exact: true }).fill('3'); await rein.getByLabel('A cada (anos)').fill('3');
+    await rein.getByLabel('Primeiro ano conta a partir de').selectOption('operacao'); await rein.getByLabel('Tratamento').selectOption('capex');
+    await rein.getByText(/6 paradas/).first().waitFor(); await p.waitForTimeout(400);
+    await foto(rein, '19-03-reinvestimentos.png');
+    await rein.getByRole('button', { name: 'Adicionar parada recorrente' }).click(); await p.waitForTimeout(800);
+    await aba('Resultados'); await p.getByRole('heading', { name: /Paradas de manutenção/ }).waitFor(); await p.waitForTimeout(500);
+    await foto(secao('Paradas de manutenção'), '19-04-paradas-resultados.png');
+    await aba('CapEx');
+    const rein2 = secao('Reinvestimentos ao longo da vida');
+    await rein2.locator('tr', { hasText: 'Parada geral' }).getByRole('button', { name: 'Excluir' }).click(); await p.waitForTimeout(600);
+    await rein2.locator('tr', { hasText: 'Troca do britador primário' }).getByRole('button', { name: 'Excluir' }).click(); await p.waitForTimeout(800);
+    await kpiOk('VPL', /R\$ 10,7 mi/);
+  });
+
+  // ---- Capítulos 15/16/18 — a segunda alternativa ("terceirizada") e a comparação
+  await passo('estudo (cap. 15 e 18): criar a Alternativa terceirizada', async () => {
+    await p.getByRole('button', { name: 'Voltar ao Modelo de Negócio do projeto' }).click();
+    await p.getByRole('button', { name: 'Novo estudo' }).click();
+    await p.getByLabel('Nome da alternativa').fill('Alternativa terceirizada'); await p.waitForTimeout(400);
+    await foto(p.getByRole('dialog'), '15-03-novo-estudo.png');
+    await p.getByRole('button', { name: 'Criar estudo' }).click();
+    await p.locator('.px-cab', { hasText: 'Alternativa terceirizada' }).waitFor();
+    await aba('Premissas'); const r = p.getByLabel(/Rampa de partida/); await r.fill('70; 90'); await r.blur(); await p.waitForTimeout(700);
+    await aba('CapEx'); await campoEnter(p.getByLabel('CapEx adicional'), '1500000');
+    const dsc = p.getByLabel('Descrição do adicional'); await dsc.fill('Licenças ambientais e terreno'); await dsc.press('Tab'); await p.waitForTimeout(500);
+    await aba('OpEx');
+    await p.getByLabel('Usar Frota e equipamentos').uncheck(); await p.waitForTimeout(600);
+    await inserirOpex([['Descrição', 'Carregamento terceirizado'], ['Unid', 'ano'], ['Quantidade', '1'], ['Preço', '4200000']]);
+    await p.waitForTimeout(500);
+    await foto(secao('Orçamentos de OpEx do projeto'), '16-04-opex-sem-frota.png');
+    await aba('Receitas');
+    await inserirOpex([['Produto', 'Brita graduada'], ['Fixo / Variável', 'variavel'], ['Unid', 't'], ['Quantidade', '1200000'], ['Preço', '20'], ['Dedução', '9,25']]);
+    await p.waitForTimeout(600);
+  });
+  await passo('estudo (cap. 18): vincular ao cronograma e comparar as alternativas', async () => {
+    await p.getByRole('button', { name: 'Voltar ao Modelo de Negócio do projeto' }).click();
+    await aba('Cronograma');
+    await p.getByRole('button', { name: 'Aplicar a todos os estudos do projeto' }).click();
+    await p.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await p.locator('.cg-lig tr', { hasText: 'Estudos do projeto' }).getByText('2 vinculados').waitFor();
+    await aba('Modelo de Negócio'); await p.waitForTimeout(500);
+    await foto(corpo(), '15-04-duas-alternativas.png');
+    await p.getByRole('button', { name: 'Abrir' }).nth(1).click();
+    await p.locator('.px-cab', { hasText: 'Alternativa terceirizada' }).waitFor();
+    await kpiOk('VPL', /R\$ 8,7 mi/); await kpiOk('Índice de lucratividade', /1,00/);
+    await aba('Risco e cenários'); await p.getByRole('heading', { name: 'Comparar alternativas' }).waitFor();
+    await p.getByRole('columnheader', { name: 'Alternativa base' }).waitFor(); await p.waitForTimeout(500);
+    await foto(secao('Comparar alternativas'), '18-03-comparar-alternativas.png');
+  });
+
+  // ---- Capítulo 20 — Carteira de Investimentos (a Planta + 3 projetos fictícios, todos começando a obra em 01/01/2027)
+  const novoProjetoFicticio = async nome => {
+    await irMenu('Projetos'); await p.getByRole('button', { name: 'Novo projeto' }).click(); await p.getByPlaceholder('Nome do projeto').fill(nome);
+    await p.getByRole('button', { name: 'Criar projeto' }).click();
+    await p.locator('.proj-card', { hasText: nome }).getByRole('button', { name: 'Abrir projeto' }).click(); await p.getByRole('tab', { name: 'CapEx' }).waitFor();
+    await p.getByLabel('Data de partida do projeto').fill('2027-01-01');
+    await p.getByRole('button', { name: 'Salvar', exact: true }).click(); await p.waitForTimeout(1200);   // o aviso "Projeto salvo." fica escondido (semAviso)
+  };
+  const estudoFicticio = async (nome, capex, receita) => {
+    await aba('Modelo de Negócio'); await p.getByRole('button', { name: 'Novo estudo' }).click(); await p.getByLabel('Nome da alternativa').fill(nome);
+    await p.getByRole('button', { name: 'Criar estudo' }).click(); await p.locator('.px-cab', { hasText: nome }).waitFor();
+    await aba('CapEx'); await campoEnter(p.getByLabel('CapEx adicional'), String(capex));
+    await aba('Receitas'); await inserirOpex([['Produto', 'Venda'], ['Quantidade', '1'], ['Preço', String(receita)]]); await p.waitForTimeout(500);
+  };
+  await passo('carteira (cap. 20): três projetos fictícios com estudos simples', async () => {
+    await novoProjetoFicticio('Pátio de estocagem'); await estudoFicticio('Pátio completo', 6000000, 1900000);
+    await novoProjetoFicticio('Peneiramento'); await estudoFicticio('Peneiramento enxuto', 9000000, 2900000);
+    await abrirProjeto('Peneiramento'); await estudoFicticio('Peneiramento completo', 16000000, 4900000);
+    await novoProjetoFicticio('Despoeiramento'); await estudoFicticio('Despoeiramento básico', 5000000, 600000);
+  });
+  const linhaRk = nome => p.locator('.ct-rk tbody tr', { hasText: nome });
+  const orcamento = async (ano, v) => { const i = p.getByLabel(`Orçamento ${ano} (R$ mi)`); await i.fill(v); await i.press('Enter'); await p.waitForTimeout(600); };
+  await passo('carteira (cap. 20): ranking por IL com R$ 12 mi em 2027 e R$ 8 mi em 2028', async () => {
+    await irMenu('Carteira de Investimentos'); await p.getByRole('heading', { name: 'Carteira de Investimentos' }).waitFor();
+    await p.locator('.ct-rk tbody tr:not(.total)').first().waitFor();
+    await orcamento(2027, '12'); await orcamento(2028, '8');
+    const ord = (await p.locator('.ct-rk tbody tr:not(.total) td:nth-child(2) .note').allInnerTexts()).join('|');
+    if (ord !== 'Alternativa base|Alternativa terceirizada|Peneiramento enxuto|Pátio completo|Peneiramento completo|Despoeiramento básico') throw new Error('ordem: ' + ord);
+    await linhaRk('Alternativa base').getByText('✓ Financiado').waitFor();
+    await linhaRk('Peneiramento enxuto').getByText('✓ Financiado').waitFor();
+    await linhaRk('Alternativa terceirizada').getByText('Alternativa', { exact: true }).waitFor();
+    await linhaRk('Peneiramento completo').getByText('Alternativa', { exact: true }).waitFor();
+    await linhaRk('Pátio completo').getByText('Sem orçamento', { exact: true }).waitFor();
+    await linhaRk('Pátio completo').getByText(/estoura 2027 em R\$ 2,5 mi/).waitFor();
+    await linhaRk('Despoeiramento básico').getByText('VPL negativo').waitFor();
+    await p.getByText('A seleção atual é a melhor').waitFor();
+    const inv = await kpiTxt('Investimento da carteira'); if (!/R\$ 18,69 mi|R\$ 18,7 mi/.test(inv)) throw new Error('investimento: ' + inv);
+    const vpl = await kpiTxt('VPL da carteira'); if (!/R\$ 17,88 mi|R\$ 17,9 mi/.test(vpl)) throw new Error('VPL: ' + vpl);
+    await comTela(1700, 1500, async () => { await noTopo(); await p.waitForTimeout(400); await foto(p.locator('main').first(), '20-01-carteira-orcamento-12-8.png'); });
+  });
+  await passo('carteira (cap. 20): orçamento de R$ 8 mi + 8 mi — "existe uma combinação melhor"', async () => {
+    await orcamento(2027, '8');
+    await p.getByText('Existe uma combinação melhor').waitFor();
+    const sug = await p.locator('.ct-sug').innerText();
+    if (!/Pátio completo/.test(sug) || !/Peneiramento enxuto/.test(sug) || !/Alternativa base/.test(sug)) throw new Error('sugestão: ' + sug.replace(/\n/g, ' | '));
+    await comTela(1700, 1500, async () => { await noTopo(); await p.waitForTimeout(400); await foto(p.locator('.ct-sug'), '20-02-combinacao-melhor.png'); });
+    await p.getByRole('button', { name: 'Aplicar esta combinação' }).click(); await p.waitForTimeout(800);
+    await linhaRk('Peneiramento enxuto').getByText('Entra (forçado)').waitFor();
+    await linhaRk('Pátio completo').getByText('Entra (forçado)').waitFor();
+    await linhaRk('Alternativa base').getByText('Excluído (decisão)').waitFor();
+    const vpl = await kpiTxt('VPL da carteira'); if (!/R\$ 11,86 mi|R\$ 11,9 mi/.test(vpl)) throw new Error('VPL com a combinação: ' + vpl);
+    await p.getByText('A seleção atual é a melhor').waitFor();
+    await comTela(1700, 1500, async () => { await noTopo(); await p.waitForTimeout(400); await foto(p.locator('.ct-rk').first(), '20-03-ranking-com-decisoes.png'); });
+    await p.getByRole('button', { name: 'Voltar ao automático' }).click(); await p.waitForTimeout(800);
+    await linhaRk('Alternativa base').getByText('✓ Financiado').waitFor();
+  });
+  await passo('carteira (cap. 20): taxa única de 12% a.a.', async () => {
+    await p.getByLabel('Taxa de comparação').selectOption('unica');
+    const t = p.getByLabel('Taxa única (% a.a.)'); await t.fill('12'); await t.press('Enter'); await p.waitForTimeout(700);
+    await p.locator('.ct-rk thead th[title="TIR à taxa única de 12,0%"]').waitFor();
+    await linhaRk('Alternativa base').getByText('7,9', { exact: true }).first().waitFor();
+    await comTela(1700, 1500, async () => { await noTopo(); await p.waitForTimeout(400); await foto(p.locator('.ct-rk').first(), '20-04-taxa-unica.png'); });
+    await p.getByLabel('Taxa de comparação').selectOption('cada'); await p.waitForTimeout(600);
+  });
+
+  // ---- Capítulo 21 — Exportar e apresentar (Excel do estudo e da carteira)
+  await passo('exportar (cap. 21): Excel do estudo e da carteira', async () => {
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar Excel' }).click()]);
+    if (!/^Carteira_\d{4}-\d{2}-\d{2}\.xlsx$/.test(dl.suggestedFilename())) throw new Error('arquivo da carteira: ' + dl.suggestedFilename());
+    const arq1 = path.join(TRAB, dl.suggestedFilename()); await dl.saveAs(arq1);
+    const wb1 = new ExcelJS.Workbook(); await wb1.xlsx.readFile(arq1);
+    if (wb1.worksheets.map(w => w.name).join('|') !== 'Ranking|Orçamento por ano|CapEx por ano') throw new Error('abas da carteira: ' + wb1.worksheets.map(w => w.name).join('|'));
+    await p.getByRole('button', { name: 'Abrir Alternativa base', exact: true }).click();
+    await p.locator('.px-cab', { hasText: 'Alternativa base' }).waitFor();
+    await aba('Relatório'); await p.getByRole('heading', { name: 'Relatório de viabilidade' }).waitFor(); await p.waitForTimeout(400);
+    await foto(secao('Relatório de viabilidade'), '21-01-relatorio.png');
+    const [d2] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar Excel' }).click()]);
+    if (d2.suggestedFilename() !== 'Viabilidade_Alternativa base.xlsx') throw new Error('arquivo do estudo: ' + d2.suggestedFilename());
+    const arq2 = path.join(TRAB, d2.suggestedFilename()); await d2.saveAs(arq2);
+    const wb2 = new ExcelJS.Workbook(); await wb2.xlsx.readFile(arq2);
+    const abas = wb2.worksheets.map(w => w.name).join('|'); console.log('  abas do estudo:', abas);
+    if (abas !== 'Resumo|Premissas|CapEx|OpEx|Receitas|Fluxo de caixa|Sensibilidade') throw new Error('abas do estudo: ' + abas);
+  });
+
   await p.setViewportSize({ width: 1280, height: 800 });
   await b.close();
   console.log('Imagens em', IMG);
