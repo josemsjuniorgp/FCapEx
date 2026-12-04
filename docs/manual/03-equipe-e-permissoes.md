@@ -1,0 +1,124 @@
+# 3. Equipe e permissões
+
+**Para que serve:** trazer as pessoas para a sua empresa no FCapEx e definir o que cada uma pode ver e alterar.
+**Quem faz:** o **Administrador**. As demais pessoas só consultam a lista.
+**Quanto tempo leva:** 1 minuto por pessoa.
+**Antes de começar:** você precisa ser Administrador da empresa ([capítulo 2](02-primeiros-passos.md)) e saber o e-mail de cada pessoa.
+**Depois deste capítulo:** a sua equipe está dentro da empresa, cada um com o papel certo.
+
+---
+
+## 1. Os quatro papéis
+
+Cada pessoa tem **um papel** em cada empresa. O papel decide o que aparece na tela e o que o sistema deixa gravar.
+
+| | **Administrador** | **Orçamentista** | **Gerência** | **Somente leitura** |
+|---|:---:|:---:|:---:|:---:|
+| Ver clientes, projetos, Mapas, OpEx, cronograma e estudos | ✅ | ✅ | ✅ | ✅ |
+| Criar e editar projetos, Mapas de Preços, OpEx, cronograma e estudos | ✅ | ✅ | — | — |
+| Alterar BDI, moedas, tributos e fretes **de um projeto** | ✅ | ✅ | — | — |
+| Enviar arquivos para a **Biblioteca** | ✅ | ✅ | — | — |
+| Criar e excluir **clientes** | ✅ | — | — | — |
+| Alterar os **Padrões da empresa** (modelo copiado para cada projeto novo) | ✅ | — | — | — |
+| Convidar, mudar o papel e remover pessoas da **Equipe** | ✅ | — | — | — |
+| Ver a **Carteira de Investimentos** | ✅ | **não aparece** | ✅ | **não aparece** |
+| Alterar a **Carteira de Investimentos** | ✅ | — | — | — |
+
+Em uma frase:
+
+- **Administrador:** controla tudo e vê tudo.
+- **Orçamentista:** é o "editor" do dia a dia (orçamentos, OpEx, cronograma e estudos). Não mexe em clientes, na equipe nem nos padrões da empresa, e **não enxerga a Carteira de Investimentos**.
+- **Gerência:** acompanha tudo, **inclusive a Carteira**, mas não altera nada.
+- **Somente leitura:** consulta tudo, **exceto a Carteira**, sem alterar nada.
+
+> **Por que a Carteira é separada?** A Carteira de Investimentos mostra o orçamento disponível por ano e quais estudos entram nele: é informação de decisão, normalmente restrita a quem decide. Para o Orçamentista e o Somente leitura, o item **Carteira de Investimentos** nem aparece no menu, e os dados da Carteira ficam bloqueados também no banco de dados.
+
+> **Quem era "Revisor"?** O papel Revisor foi renomeado para **Gerência**: as pessoas que tinham esse papel passaram a ser Gerência automaticamente, com as mesmas permissões de consulta (e agora com acesso de leitura à Carteira).
+
+---
+
+## 2. Convidar uma pessoa
+
+1. No menu lateral, clique em **Equipe**.
+
+   ![Tela da Equipe](img/03-01-equipe.png)
+
+2. No campo **e-mail da pessoa**, digite o e-mail.
+3. Escolha o **papel** na lista ao lado (a lista já vem em **Orçamentista**).
+
+   ![Formulário de convite](img/03-02-convidar.png)
+
+4. Clique em **Convidar**.
+
+O que acontece depende de a pessoa já ter conta no FCapEx:
+
+| Situação | O que o sistema faz | Aviso na tela |
+|---|---|---|
+| **A pessoa ainda não tem conta** (ou nunca entrou) | Envia um e-mail de **convite**. A pessoa clica no link, **cria a senha** e já entra na sua empresa. | *"Convite enviado para …"* |
+| **A pessoa já tem conta e já entrou** | Entra **direto** na equipe, sem e-mail. Na próxima vez que ela abrir o FCapEx, a sua empresa estará na lista. | *"… já tinha conta e entrou na equipe."* |
+
+### O convite pendente
+
+Enquanto a pessoa convidada **não entra pela primeira vez**, ela aparece na lista com a etiqueta **convite pendente**.
+
+![Equipe com convite pendente](img/03-03-convite-pendente.png)
+
+- Se o e-mail não chegou (foi para o spam ou o endereço estava errado), clique em **Reenviar convite** ao lado da etiqueta.
+- A etiqueta some quando a pessoa entra.
+
+### O que a pessoa convidada vê
+
+1. Recebe o e-mail **Convite para o FCapEx** e clica no botão.
+2. Abre a tela **Bem-vindo! Crie sua senha**, digita a senha duas vezes (**mínimo de 8 caracteres**) e clica em **Criar senha e entrar**.
+3. Cai direto na empresa, com o papel que você escolheu (o papel aparece no cartão da conta, no canto inferior esquerdo).
+
+> **Limite de e-mails.** O envio de convites tem um limite por hora. Se o sistema avisar *"Limite de e-mails por hora atingido"*, espere um pouco e tente de novo.
+
+---
+
+## 3. Mudar o papel de alguém
+
+1. Na lista da **Equipe**, na linha da pessoa, abra a lista da coluna **Papel**.
+2. Escolha o novo papel. O sistema grava na hora e avisa *"Papel alterado."*
+
+A mudança vale na hora para os dados. A tela da pessoa se ajusta quando ela **recarregar a página** ou entrar de novo.
+
+## 4. Remover alguém
+
+1. Na linha da pessoa, clique em **Remover**.
+2. Confirme em **Remover**. O sistema avisa *"Membro removido."*
+
+A pessoa **perde o acesso à empresa** na hora. A **conta dela continua existindo**, e o que ela criou continua na empresa.
+
+> **A empresa nunca fica sem Administrador.** O sistema não deixa remover nem rebaixar o último Administrador (*"A empresa precisa ter pelo menos um administrador"*). Para passar o comando para outra pessoa, primeiro torne-a Administradora e só depois mude o seu próprio papel.
+
+---
+
+## 5. Pessoas que participam de mais de uma empresa
+
+A mesma conta pode estar em várias empresas, **com papel diferente em cada uma** (por exemplo, Administrador na sua empresa e Somente leitura na de um cliente). Depois de entrar, use **Trocar empresa** no cartão da conta para alternar. O papel mostrado no cartão é o da empresa em que você está.
+
+---
+
+## O que observar
+
+- **Dê o menor papel necessário.** Quem só acompanha resultados não precisa editar: use **Gerência** (se precisa da Carteira) ou **Somente leitura**.
+- **Tenha dois Administradores** quando possível, para a empresa não depender de uma única pessoa. (O sistema exige pelo menos um.)
+- **Confira o e-mail antes de convidar.** Convite para o endereço errado fica "pendente" e o e-mail vai para outra pessoa. Se errar, remova a linha e convide de novo.
+- **A Equipe é visível para todos**, mas só o Administrador vê o formulário de convite e os botões de remover e de trocar papel.
+
+## Erros comuns
+
+| O que aparece | O que significa | O que fazer |
+|---|---|---|
+| Não vejo o formulário de convite | O seu papel não é Administrador | Peça a um Administrador da empresa |
+| *"Convite enviado"*, mas a pessoa não recebeu | Foi para o spam ou o e-mail está errado | Veja o spam; use **Reenviar convite**; se o e-mail estiver errado, remova e convide de novo |
+| *"Limite de e-mails por hora atingido…"* | Muitos convites em pouco tempo | Espere e tente de novo mais tarde |
+| *"A empresa precisa ter pelo menos um administrador"* | Você tentou remover ou rebaixar o último Administrador | Torne outra pessoa Administradora antes |
+| A pessoa não vê o item **Carteira de Investimentos** | O papel dela é Orçamentista ou Somente leitura | É o esperado. Para dar acesso, troque para **Gerência** (só consulta) ou **Administrador** |
+| A pessoa mudou de papel mas a tela não mudou | A tela ainda está com o papel antigo | Peça para ela recarregar a página (F5) |
+
+## Veja também
+
+- Capítulo anterior: [2. Primeiros passos](02-primeiros-passos.md). Próximo: [4. Clientes e projetos](04-clientes-e-projetos.md).
+- Capítulo [20. Carteira de Investimentos](20-carteira-de-investimentos.md), para entender o que Administrador e Gerência veem lá.
