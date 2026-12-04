@@ -30,7 +30,7 @@ const email = `ajuda${Date.now()}@teste.dev`;
   });
   await passo('índice mostra partes e marca o que ainda é "em breve"', async () => {
     await p.getByRole('heading', { name: 'A. Começando' }).waitFor();
-    await p.getByText('OpEx do projeto').first().locator('..').getByText('em breve').first().waitFor();   // capítulo 12 ainda não escrito
+    await p.getByText('Glossário e atalhos').first().locator('..').getByText('em breve').first().waitFor();   // capítulo 24 ainda não escrito
   });
   await passo('abre outro capítulo pelo índice e a imagem carrega', async () => {
     await p.locator('.ajuda-parte').getByRole('link', { name: /Equipe e permissões/ }).click();
@@ -69,11 +69,28 @@ const email = `ajuda${Date.now()}@teste.dev`;
     await p.screenshot({ path: `${S}/shots/ajuda-4-curso.png` });
     await p.locator('.md').getByRole('link', { name: /capítulo 10/ }).first().click().catch(() => {});
   });
+  await passo('lote 4: capítulos 12 a 14 do manual e módulos 5 e 6 do curso abrem, com imagens e links', async () => {
+    await p.getByRole('link', { name: 'Manual', exact: true }).click();
+    await p.locator('.ajuda-parte').getByRole('link', { name: /Cronograma/ }).first().click();
+    await p.getByRole('heading', { name: '14. Cronograma' }).waitFor();
+    await p.waitForFunction(() => { const i = document.querySelector('.md img'); return i && i.complete && i.naturalWidth > 0; });
+    await p.locator('.md').getByRole('link', { name: /Módulo 6/ }).first().click();
+    await p.getByRole('heading', { name: /Módulo 6\. Planejamento e cronograma/ }).waitFor();
+    await p.screenshot({ path: `${S}/shots/ajuda-5-modulo6.png` });
+    await p.getByRole('navigation', { name: 'Anterior e próximo' }).getByRole('link', { name: /Anterior/ }).click();
+    await p.getByRole('heading', { name: /Módulo 5\. Custos operacionais/ }).waitFor();
+    await p.getByRole('link', { name: 'Manual', exact: true }).click();
+    await p.locator('.ajuda-parte').getByRole('link', { name: /OpEx do projeto/ }).first().click();
+    await p.getByRole('heading', { name: '12. OpEx do projeto' }).waitFor();
+    await p.locator('.md').getByRole('link', { name: /capítulo 13/i }).first().click();
+    await p.getByRole('heading', { name: '13. Os montadores' }).waitFor();
+  });
   await passo('versão para PDF mostra o texto completo e o botão de imprimir', async () => {
     await p.goto(SITE + '/ajuda/imprimir');
     await p.getByRole('button', { name: 'Imprimir / salvar em PDF' }).waitFor();
     await p.getByRole('heading', { name: '5. Padrões da empresa e parâmetros do projeto' }).waitFor();
     await p.getByRole('heading', { name: '1. O que é o FCapEx e como ele pensa' }).waitFor();
+    await p.getByRole('heading', { name: '14. Cronograma' }).waitFor();
   });
   console.log('FIM');
   await b.close();

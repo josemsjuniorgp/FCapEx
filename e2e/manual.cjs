@@ -8,8 +8,9 @@ const IMG = path.join(__dirname, '..', 'docs', 'manual', 'img');
 fs.mkdirSync(IMG, { recursive: true });
 const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
 (async () => {
-  const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
+  // idioma brasileiro também na interface do navegador: o campo de data nativo passa a mostrar dd/mm/aaaa
+  const b = await chromium.launch({ args: ['--lang=pt-BR'], env: { ...process.env, LANGUAGE: 'pt_BR', LANG: 'pt_BR.UTF-8' } });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
   const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); process.exit(1); } };
   // troca o e-mail real (com carimbo de tempo) pelo e-mail de exemplo nos textos da página, para as imagens ficarem limpas
@@ -524,6 +525,298 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     fs.copyFileSync(await dl.path(), path.join(TRAB, nome));
     console.log('  arquivo:', nome);
   });
+  // ------------------------------------------------------------ Capítulos 12 a 14 — OpEx, montadores e cronograma
+  await p.setViewportSize({ width: 1440, height: 900 });
+  const aba = nome => p.getByRole('tab', { name: nome, exact: true }).click();
+  const kpiTxt = async rot => (await p.locator('.estudo-kpi').filter({ has: p.locator('small', { hasText: new RegExp('^' + rot) }) }).first().locator('b').innerText()).replace(/\s/g, ' ');
+  const campoEnter = async (el, v) => { await el.fill(v); await el.press('Enter'); await p.waitForTimeout(450); };
+  // foto de uma região que une vários elementos (por exemplo, um botão e o menu que abre sobre a página)
+  const fotoUniao = async (locs, nome, folga = 12) => {
+    await semAviso();
+    const caixas = []; for (const l of locs) caixas.push(await l.boundingBox());
+    const x0 = Math.max(0, Math.min(...caixas.map(c => c.x)) - folga), y0 = Math.max(0, Math.min(...caixas.map(c => c.y)) - folga);
+    const x1 = Math.max(...caixas.map(c => c.x + c.width)) + folga, y1 = Math.max(...caixas.map(c => c.y + c.height)) + folga;
+    await p.screenshot({ path: path.join(IMG, nome), clip: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } });
+  };
+  const corpo = () => p.locator('div.stack.pag-padrao').first();
+  // foto com uma janela maior (tabelas largas, janelas altas); depois volta ao tamanho de trabalho
+  const comTela = async (w, h, fn) => { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(500); try { await fn(); } finally { await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(300); } };
+  const linhasGrade = () => p.locator('.estudo-tab tbody tr:not(.estudo-total)');
+  const inserirOpex = async vals => {
+    const antes = await linhasGrade().count();
+    await p.getByRole('button', { name: 'Inserir linha' }).click();
+    for (let i = 0; i < 30 && await linhasGrade().count() === antes; i++) await p.waitForTimeout(100);
+    const lin = linhasGrade().last(); await lin.click();
+    const cab = (await p.locator('.estudo-tab thead tr.h th').allInnerTexts()).map(x => x.trim());
+    for (const [h, v] of vals) {
+      const td = lin.locator('td').nth(cab.findIndex(x => x.startsWith(h)));
+      if (h === 'Fixo / Variável' || h === 'Moeda') { await td.locator('select').selectOption(v); await p.waitForTimeout(250); continue; }
+      const i = td.locator('input'); await i.fill(v); await i.press('Enter'); await p.waitForTimeout(300);
+    }
+  };
+
+  const linhasCrono = () => p.locator('table.cg tbody tr');
+  const linhaCrono = cod => linhasCrono().filter({ has: p.locator('td.cod', { hasText: new RegExp('^' + cod.replace('.', '\\.') + '$') }) });
+  const selCrono = async cod => { await linhaCrono(cod).locator('td.cod').click(); };
+  const novaLinhaCrono = async (rot, nome, dur) => {
+    const antes = await linhasCrono().count();
+    await p.getByRole('button', { name: rot, exact: true }).click();
+    for (let i = 0; i < 30 && await linhasCrono().count() === antes; i++) await p.waitForTimeout(100);
+    const sel = p.locator('table.cg tbody tr.sel');
+    const n = sel.locator('td.nome input'); await n.fill(nome); await n.press('Enter'); await p.waitForTimeout(250);
+    if (dur) { const d = sel.locator('td.in-c input[aria-label="Duração em dias"]'); await d.fill(String(dur)); await d.press('Enter'); await p.waitForTimeout(250); }
+  };
+  const editarCrono = async cod => { await linhaCrono(cod).getByRole('button', { name: /^Editar/ }).click(); await p.getByRole('dialog').waitFor(); };
+  const predCrono = async rotulo => {
+    await p.getByRole('button', { name: '+ Predecessora' }).click();
+    await p.getByRole('dialog').locator('select[aria-label="Atividade anterior"]').last().selectOption({ label: rotulo });
+  };
+  const salvarDlg = async () => { await p.getByRole('dialog').getByRole('button', { name: 'Salvar', exact: true }).click(); await p.getByRole('dialog').waitFor({ state: 'detached' }); await p.waitForTimeout(300); };
+
+  // ---- Capítulo 12 — OpEx do projeto
+  await passo('opex: aba OpEx vazia e menu "Novo orçamento de OpEx"', async () => {
+    await p.getByRole('button', { name: 'Voltar ao CapEx do projeto' }).click();
+    await p.getByRole('heading', { name: 'Mapas de Preços (CapEx)' }).waitFor();
+    await aba('OpEx');
+    await p.getByRole('heading', { name: 'Orçamentos de OpEx do projeto' }).waitFor();
+    await p.getByText('Nenhum orçamento de OpEx ainda.').waitFor(); await p.waitForTimeout(400);
+    await foto(corpo(), '12-01-aba-opex-vazia.png');
+    await p.getByRole('button', { name: 'Novo orçamento de OpEx' }).click();
+    await p.getByRole('menuitem', { name: /Em branco/ }).waitFor(); await p.waitForTimeout(300);
+    await fotoUniao([p.getByRole('button', { name: 'Novo orçamento de OpEx' }), p.getByRole('menu')], '12-02-menu-novo-orcamento.png');
+  });
+  await passo('opex: criar o orçamento em branco "OpEx base da planta"', async () => {
+    await p.getByRole('menuitem', { name: /Em branco/ }).click();
+    await p.getByLabel('Nome do orçamento de OpEx').fill('OpEx base da planta'); await p.waitForTimeout(300);
+    await foto(p.getByRole('dialog', { name: 'Novo orçamento de OpEx' }), '12-03-novo-orcamento.png');
+    await p.getByRole('button', { name: 'Criar orçamento' }).click();
+    await p.getByRole('heading', { name: 'OpEx base da planta' }).waitFor();
+  });
+  await passo('opex: cinco linhas com grupo, área, fixo/variável e uma em dólar', async () => {
+    await inserirOpex([['Descrição', 'Revestimentos do britador (importados)'], ['Grupo de custo', 'Peças de desgaste'], ['Área', 'Britagem e preparação'], ['Fixo / Variável', 'variavel'], ['Unid', 'jogo'], ['Quantidade', '40'], ['Preço', '9000'], ['Moeda', 'USD']]);
+    await inserirOpex([['Descrição', 'Materiais de manutenção'], ['Grupo de custo', 'Materiais de manutenção'], ['Área', 'Britagem e preparação'], ['Unid', 'ano'], ['Quantidade', '1'], ['Preço', '900000']]);
+    await inserirOpex([['Descrição', 'Contrato de manutenção eletromecânica'], ['Grupo de custo', 'Contratos de manutenção'], ['Área', 'Utilidades e apoio'], ['Unid', 'ano'], ['Quantidade', '1'], ['Preço', '600000']]);
+    await inserirOpex([['Descrição', 'Frete rodoviário até o porto'], ['Grupo de custo', 'Frete e logística'], ['Área', 'Expedição e logística'], ['Fixo / Variável', 'variavel'], ['Unid', 't'], ['Quantidade', '1200000'], ['Preço', '4,50']]);
+    await inserirOpex([['Descrição', 'Administração do site (SG&A)'], ['Grupo de custo', 'SG&A / overhead'], ['Área', 'Administração'], ['Unid', 'ano'], ['Quantidade', '1'], ['Preço', '1500000']]);
+    await p.locator('.estudo-total', { hasText: /Fixo R\$ 3\.000\.000,00 · Variável R\$ 7\.272\.000,00/ }).waitFor();
+    await p.waitForTimeout(500);
+    await comTela(2100, 900, () => foto(corpo(), '12-04-grade-opex.png'));
+  });
+  await passo('opex: cartão do orçamento na lista', async () => {
+    await p.getByRole('button', { name: /Orçamentos de OpEx/ }).first().click();
+    const card = p.locator('.px-card', { hasText: 'OpEx base da planta' });
+    await card.getByText(/R\$\s10\.272\.000,00 \/ ano/).waitFor();
+    await foto(card, '12-05-cartao-opex.png');
+  });
+
+  // ---- Capítulo 13 — Os montadores
+  await passo('montadores: mão de obra (4 cargos, turnos e encargos)', async () => {
+    await p.getByRole('button', { name: 'Novo orçamento de OpEx' }).click(); await p.getByRole('menuitem', { name: /Mão de obra/ }).click();
+    await p.getByRole('button', { name: 'Criar orçamento' }).click();
+    await p.getByRole('heading', { name: 'Mão de obra da operação' }).waitFor();
+    await p.getByText('Nenhum cargo ainda.').first().waitFor();
+    const linhaCargo = i => p.locator('table.t').filter({ has: p.getByText('Pos./turno') }).locator('tbody tr').nth(i);
+    const cargo = async (i, d) => {
+      await p.getByRole('button', { name: '+ Cargo' }).click(); await p.waitForTimeout(450);
+      const r = linhaCargo(i);
+      await campoEnter(r.getByLabel('Função', { exact: true }), d.funcao);
+      await r.locator('select').nth(0).selectOption(d.vinculo); await p.waitForTimeout(450);
+      await campoEnter(r.getByLabel('Área', { exact: true }), d.area);
+      await r.locator('select').nth(1).selectOption(d.regime); await p.waitForTimeout(450);
+      await campoEnter(r.locator('input[aria-label^="Posições"]'), String(d.pos));
+      if (d.regime === 'turno') await campoEnter(r.locator('input[aria-label^="Turnos"]'), String(d.turnos));
+      await campoEnter(r.locator('input[aria-label^="Salário"]'), String(d.sal));
+    };
+    await cargo(0, { funcao: 'Operador de britagem', vinculo: 'proprio', area: 'Britagem e preparação', regime: 'turno', pos: 2, turnos: 4, sal: 4500 });
+    await cargo(1, { funcao: 'Operador de carregadeira', vinculo: 'terceiro', area: 'Carga e transporte', regime: 'turno', pos: 1, turnos: 4, sal: 3800 });
+    await cargo(2, { funcao: 'Supervisor de planta', vinculo: 'proprio', area: 'Administração', regime: 'adm', pos: 1, sal: 12000 });
+    await cargo(3, { funcao: 'Mecânico de manutenção', vinculo: 'proprio', area: 'Utilidades e apoio', regime: 'adm', pos: 2, sal: 6500 });
+    // efetivo: 10 + 5 + 1 + 2 = 18 pessoas · custo: 1.296.000 + 729.600 + 345.600 + 374.400 = 2.745.600
+    if ((await kpiTxt('Efetivo total')) !== '18') throw new Error('efetivo: ' + await kpiTxt('Efetivo total'));
+    const custo = await kpiTxt('Custo anual'); if (!/R\$ 2,75 mi/.test(custo)) throw new Error('custo: ' + custo);
+    await linhaCargo(0).locator('td').nth(9).getByText('1.296.000').waitFor();
+    await linhaCargo(1).locator('td').nth(9).getByText('729.600').waitFor();
+    await p.waitForTimeout(500);
+    await foto(corpo(), '13-01-mao-de-obra.png');
+  });
+  await passo('montadores: frota (aviso do diesel, financiamento e margem)', async () => {
+    await p.getByRole('button', { name: /Orçamentos de OpEx/ }).first().click();
+    await p.getByRole('button', { name: 'Novo orçamento de OpEx' }).click(); await p.getByRole('menuitem', { name: /Frota e equipamentos/ }).click();
+    await p.getByRole('button', { name: 'Criar orçamento' }).click();
+    await p.getByRole('heading', { name: 'Frota e equipamentos' }).waitFor();
+    const linhaEq = i => p.locator('table.t').filter({ has: p.getByText('Horas/ano') }).locator('tbody tr').nth(i);
+    const equip = async (i, d) => {
+      await p.getByRole('button', { name: '+ Equipamento' }).click(); await p.waitForTimeout(450);
+      const r = linhaEq(i);
+      await campoEnter(r.getByLabel('Equipamento', { exact: true }), d.nome);
+      await campoEnter(r.getByLabel('Área', { exact: true }), d.area);
+      await campoEnter(r.locator('input[aria-label^="Quantidade"]'), String(d.qtd));
+      await r.locator('select').selectOption(d.modo); await p.waitForTimeout(450);
+      await campoEnter(r.locator('input[aria-label^="Valor"]'), String(d.valor));
+      await campoEnter(r.locator('input[aria-label^="Horas"]'), String(d.horas));
+      await campoEnter(r.locator('input[aria-label^="Diesel"]'), String(d.diesel));
+      await campoEnter(r.locator('input[aria-label^="Manutenção"]'), String(d.manut));
+    };
+    await equip(0, { nome: 'Carregadeira 980', area: 'Carga e transporte', qtd: 2, modo: 'compra', valor: 3102000, horas: 4000, diesel: 30, manut: 40 });
+    await equip(1, { nome: 'Empilhadeira 2,5 t', area: 'Expedição e logística', qtd: 1, modo: 'locacao', valor: 12000, horas: 2000, diesel: 6, manut: 10 });
+    await p.getByText(/Informe o preço do diesel/).waitFor();
+    await foto(p.locator('.banner', { hasText: 'preço do diesel' }), '13-02-frota-aviso-diesel.png');
+    await campoEnter(p.getByLabel('Preço do diesel (R$ por litro)'), '5');
+    await linhaEq(0).locator('td').nth(8).getByText('2.393.752').waitFor();
+    await linhaEq(0).locator('td').nth(9).getByText('1.200.000').waitFor();
+    await linhaEq(1).locator('td').nth(8).getByText('205.000').waitFor();
+    await linhaEq(1).locator('td').nth(9).getByText('60.000').waitFor();
+    const tot = await kpiTxt('Custo anual'); if (!/R\$ 3,86 mi/.test(tot)) throw new Error('frota total: ' + tot);
+    if (await p.getByText(/Informe o preço do diesel/).count()) throw new Error('o aviso do diesel deveria sumir');
+    await p.waitForTimeout(500);
+    await foto(corpo(), '13-03-frota.png');
+  });
+  await passo('montadores: energia elétrica (cargas, fator de demanda, MWh)', async () => {
+    await p.getByRole('button', { name: /Orçamentos de OpEx/ }).first().click();
+    await p.getByRole('button', { name: 'Novo orçamento de OpEx' }).click(); await p.getByRole('menuitem', { name: /Energia elétrica/ }).click();
+    await p.getByRole('button', { name: 'Criar orçamento' }).click();
+    await p.getByRole('heading', { name: 'Energia elétrica' }).first().waitFor();
+    const linhaCg = i => p.locator('table.t').filter({ has: p.getByText('Horas/ano') }).locator('tbody tr').nth(i);
+    const carga = async (i, d) => {
+      await p.getByRole('button', { name: '+ Carga' }).click(); await p.waitForTimeout(450);
+      const r = linhaCg(i);
+      await campoEnter(r.getByLabel('Equipamento', { exact: true }), d.nome);
+      await campoEnter(r.getByLabel('Área', { exact: true }), d.area);
+      await campoEnter(r.locator('input[aria-label^="Quantidade"]'), String(d.qtd));
+      await r.locator('select').selectOption(d.tipo); await p.waitForTimeout(450);
+      await campoEnter(r.locator('input[aria-label^="Potência"]'), String(d.kw));
+      if (d.horas) await campoEnter(r.locator('input[aria-label^="Horas"]'), String(d.horas));
+    };
+    await carga(0, { nome: 'Britador de mandíbulas', area: 'Britagem e preparação', qtd: 1, tipo: 'motor', kw: 250 });
+    await carga(1, { nome: 'Correias transportadoras', area: 'Britagem e preparação', qtd: 3, tipo: 'correia', kw: 55 });
+    await carga(2, { nome: 'Iluminação e A/C', area: 'Utilidades e apoio', qtd: 1, tipo: 'ilumina', kw: 40, horas: 4000 });
+    await p.getByText(/Informe o preço da energia/).waitFor();
+    await campoEnter(p.getByLabel('Preço da energia (R$ por MWh)'), '340');
+    await campoEnter(p.getByLabel('Produtividade da planta (t/h, opcional)'), '150');
+    // demanda 200 + 140,25 + 40 = 380,25 kW · consumo 1.600 + 1.122 + 160 = 2.882 MWh · custo 979.880
+    if ((await kpiTxt('Consumo')) !== '2.882 MWh') throw new Error('consumo: ' + await kpiTxt('Consumo'));
+    const cus = await kpiTxt('Custo anual'); if (!/R\$ 0,98 mi/.test(cus)) throw new Error('custo: ' + cus);
+    await linhaCg(1).locator('td').nth(9).getByText('381.480').waitFor();
+    await p.waitForTimeout(500);
+    await foto(corpo(), '13-04-energia.png');
+  });
+  await passo('montadores: lista com os quatro orçamentos (livre e montadores)', async () => {
+    await p.getByRole('button', { name: /Orçamentos de OpEx/ }).first().click();
+    const cards = p.locator('.px-card');
+    await cards.nth(3).waitFor();
+    await p.locator('.px-card', { hasText: 'Mão de obra da operação' }).getByText('4 cargos · 18 pessoas').waitFor();
+    await p.locator('.px-card', { hasText: 'Frota e equipamentos' }).getByText('2 equipamentos · 3 unidades').waitFor();
+    await p.locator('.px-card', { hasText: 'Energia elétrica' }).getByText('3 cargas · 380 kW de demanda').waitFor();
+    await p.waitForTimeout(400);
+    await foto(corpo(), '13-05-lista-de-orcamentos.png');
+  });
+
+  // ---- Capítulo 12 (continuação) — usar os orçamentos num estudo e ver o quadro de custo por tonelada
+  await passo('estudo: criar a "Alternativa base" e escolher os orçamentos na aba OpEx', async () => {
+    await aba('Modelo de Negócio');
+    await p.getByRole('button', { name: 'Novo estudo' }).click();
+    await p.getByLabel('Nome da alternativa').fill('Alternativa base');
+    await p.getByRole('button', { name: 'Criar estudo' }).click();
+    await p.locator('.px-cab', { hasText: 'Alternativa base' }).waitFor();
+    await aba('OpEx');
+    await p.getByRole('heading', { name: 'Orçamentos de OpEx do projeto' }).waitFor();
+    for (const n of ['OpEx base da planta', 'Mão de obra da operação', 'Frota e equipamentos', 'Energia elétrica']) {
+      if (!(await p.getByLabel(`Usar ${n}`).isChecked())) throw new Error('deveria vir marcado: ' + n);
+    }
+    await p.waitForTimeout(500);
+    await foto(p.locator('section.card', { has: p.getByRole('heading', { name: 'Orçamentos de OpEx do projeto' }) }), '12-06-estudo-escolher-orcamentos.png');
+    const kopex = await kpiTxt('OpEx anual'); if (!/R\$ 20,60 mi|R\$ 20,6 mi/.test(kopex)) console.log('  (KPI OpEx anual do estudo:', kopex + ')');
+  });
+  await passo('estudo: quadro de custo por tonelada (produção de referência 1.200.000 t/ano)', async () => {
+    await aba('Resultados');
+    await p.getByRole('heading', { name: /Custo por t/ }).waitFor();
+    await campoEnter(p.getByLabel('Produção de referência'), '1200000');
+    await p.locator('.estudo-kpi', { hasText: 'Custo industrial' }).getByText('R$ 9,13/t').waitFor();
+    await p.locator('.estudo-kpi', { hasText: 'Custo até o destino' }).getByText('R$ 14,88/t').waitFor();
+    await p.locator('.estudo-kpi', { hasText: 'Custo fixo' }).getByText('62,5%').waitFor();
+    await p.locator('.estudo-kpi', { hasText: 'Custo variável' }).getByText('37,5%').waitFor();
+    await p.waitForTimeout(500);
+    await foto(p.locator('section.card', { has: p.getByRole('heading', { name: /Custo por t/ }) }), '12-07-quadro-de-custo.png');
+    await foto(p.locator('section.card', { has: p.getByRole('heading', { name: 'Por área do processo' }) }), '12-08-quadro-por-area.png');
+  });
+
+  // ---- Capítulo 14 — Cronograma
+  await passo('cronograma: tela vazia e EAP inicial; data de partida', async () => {
+    await irMenu('Projetos'); await p.getByRole('button', { name: 'Abrir projeto' }).first().click();
+    await p.getByRole('tab', { name: 'Cronograma', exact: true }).waitFor();
+    await aba('Cronograma');
+    await p.getByText('Começar com uma EAP inicial').waitFor(); await p.waitForTimeout(400);
+    await foto(corpo(), '14-01-cronograma-vazio.png');
+    await p.getByRole('button', { name: 'Começar com uma EAP inicial' }).click();
+    await linhaCrono('5').waitFor();
+    const d = p.getByLabel('Data de partida'); await d.fill('2027-03-01'); await d.blur(); await p.waitForTimeout(900);   // o aviso "Data de partida salva." fica escondido nas fotos
+  });
+  await passo('cronograma: atividades, marco e dependências término → início', async () => {
+    await selCrono('1'); await novaLinhaCrono('+ Atividade', 'Projeto executivo', 60);
+    await selCrono('2'); await novaLinhaCrono('+ Atividade', 'Fabricação e entrega dos equipamentos', 270);
+    await selCrono('3'); await novaLinhaCrono('+ Atividade', 'Terraplenagem', 60); await novaLinhaCrono('+ Atividade', 'Fundações e estruturas', 150);
+    await selCrono('4'); await novaLinhaCrono('+ Atividade', 'Montagem eletromecânica', 150);
+    await selCrono('5'); await novaLinhaCrono('+ Atividade', 'Comissionamento e partida', 50); await novaLinhaCrono('+ Marco', 'Início da operação');
+    const cod = (await p.locator('table.cg tbody tr').evaluateAll(trs => trs.map(tr => tr.querySelector('td.cod')?.textContent))).join(' ');
+    if (cod !== '1 1.1 2 2.1 3 3.1 3.2 4 4.1 5 5.1 5.2') throw new Error('códigos: ' + cod);
+    await editarCrono('2.1'); await predCrono('1.1 Projeto executivo'); await salvarDlg();
+    await editarCrono('3.1'); await predCrono('1.1 Projeto executivo'); await salvarDlg();
+    await editarCrono('3.2'); await predCrono('3.1 Terraplenagem'); await salvarDlg();
+    await editarCrono('5.1'); await predCrono('4.1 Montagem eletromecânica'); await salvarDlg();
+    await editarCrono('5.2'); await predCrono('5.1 Comissionamento e partida'); await salvarDlg();
+    // a montagem espera as duas: a obra civil e a fabricação (a janela de edição mostra qual delas "define o início")
+    await editarCrono('4.1'); await predCrono('3.2 Fundações e estruturas'); await predCrono('2.1 Fabricação e entrega dos equipamentos');
+    await p.waitForTimeout(500);
+    await comTela(1440, 1500, () => foto(p.getByRole('dialog'), '14-03-editar-atividade.png'));
+    await salvarDlg();
+  });
+  await passo('cronograma: caminho crítico, datas e folga', async () => {
+    const k = (await p.locator('.estudo-kpi').filter({ has: p.locator('small', { hasText: /^Duração até a partida/ }) }).innerText()).replace(/\s/g, ' ');
+    if (!k.includes('17,4 meses') || !k.includes('530 dias')) throw new Error('duração: ' + k);
+    const ini = (await p.locator('.estudo-kpi').filter({ has: p.locator('small', { hasText: /^Início da operação/ }) }).innerText()).replace(/\s/g, ' ');
+    if (!ini.includes('12/08/2028')) throw new Error('início da operação: ' + ini);
+    const crit = (await p.locator('.estudo-kpi').filter({ has: p.locator('small', { hasText: /^Caminho crítico/ }) }).innerText()).replace(/\s/g, ' ');
+    if (!crit.includes('4 atividades')) throw new Error('crítico: ' + crit);
+    if ((await linhaCrono('3.1').locator('td.fl').innerText()).trim() !== '60') throw new Error('folga da terraplenagem');
+    if ((await linhaCrono('2.1').locator('td.fl').innerText()).trim() !== '0') throw new Error('folga da fabricação');
+  });
+  await passo('cronograma: custo vindo das Áreas do Mapa e desembolso por ano', async () => {
+    const custoArea = async (cod, area, pct, nomeFoto) => {
+      await editarCrono(cod);
+      await p.getByLabel('Custo vem de uma área do Mapa').check();
+      await p.getByLabel('Área do Mapa', { exact: true }).selectOption(area);
+      await p.getByLabel('Parte da Área (%)').fill(String(pct)); await p.waitForTimeout(400);
+      if (nomeFoto) { await p.getByRole('dialog').getByText(/de .* =/).waitFor(); await comTela(1440, 1500, () => foto(p.getByRole('dialog'), nomeFoto)); }
+      await salvarDlg();
+    };
+    await custoArea('2.1', '30', 70, '14-04-custo-da-area.png');
+    await custoArea('3.1', '10', 100); await custoArea('3.2', '20', 100); await custoArea('4.1', '30', 30);
+    await p.getByText('100% do CapEx dos Mapas ✓').waitFor();
+    await p.getByText('A obra dura 17,4 meses: o estudo usa 2 anos de obra (o ano 2 é parcial).').waitFor();
+    const barras = await p.locator('.cg-bval').allInnerTexts();
+    if (barras.length !== 2 || !/82%/.test(barras[0]) || !/18%/.test(barras[1])) throw new Error('barras: ' + barras.join(' | '));
+    await p.waitForTimeout(500);
+    await comTela(1900, 1000, async () => {
+      await p.locator('.cg-tabwrap, .cg-gantt').evaluateAll(els => els.forEach(e => { e.scrollLeft = 0; }));
+      await p.waitForTimeout(300);
+      await foto(p.locator('.cg-card'), '14-02-eap-e-gantt.png');
+    });
+    await foto(p.locator('.cg-kpis'), '14-05-indicadores.png');
+    await foto(p.locator('.cg-duas'), '14-06-desembolso-e-ligacao.png');
+  });
+  await passo('cronograma: aplicar ao estudo e manter vinculado', async () => {
+    await p.getByRole('button', { name: 'Aplicar a todos os estudos do projeto' }).click();
+    await p.getByRole('button', { name: 'Aplicar', exact: true }).waitFor(); await p.waitForTimeout(300);
+    await foto(p.locator('section.card', { has: p.getByRole('heading', { name: 'Ligação com o Modelo de Negócio' }) }), '14-07-aplicar-ao-estudo.png');
+    await p.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await p.locator('.cg-lig tr', { hasText: 'Estudos do projeto' }).getByText('1 vinculado').waitFor();
+    await aba('Modelo de Negócio'); await p.getByRole('button', { name: 'Abrir' }).first().click();
+    await p.locator('.px-cab', { hasText: 'Alternativa base' }).waitFor();
+    await p.locator('.chip', { hasText: 'Horizonte 22 anos (2 obra + 20 operação)' }).waitFor();
+    await aba('CapEx'); await p.getByText(/Vinculado ao Cronograma do projeto/).waitFor(); await p.waitForTimeout(500);
+    await foto(p.getByText(/Vinculado ao Cronograma do projeto/).locator('xpath=ancestor-or-self::*[contains(@class,"card")][1]'), '14-08-estudo-vinculado.png');
+  });
+  await p.setViewportSize({ width: 1280, height: 800 });
   await b.close();
   console.log('Imagens em', IMG);
 })();

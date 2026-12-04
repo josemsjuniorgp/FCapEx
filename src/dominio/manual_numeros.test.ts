@@ -12,6 +12,15 @@ import { aderencia, calcularMaturidade, CLASSES, faixaTxt, ORIGENS, pctTxt } fro
 import { lerExcel } from './excel';
 import { avaliar, contarZerados, destinosIniciais, itemVazio, linhasDaExclusaoDePq, paraItens } from './pq';
 import type { Bdi, Item, Parametros, Tributo } from './tipos';
+import { calcularMaoDeObra, linhasDoMontador, PARAMS_MO_PADRAO, type MontadorMO } from './maoDeObra';
+import { calcularFrota, linhasDaFrota, parcelaAnual, PARAMS_FROTA_PADRAO, type MontadorFrota } from './frota';
+import { calcularEnergia, fdDoTipo, linhasDaEnergia, type MontadorEnergia } from './energia';
+import { quadroCusto, valorAnoCheio } from './opexCusto';
+import { opexAnualBase, PREMISSAS_PADRAO, problemaLinha, valorLinha, type LinhaEstudo } from './viabilidade';
+import {
+  calcularCronograma, criaCiclo, custoDoItem, desembolsoPorAno, emMeses, estrutura, fracaoTransicaoDe, resumoParaEstudo, somarDias,
+  type AreasDosMapas, type DepCrono, type ItemCrono,
+} from './cronograma';
 
 describe('manual — capítulo 5 (padrões e parâmetros)', () => {
   const bdi: Bdi = { id: 'b', nome: 'BDI Obras Civis', administracao: 0.03, seguros: 0.008, garantias: 0.005, riscos: 0.01, financeiras: 0.012, lucro: 0.074, extras: [] };
@@ -427,5 +436,324 @@ describe('manual — capítulo 11 (revisões, comparação e saídas): Rev 0 × 
     const congelado = Math.round(soma(rev0()) * 100) / 100;
     expect(congelado).toBe(8193162.87);
     expect(Math.round(soma(rev1()) * 100) / 100).toBe(8242537.07);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// Capítulos 12, 13 e 14 — OpEx do projeto, montadores e cronograma (Planta de Britagem). Câmbio: US$ 1 = R$ 5,20.
+// ------------------------------------------------------------------------------------------------------------------------------
+const CAMBIO_OPEX = { BRL: 1, USD: 5.2 } as Record<string, number | null>;
+const LO = (o: Partial<LinhaEstudo>): LinhaEstudo => ({
+  id: 'x', secao: 'opex', posicao: 1, titulo: false, item: '', descricao: '', comportamento: 'fixo', unidade: 'ano', quantidade: 1, preco: 0, moeda: 'BRL',
+  anoInicio: null, anoFim: null, reajuste: 0, deducao: 0, origem: '', grupo: '', area: '', montador: '', ...o,
+});
+/** O orçamento livre "OpEx base da planta" (capítulo 12). */
+const opexLivre: LinhaEstudo[] = [
+  LO({ descricao: 'Revestimentos do britador (importados)', comportamento: 'variavel', unidade: 'jogo', quantidade: 40, preco: 9000, moeda: 'USD', grupo: 'Peças de desgaste', area: 'Britagem e preparação' }),
+  LO({ descricao: 'Materiais de manutenção', quantidade: 1, preco: 900000, grupo: 'Materiais de manutenção', area: 'Britagem e preparação' }),
+  LO({ descricao: 'Contrato de manutenção eletromecânica', quantidade: 1, preco: 600000, grupo: 'Contratos de manutenção', area: 'Utilidades e apoio' }),
+  LO({ descricao: 'Frete rodoviário até o porto', comportamento: 'variavel', unidade: 't', quantidade: 1200000, preco: 4.5, grupo: 'Frete e logística', area: 'Expedição e logística' }),
+  LO({ descricao: 'Administração do site (SG&A)', quantidade: 1, preco: 1500000, grupo: 'SG&A / overhead', area: 'Administração' }),
+];
+/** Os três montadores (capítulo 13). */
+const montMO: MontadorMO = {
+  tipo: 'mao_de_obra', params: PARAMS_MO_PADRAO, cargos: [
+    { id: '1', funcao: 'Operador de britagem', vinculo: 'proprio', area: 'Britagem e preparação', regime: 'turno', posicoes: 2, turnos: 4, salario: 4500 },
+    { id: '2', funcao: 'Operador de carregadeira', vinculo: 'terceiro', area: 'Carga e transporte', regime: 'turno', posicoes: 1, turnos: 4, salario: 3800 },
+    { id: '3', funcao: 'Supervisor de planta', vinculo: 'proprio', area: 'Administração', regime: 'adm', posicoes: 1, turnos: 1, salario: 12000 },
+    { id: '4', funcao: 'Mecânico de manutenção', vinculo: 'proprio', area: 'Utilidades e apoio', regime: 'adm', posicoes: 2, turnos: 1, salario: 6500 },
+  ],
+};
+const montFrota: MontadorFrota = {
+  tipo: 'frota', params: { ...PARAMS_FROTA_PADRAO, precoDiesel: 5 }, equipamentos: [
+    { id: '1', nome: 'Carregadeira 980', area: 'Carga e transporte', quantidade: 2, modo: 'compra', valor: 3102000, horasAno: 4000, dieselLh: 30, manutHora: 40 },
+    { id: '2', nome: 'Empilhadeira 2,5 t', area: 'Expedição e logística', quantidade: 1, modo: 'locacao', valor: 12000, horasAno: 2000, dieselLh: 6, manutHora: 10 },
+  ],
+};
+const montEnergia: MontadorEnergia = {
+  tipo: 'energia', params: { precoMWh: 340, horasAno: 8000, produtividade: 150 }, cargas: [
+    { id: '1', nome: 'Britador de mandíbulas', area: 'Britagem e preparação', quantidade: 1, kw: 250, tipo: 'motor', fd: 0.8, horasAno: null },
+    { id: '2', nome: 'Correias transportadoras', area: 'Britagem e preparação', quantidade: 3, kw: 55, tipo: 'correia', fd: 0.85, horasAno: null },
+    { id: '3', nome: 'Iluminação e A/C', area: 'Utilidades e apoio', quantidade: 1, kw: 40, tipo: 'ilumina', fd: 1, horasAno: 4000 },
+  ],
+};
+const linhasMO = () => linhasDoMontador(calcularMaoDeObra(montMO)).map(l => LO({ descricao: l.descricao, grupo: l.grupo, area: l.area, preco: l.valor, montador: l.montador }));
+const linhasFrota = () => linhasDaFrota(montFrota, calcularFrota(montFrota)).map(l => LO({ descricao: l.descricao, grupo: l.grupo, area: l.area, comportamento: l.comportamento, unidade: l.unidade, quantidade: l.quantidade, preco: l.preco, montador: l.montador }));
+const linhasEnergia = () => linhasDaEnergia(montEnergia, calcularEnergia(montEnergia)).map(l => LO({ descricao: l.descricao, grupo: l.grupo, area: l.area, comportamento: 'variavel', unidade: l.unidade, quantidade: l.quantidade, preco: l.preco, montador: l.montador }));
+
+describe('manual — capítulo 12 (OpEx do projeto): orçamento livre da Planta de Britagem', () => {
+  it('cada linha vale quantidade × preço × câmbio; o dólar entra com o câmbio do projeto', () => {
+    expect(valorAnoCheio(opexLivre[0], CAMBIO_OPEX)).toBeCloseTo(1872000, 2);    // 40 × US$ 9.000 × 5,20
+    expect(valorAnoCheio(opexLivre[3], CAMBIO_OPEX)).toBeCloseTo(5400000, 2);    // 1.200.000 t × R$ 4,50
+    expect(valorAnoCheio(opexLivre[1], CAMBIO_OPEX)).toBe(900000);
+  });
+  it('totais do orçamento (ano cheio): fixo R$ 3.000.000, variável R$ 7.272.000, total R$ 10.272.000', () => {
+    const t = opexAnualBase(opexLivre, CAMBIO_OPEX);
+    expect(t.fixo).toBe(3000000);
+    expect(t.variavel).toBeCloseTo(7272000, 2);
+    expect(t.total).toBeCloseTo(10272000, 2);
+  });
+  it('linha sem quantidade ou sem preço não conta, e a moeda sem câmbio zera a linha', () => {
+    expect(valorAnoCheio(LO({ quantidade: null, preco: 10 }), CAMBIO_OPEX)).toBeNull();
+    expect(valorAnoCheio(LO({ quantidade: 1, preco: null }), CAMBIO_OPEX)).toBeNull();
+    expect(opexAnualBase([LO({ quantidade: 10, preco: 100, moeda: 'EUR' })], CAMBIO_OPEX).total).toBe(0);   // sem câmbio do euro
+    expect(problemaLinha(LO({ quantidade: 10, preco: 100, moeda: 'EUR' }), CAMBIO_OPEX)).toBe('Moeda EUR sem câmbio');
+    expect(problemaLinha(LO({ quantidade: null, preco: 100 }), CAMBIO_OPEX)).toBe('Falta quantidade ou preço');
+  });
+  it('quadro só do orçamento livre: industrial R$ 3.372.000 (peças + materiais + contrato); frete e SG&A são "até o destino"', () => {
+    const q = quadroCusto(opexLivre, CAMBIO_OPEX);
+    expect(q.industrial).toBeCloseTo(3372000, 2);
+    expect(q.totalDestino).toBeCloseTo(6900000, 2);
+    expect(q.ateODestino).toBeCloseTo(10272000, 2);
+    expect(q.destino.map(g => g.grupo)).toEqual(['Frete e logística', 'SG&A / overhead']);
+    expect(q.semGrupo).toBe(0);
+  });
+  it('grupo é comparado sem diferenciar maiúsculas; linha sem grupo aparece em "Sem grupo"', () => {
+    const q = quadroCusto([LO({ preco: 100, grupo: 'Energia elétrica' }), LO({ preco: 50, grupo: 'energia elétrica ' }), LO({ preco: 30 })], CAMBIO_OPEX);
+    expect(q.fixo.find(g => g.grupo === 'Energia elétrica')!.valor).toBe(150);
+    expect(q.semGrupo).toBe(30);
+    expect(q.fixo.at(-1)!.grupo).toBe('Sem grupo');
+  });
+  it('variável acompanha o volume: com a produção a 50%, só a parte variável cai (valorLinha, sem rampa)', () => {
+    // a rampa é tema do capítulo 15; aqui basta a regra: a linha fixa não muda, a variável é multiplicada pela fração da rampa
+    const p = { ...PREMISSAS_PADRAO, anosObra: 2, anosOperacao: 5, rampa: [0.5] };
+    const fixa = LO({ preco: 900000 }), variavel = LO({ comportamento: 'variavel', quantidade: 1200000, preco: 4.5 });
+    expect(valorLinha(fixa, 3, p, CAMBIO_OPEX)).toBe(900000);
+    expect(valorLinha(variavel, 3, p, CAMBIO_OPEX)).toBeCloseTo(2700000, 2);     // 5.400.000 × 50%
+    expect(valorLinha(variavel, 4, p, CAMBIO_OPEX)).toBeCloseTo(5400000, 2);     // plena a partir do 2º ano
+    expect(valorLinha(variavel, 2, p, CAMBIO_OPEX)).toBe(0);                     // ainda é obra
+  });
+  it('reajuste real a.a.: o valor cresce a partir do ano inicial da linha', () => {
+    const p = { ...PREMISSAS_PADRAO, anosObra: 2, anosOperacao: 5, rampa: [] as number[] };
+    const l = LO({ preco: 1000000, reajuste: 0.02 });
+    expect(valorLinha(l, 3, p, CAMBIO_OPEX)).toBe(1000000);                      // 1º ano de operação
+    expect(valorLinha(l, 5, p, CAMBIO_OPEX)).toBeCloseTo(1000000 * 1.02 ** 2, 2);
+  });
+  it('ano inicial e ano final: contam desde o ano 1 do projeto', () => {
+    const p = { ...PREMISSAS_PADRAO, anosObra: 2, anosOperacao: 5, rampa: [] as number[] };
+    const l = LO({ preco: 100, anoInicio: 4, anoFim: 5 });
+    expect([2, 3, 4, 5, 6].map(t => valorLinha(l, t, p, CAMBIO_OPEX))).toEqual([0, 0, 100, 100, 0]);
+  });
+});
+
+describe('manual — capítulo 13 (os montadores)', () => {
+  const mo = calcularMaoDeObra(montMO);
+  it('mão de obra: efetivo de turno = ⌈posições × turnos × (1 + férias 1/12 + reserva 5%)⌉; administrativo = posições', () => {
+    const [br, carr, sup, mec] = mo.cargos;
+    expect([br.base, br.efetivo]).toEqual([8, 10]);       // 8 × 1,1333 = 9,07 → 10
+    expect([carr.base, carr.efetivo]).toEqual([4, 5]);    // 4 × 1,1333 = 4,53 → 5
+    expect([sup.base, sup.efetivo]).toEqual([1, 1]);
+    expect([mec.base, mec.efetivo]).toEqual([2, 2]);
+    expect(mo.efetivo).toBe(18);
+    expect(mo.proprio.efetivo).toBe(13);
+    expect(mo.terceiro.efetivo).toBe(5);
+  });
+  it('mão de obra: custo = efetivo × salário × fator de encargos (2,4 próprio · 3,2 terceiro) × 12', () => {
+    expect(mo.cargos.map(c => c.mensal)).toEqual([108000, 60800, 28800, 31200]);
+    expect(mo.cargos.map(c => c.anual)).toEqual([1296000, 729600, 345600, 374400]);
+    expect(mo.anual).toBe(2745600);
+    expect(mo.proprio.anual).toBe(2016000);
+    expect(mo.terceiro.anual).toBe(729600);
+  });
+  it('mão de obra: gera uma linha fixa por vínculo e área', () => {
+    const l = linhasDoMontador(mo);
+    expect(l.length).toBe(4);
+    expect(l.map(x => x.descricao)).toEqual([
+      'Mão de obra própria · Administração', 'Mão de obra própria · Britagem e preparação', 'Mão de obra própria · Utilidades e apoio', 'Mão de obra terceirizada · Carga e transporte',
+    ]);
+    expect(l.reduce((s, x) => s + x.valor, 0)).toBe(2745600);
+  });
+  it('mão de obra: uma posição a mais por turno soma 4 pessoas-base e muda o efetivo com o arredondamento', () => {
+    const mais: MontadorMO = { ...montMO, cargos: montMO.cargos.map((c, i) => (i === 0 ? { ...c, posicoes: 3 } : c)) };
+    expect(calcularMaoDeObra(mais).cargos[0].efetivo).toBe(14);     // 12 × 1,1333 = 13,6 → 14
+  });
+  const fr = calcularFrota(montFrota);
+  it('frota: compra financiada = parcela anual do financiamento (9% a.a., 5 anos) por unidade', () => {
+    expect(parcelaAnual(3102000, 0.09, 5)).toBeCloseTo(797500.80, 2);
+    expect(fr.equipamentos[0].capitalAnual).toBeCloseTo(1595001.60, 2);        // 2 unidades
+    expect(fr.equipamentos[1].capitalAnual).toBe(144000);                      // locação: 12.000 × 12 × 1 unidade
+  });
+  it('frota: locação (fixo) = (ativo + manutenção) × (1 + margem 25%); diesel (variável) = litros × preço', () => {
+    expect(fr.equipamentos[0].manutAnual).toBe(320000);                        // 2 × 4.000 h × R$ 40
+    expect(fr.equipamentos[0].locacaoAnual).toBeCloseTo(2393752.00, 2);
+    expect(fr.equipamentos[0].litros).toBe(240000);
+    expect(fr.equipamentos[0].dieselAnual).toBe(1200000);
+    expect(fr.equipamentos[1].locacaoAnual).toBe(205000);                      // (144.000 + 20.000) × 1,25
+    expect(fr.equipamentos[1].dieselAnual).toBe(60000);
+    expect(fr.locacao).toBeCloseTo(2598752.00, 2);
+    expect(fr.diesel).toBe(1260000);
+    expect(fr.total).toBeCloseTo(3858752.00, 2);
+    expect(fr.unidades).toBe(3);
+  });
+  it('frota: sem o preço do diesel o custo do diesel não entra, e o sistema avisa', () => {
+    const sem = calcularFrota({ ...montFrota, params: { ...montFrota.params, precoDiesel: 0 } });
+    expect(sem.semPrecoDiesel).toBe(true);
+    expect(sem.diesel).toBe(0);
+    expect(linhasDaFrota({ ...montFrota, params: { ...montFrota.params, precoDiesel: 0 } }, sem).some(l => l.montador === 'frota_diesel')).toBe(false);
+  });
+  const en = calcularEnergia(montEnergia);
+  it('energia: demanda = quantidade × kW × fator de demanda; consumo = demanda × horas ÷ 1.000', () => {
+    expect(en.cargas.map(c => c.demandaKw)).toEqual([200, 140.25, 40]);
+    expect(en.cargas.map(c => c.mwhAno)).toEqual([1600, 1122, 160]);           // a iluminação usa 4.000 h; as outras, as 8.000 h gerais
+    expect(en.instaladaKw).toBe(455);
+    expect(en.demandaKw).toBeCloseTo(380.25, 6);
+    expect(en.mwhAno).toBe(2882);
+  });
+  it('energia: custo = MWh × R$ 340 = R$ 979.880; consumo específico = 2,40 kWh/t', () => {
+    expect(en.custoAnual).toBeCloseTo(979880, 2);
+    expect(en.cargas.map(c => c.custoAnual)).toEqual([544000, 381480, 54400]);
+    expect(en.kwhPorT).toBeCloseTo(2882000 / (150 * 8000), 10);                // 2,4017
+  });
+  it('energia: o fator de demanda vem do tipo de carga (motor 0,8 · correia 0,85 · iluminação 1,0)', () => {
+    expect(fdDoTipo('motor')).toBe(0.8);
+    expect(fdDoTipo('correia')).toBe(0.85);
+    expect(fdDoTipo('ilumina')).toBe(1);
+  });
+  it('energia: gera uma linha variável por área, em MWh', () => {
+    const l = linhasDaEnergia(montEnergia, en);
+    expect(l.map(x => [x.area, x.quantidade, x.preco])).toEqual([['Britagem e preparação', 2722, 340], ['Utilidades e apoio', 160, 340]]);
+  });
+  it('os quatro orçamentos juntos: industrial R$ 10.956.232 (R$ 9,13/t), até o destino R$ 17.856.232 (R$ 14,88/t), fixo 62,5%', () => {
+    const q = quadroCusto([...opexLivre, ...linhasMO(), ...linhasFrota(), ...linhasEnergia()], CAMBIO_OPEX);
+    expect(q.totalVariavel).toBeCloseTo(4111880, 2);        // peças 1.872.000 + diesel 1.260.000 + energia 979.880
+    expect(q.totalFixo).toBeCloseTo(6844352, 2);
+    expect(q.industrial).toBeCloseTo(10956232, 2);
+    expect(q.totalDestino).toBeCloseTo(6900000, 2);
+    expect(q.ateODestino).toBeCloseTo(17856232, 2);
+    expect(q.industrial / 1200000).toBeCloseTo(9.1302, 4);
+    expect(q.ateODestino / 1200000).toBeCloseTo(14.8802, 4);
+    expect(q.totalFixo / q.industrial).toBeCloseTo(0.6247, 4);
+    expect(q.totalVariavel / q.industrial).toBeCloseTo(0.3753, 4);
+    expect(q.semGrupo).toBe(0);
+  });
+  it('os quatro orçamentos: ordem e valores dos grupos, e custo por área', () => {
+    const q = quadroCusto([...opexLivre, ...linhasMO(), ...linhasFrota(), ...linhasEnergia()], CAMBIO_OPEX);
+    expect(q.variavel.map(g => [g.grupo, Math.round(g.valor)])).toEqual([['Energia elétrica', 979880], ['Diesel (equipamentos móveis)', 1260000], ['Peças de desgaste', 1872000]]);
+    expect(q.fixo.map(g => [g.grupo, Math.round(g.valor)])).toEqual([
+      ['Mão de obra própria', 2016000], ['Mão de obra terceirizada', 729600], ['Locação de equipamentos', 2598752], ['Contratos de manutenção', 600000], ['Materiais de manutenção', 900000],
+    ]);
+    expect(q.porArea.map(a => [a.area, Math.round(a.fixo), Math.round(a.variavel), Math.round(a.total)])).toEqual([
+      ['Carga e transporte', 3123352, 1200000, 4323352], ['Britagem e preparação', 2196000, 2797480, 4993480], ['Expedição e logística', 205000, 60000, 265000],
+      ['Utilidades e apoio', 974400, 54400, 1028800], ['Administração', 345600, 0, 345600],
+    ]);
+    // a soma das áreas é o custo industrial: frete e SG&A ficam fora do quadro por área
+    expect(q.porArea.reduce((s, a) => s + a.total, 0)).toBeCloseTo(q.industrial, 2);
+  });
+  it('só os montadores aparecem como "montador de…" no quadro; o orçamento livre aparece como "N linhas"', () => {
+    const q = quadroCusto([...opexLivre, ...linhasMO(), ...linhasFrota(), ...linhasEnergia()], CAMBIO_OPEX);
+    expect(q.fixo.find(g => g.grupo === 'Mão de obra própria')!.tipoMontador).toBe('mao_de_obra');
+    expect(q.fixo.find(g => g.grupo === 'Locação de equipamentos')!.tipoMontador).toBe('frota');
+    expect(q.variavel.find(g => g.grupo === 'Energia elétrica')!.tipoMontador).toBe('energia');
+    expect(q.variavel.find(g => g.grupo === 'Peças de desgaste')!.montador).toBe(false);
+  });
+});
+
+describe('manual — capítulo 14 (cronograma): Planta de Britagem, partida em 01/03/2027', () => {
+  let pos = 0;
+  const I = (id: string, nivel: number, tipo: ItemCrono['tipo'], nome: string, duracao = 0, extra: Partial<ItemCrono> = {}): ItemCrono => ({
+    id, posicao: ++pos, nivel, tipo, nome, duracao, custoModo: 'nenhum', custoValor: null, mapaId: null, area: '', pct: 1, ...extra,
+  });
+  const mapa = (area: string, pct: number): Partial<ItemCrono> => ({ custoModo: 'mapa', mapaId: 'm', area, pct });
+  const D = (atividade: string, predecessora: string, defasagem = 0): DepCrono => ({ id: atividade + '<' + predecessora, atividade, predecessora, defasagem });
+  const itens: ItemCrono[] = [
+    I('p1', 1, 'pacote', 'Engenharia'), I('a11', 2, 'atividade', 'Projeto executivo', 60),
+    I('p2', 1, 'pacote', 'Suprimentos'), I('a21', 2, 'atividade', 'Fabricação e entrega dos equipamentos', 270, mapa('30', 0.7)),
+    I('p3', 1, 'pacote', 'Obras civis'), I('a31', 2, 'atividade', 'Terraplenagem', 60, mapa('10', 1)), I('a32', 2, 'atividade', 'Fundações e estruturas', 150, mapa('20', 1)),
+    I('p4', 1, 'pacote', 'Montagem'), I('a41', 2, 'atividade', 'Montagem eletromecânica', 150, mapa('30', 0.3)),
+    I('p5', 1, 'pacote', 'Comissionamento'), I('a51', 2, 'atividade', 'Comissionamento e partida', 50), I('a52', 2, 'marco', 'Início da operação'),
+  ];
+  const deps: DepCrono[] = [D('a21', 'a11'), D('a31', 'a11'), D('a32', 'a31'), D('a41', 'a32'), D('a41', 'a21'), D('a51', 'a41'), D('a52', 'a51')];
+  // total geral de cada Área do Mapa (Rev 0 da Planta de Britagem, capítulo 9): soma dos totais gerais das linhas da Área
+  const ger = [118520.10, 136671.82, 1000018.33, 645126.17, 5148760.33, 1144066.12];
+  const areas: AreasDosMapas = { m: { '10': ger[0] + ger[1], '20': ger[2] + ger[3], '30': ger[4] + ger[5] } };
+  const r = calcularCronograma(itens, deps);
+  const l = (id: string) => r.linhas.get(id)!;
+
+  it('as Áreas do Mapa somam o total geral bruto do capítulo 9 (R$ 8.193.162,87)', () => {
+    const t = Object.values(areas.m).reduce((s, v) => s + v, 0);
+    expect(t).toBeCloseTo(8193162.87, 2);
+    expect(areas.m['30']).toBeCloseTo(6292826.45, 2);
+  });
+  it('EAP: pacotes numerados 1 a 5, atividades 1.1, 2.1, 3.1, 3.2, 4.1, 5.1 e o marco 5.2', () => {
+    const e = estrutura(itens);
+    expect(itens.map(i => e.codigo.get(i.id))).toEqual(['1', '1.1', '2', '2.1', '3', '3.1', '3.2', '4', '4.1', '5', '5.1', '5.2']);
+  });
+  it('caminho crítico: 530 dias (17,4 meses); críticas = 1.1, 2.1, 4.1 e 5.1; obras civis com 60 dias de folga', () => {
+    expect(r.ciclo).toBe(false);
+    expect(r.total).toBe(530);
+    expect(r.nCriticas).toBe(4);
+    expect(emMeses(r.total)).toBeCloseTo(17.41, 2);
+    expect([l('a11').es, l('a11').ef]).toEqual([0, 60]);
+    expect([l('a21').es, l('a21').ef]).toEqual([60, 330]);
+    expect([l('a31').es, l('a31').ef]).toEqual([60, 120]);
+    expect([l('a32').es, l('a32').ef]).toEqual([120, 270]);
+    expect([l('a41').es, l('a41').ef]).toEqual([330, 480]);       // espera a fabricação (330), não as obras civis (270)
+    expect([l('a51').es, l('a51').ef]).toEqual([480, 530]);
+    expect(l('a52').es).toBe(530);
+    expect([l('a31').folga, l('a32').folga]).toEqual([60, 60]);
+    expect(['a11', 'a21', 'a41', 'a51', 'a52'].every(id => l(id).critico)).toBe(true);
+    expect(l('a31').critico).toBe(false);
+  });
+  it('datas: o início da operação é 12/08/2028 e as obras civis começam em 30/04/2027', () => {
+    expect(somarDias('2027-03-01', 530)).toBe('2028-08-12');
+    expect(somarDias('2027-03-01', 60)).toBe('2027-04-30');
+  });
+  it('pacote resume o período dos descendentes: Obras civis vai do dia 60 ao 270', () => {
+    expect([l('p3').es, l('p3').ef, l('p3').folga]).toEqual([60, 270, 60]);
+    expect(l('p3').critico).toBe(false);
+    expect(l('p4').critico).toBe(true);
+  });
+  it('folga na prática: obras civis atrasadas em até 60 dias não mudam a partida; com 61 dias a partida atrasa 1 dia', () => {
+    const atrasa = (dias: number) => calcularCronograma(itens.map(i => (i.id === 'a32' ? { ...i, duracao: i.duracao + dias } : i)), deps);
+    expect(atrasa(60).total).toBe(530);                           // consome toda a folga: a partida não muda
+    expect(atrasa(61).total).toBe(531);                           // 1 dia além da folga atrasa a partida em 1 dia
+    expect(atrasa(60).linhas.get('a32')!.critico).toBe(true);     // folga zero = crítica
+  });
+  it('custo vem da Área do Mapa × parte da atividade: 70% e 30% da Área 30 fecham 100%', () => {
+    expect(custoDoItem(itens[3], areas)).toBeCloseTo(0.7 * 6292826.45, 2);
+    expect(custoDoItem(itens[8], areas)).toBeCloseTo(0.3 * 6292826.45, 2);
+    expect(custoDoItem(itens[3], areas) + custoDoItem(itens[8], areas)).toBeCloseTo(areas.m['30'], 2);
+    expect(custoDoItem(itens[1], areas)).toBe(0);                  // "só prazo"
+  });
+  it('desembolso por ano de obra: R$ 6.745.812,79 (82%) e R$ 1.447.350,08 (18%); 2 anos de obra', () => {
+    const d = desembolsoPorAno(itens, r, areas);
+    expect(d.anosObra).toBe(2);
+    expect(d.total).toBeCloseTo(8193162.87, 2);
+    expect(d.anos[0]).toBeCloseTo(6745812.79, 2);
+    expect(d.anos[1]).toBeCloseTo(1447350.08, 2);
+    expect(d.fracoes[0]).toBeCloseTo(0.8233, 4);
+    expect(d.fracoes[1]).toBeCloseTo(0.1767, 4);
+  });
+  it('a montagem (30% da Área 30, dias 330 a 480) divide-se pelos anos: 35 dias no ano 1 e 115 no ano 2', () => {
+    const d = desembolsoPorAno([itens[8]], calcularCronograma(itens, deps), areas);
+    const c = 0.3 * 6292826.45;
+    expect(d.anos[0]).toBeCloseTo(c * 35 / 150, 2);
+    expect(d.anos[1]).toBeCloseTo(c * 115 / 150, 2);
+  });
+  it('ano de transição: a operação começa no dia 530; no ano 2 a planta já opera 54,8% do ano (200 dias de 365)', () => {
+    expect(fracaoTransicaoDe(530)).toBeCloseTo(200 / 365, 12);
+    expect(fracaoTransicaoDe(530)).toBeCloseTo(0.5479, 4);
+    expect(fracaoTransicaoDe(365)).toBe(0);
+    expect(fracaoTransicaoDe(730)).toBe(0);
+  });
+  it('resumo que o estudo herda: 2 anos de obra, ano 1 = 2027, desembolso por ano-calendário R$ 5,91 mi (2027) e R$ 2,28 mi (2028)', () => {
+    const s = resumoParaEstudo(itens, deps, areas, '2027-03-01')!;
+    expect(s.anosObra).toBe(2);
+    expect(s.anoBase).toBe(2027);
+    expect(s.totalDias).toBe(530);
+    expect(s.custoTotal).toBeCloseTo(8193162.87, 2);
+    expect(s.calendario[2027]).toBeCloseTo(5913761.29, 2);
+    expect(s.calendario[2028]).toBeCloseTo(2279401.58, 2);
+  });
+  it('dependência em círculo é recusada: o sistema não deixa ligar a primeira atividade ao que vem depois dela', () => {
+    expect(criaCiclo(deps, 'a11', 'a52')).toBe(true);
+    expect(criaCiclo(deps, 'a52', 'a11')).toBe(false);
+    expect(calcularCronograma(itens, [...deps, D('a11', 'a52')]).ciclo).toBe(true);
+  });
+  it('defasagem de +15 dias entre a terraplenagem e as fundações atrasa as fundações em 15 dias (folga cai a 45)', () => {
+    const x = calcularCronograma(itens, deps.map(d => (d.atividade === 'a32' ? { ...d, defasagem: 15 } : d)));
+    expect(x.linhas.get('a32')!.es).toBe(135);
+    expect(x.linhas.get('a32')!.folga).toBe(45);
+    expect(x.total).toBe(530);
   });
 });
