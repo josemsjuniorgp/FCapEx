@@ -30,7 +30,7 @@ const email = `ajuda${Date.now()}@teste.dev`;
   });
   await passo('índice mostra partes e marca o que ainda é "em breve"', async () => {
     await p.getByRole('heading', { name: 'A. Começando' }).waitFor();
-    await p.getByText('Biblioteca e importação da PQ').locator('..').getByText('em breve').first().waitFor();
+    await p.getByText('OpEx do projeto').first().locator('..').getByText('em breve').first().waitFor();   // capítulo 12 ainda não escrito
   });
   await passo('abre outro capítulo pelo índice e a imagem carrega', async () => {
     await p.locator('.ajuda-parte').getByRole('link', { name: /Equipe e permissões/ }).click();

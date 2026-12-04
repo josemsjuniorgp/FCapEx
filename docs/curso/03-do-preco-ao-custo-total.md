@@ -1,0 +1,345 @@
+# Módulo 3. Do preço ao custo total
+
+> Os números dos exemplos e dos exercícios são conferidos por um teste automático (`src/dominio/curso_modulo3.test.ts`). Se o motor do FCapEx mudar, o teste avisa e o texto é revisto.
+>
+> **Pontos para revisão especializada** estão marcados com ⚠️ (**tributos e legislação**, composição do BDI, tratamento do câmbio e da provisão). O cálculo é uma **modelagem do FCapEx** e **não substitui a orientação do seu contador ou tributarista**.
+
+**Para quem:** orçamentista, engenheiro de custos, analista de investimentos e gestor.
+**Tempo estimado:** 2h (leitura 50 min, exercícios 70 min). É o módulo mais importante de quem orça.
+**Pré-requisito:** [Módulo 0B](00-nivelamento.md) (vocabulário de obras) e [Módulo 2](02-estrutura-do-orcamento.md) (estrutura da PQ).
+**Depois deste módulo você será capaz de:**
+
+- explicar como um **preço unitário** vira **custo total** de uma linha, na ordem certa;
+- converter preços em **moeda estrangeira** e entender o efeito do câmbio;
+- calcular **fretes** (em % do valor ou por valor fixo, nacionais e internacionais);
+- compor e aplicar um **BDI**, e dizer sobre o quê ele incide;
+- calcular os **tributos "por dentro"** e explicar por que a conta "por fora" subestima o custo;
+- aplicar a **provisão** de engenharia e conferir à mão o total de uma linha.
+
+---
+
+## 1. A cadeia de cálculo
+
+O preço que você digita ou recebe do fornecedor **não é** o custo do projeto. Entre o preço unitário e o custo total existem cinco camadas, aplicadas **sempre nesta ordem**:
+
+```
+preço unitário × quantidade × câmbio   →  valor líquido
+valor líquido × BDI                    →  + BDI
+frete nacional + frete internacional   →  + fretes
+(líquido + BDI + fretes)               →  base  (preço sem tributos)
+base ÷ (1 − soma das alíquotas)        →  total parcial  (com tributos)
+total parcial × (1 + provisão)         →  TOTAL GERAL
+```
+
+| # | Etapa | Fórmula |
+|:-:|---|---|
+| 1 | **Valor líquido** | Quantidade × Preço unitário × Câmbio da moeda da linha |
+| 2 | **BDI** | Valor líquido × BDI da linha |
+| 3 | **Fretes** | Frete nacional + Frete internacional (por % do líquido ou valor fixo) |
+| 4 | **Base** | Líquido + BDI + Fretes |
+| 5 | **Total parcial** | Base ÷ (1 − soma das alíquotas dos tributos ligados) |
+| 6 | **Total geral** | Total parcial × (1 + Provisão) |
+
+> **Por que a ordem importa?** Cada etapa incide sobre o resultado da anterior. O BDI é calculado **antes** dos fretes (por isso não incide sobre eles); os tributos vêm **depois** de tudo (incidem sobre o preço já com BDI e frete); a provisão fecha a conta (incide sobre o total com tributos).
+
+Cada uma das etapas está nas seções abaixo. O [capítulo 9 do manual](../manual/09-do-preco-ao-total-geral.md) mostra onde cada resultado aparece na grade.
+
+---
+
+## 2. Moeda e câmbio
+
+Um equipamento pode ser cotado em dólar ou em euro. Para somar tudo, o orçamento converte cada linha para **reais**, usando o **câmbio da moeda da linha**:
+
+> **Valor líquido (R$) = quantidade × preço unitário × câmbio**
+
+### Exemplo: o britador
+
+Um britador de mandíbulas custa **US$ 850.000**; o câmbio do projeto é **R$ 5,20 por dólar**.
+
+> 1 × 850.000 × 5,20 = **R$ 4.420.000,00**
+
+### O efeito do câmbio
+
+O câmbio é uma **premissa** do orçamento, e não um fato. Se o dólar sobe de 5,20 para **5,50**, a mesma linha passa a custar 850.000 × 5,50 = **R$ 4.675.000,00**: **R$ 255.000,00 a mais** (+5,77%) sem que nada tenha mudado no equipamento. O frete internacional em dólar também se atualiza.
+
+Algumas práticas:
+
+- **Defina uma data-base** do câmbio e registre-a (por exemplo, nas Observações do Mapa). Um orçamento sem data-base de câmbio não pode ser comparado com outro.
+- **Mostre a sensibilidade** quando houver muita parcela em moeda estrangeira: "a cada R$ 0,10 no dólar, o CapEx muda R$ X".
+- ⚠️ **Qual câmbio usar** (cotação do dia, média, projeção para a data do desembolso) é uma **decisão de política da empresa**, não uma regra do sistema. O FCapEx usa o câmbio **cadastrado no projeto** e **não congela** o câmbio ao emitir uma revisão ([manual, capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md)).
+
+---
+
+## 3. Fretes
+
+**Frete** é o custo de levar o item do fornecedor até a obra. No FCapEx ele **soma à base**, **antes** dos tributos, e pode ser **nacional** (UF) e/ou **internacional** (país de origem), cada um escolhido numa coluna própria da linha.
+
+Há dois critérios de cálculo:
+
+| Critério | Como calcula | Quando usar |
+|---|---|---|
+| **% do valor líquido** | Percentual × valor líquido da linha | O frete acompanha o valor do material |
+| **Valor por linha** | Valor fixo, **independente da quantidade** (nos internacionais, na moeda do frete, convertido pelo câmbio) | Frete cotado como valor fechado por carga |
+
+### Exemplos
+
+- **Correia transportadora** (240 m × R$ 4.200 = R$ 1.008.000,00) com *Rodoviário, 3% do líquido*: frete = 3% × 1.008.000 = **R$ 30.240,00**.
+- **Britador** com *Santos → obra, R$ 18.500 por linha* e *Marítimo China → Santos, US$ 45.000 por linha*: frete nacional **R$ 18.500,00**; frete internacional 45.000 × 5,20 = **R$ 234.000,00**.
+
+> ⚠️ **Escopo do frete.** O que o frete cobre (até o porto, até a obra, com ou sem seguro e desembaraço) depende das **condições comerciais** da cotação (os *incoterms*, como FOB e CIF). Um preço de fornecedor "posto na obra" já inclui o frete; somar outro frete sobre ele **duplica o custo**. Confirme em cada cotação.
+
+---
+
+## 4. BDI
+
+**BDI** (Benefícios e Despesas Indiretas) é o percentual que cobre as despesas indiretas e o lucro do **executor**, aplicado sobre o custo direto. No FCapEx ele **incide sobre o valor líquido** da linha.
+
+### A composição
+
+| Parcela | Sigla | Como entra |
+|---|:-:|---|
+| Administração central | AC | Soma |
+| Seguros | S | Soma |
+| Garantias | G | Soma |
+| Riscos | R | Soma |
+| Parcelas personalizadas (ex.: mobilização) | + | Soma |
+| Despesas financeiras | DF | **Multiplica** a soma anterior |
+| Lucro | L | **Multiplica** por último |
+
+> **BDI = (1 + AC + S + G + R + parcelas personalizadas) × (1 + DF) × (1 + L) − 1**
+
+Os **tributos não entram** no BDI do FCapEx: são calculados à parte, linha a linha (seção 5).
+
+### Exemplo: BDI Obras Civis
+
+AC 3,00% + S 0,80% + G 0,50% + R 1,00% = 5,30%; DF 1,20%; L 7,40%.
+
+> (1 + 0,053) × (1 + 0,012) × (1 + 0,074) − 1 = **14,4493%**
+
+Aplicado ao concreto estrutural (valor líquido de R$ 713.575,00): BDI = 713.575 × 14,4493% = **R$ 103.106,64**.
+
+### Pontos de atenção
+
+- **Soma × produto.** Repare que AC, S, G e R **somam**, mas DF e L **multiplicam**. Somar tudo (3 + 0,8 + 0,5 + 1 + 1,2 + 7,4 = 13,9%) dá um resultado diferente (14,45% pelo método correto).
+- **BDI sobre o líquido, não sobre o frete.** O frete é somado **depois** do BDI. Se a política da empresa é aplicar BDI também sobre o frete, isso **não** é o que o sistema faz hoje (veja o exercício 7).
+- **Não dobre o BDI.** Se a cotação do fornecedor ou da empreiteira **já inclui** o BDI dela, não aplique outro BDI por cima. Isso é comum em **cotações de serviço**. Em **fornecimento** de equipamentos, o preço do fabricante geralmente já inclui a margem dele; muitas empresas então **não** aplicam BDI nas linhas de fornecimento (como no exemplo do manual, em que só as linhas de obras civis têm BDI).
+- ⚠️ **A composição do BDI** (quais parcelas e quanto) varia por empresa, setor e tipo de contrato. O que está acima é a **fórmula do FCapEx**, não uma norma. Confirme com o responsável pelo orçamento antes de adotar.
+
+---
+
+## 5. Tributos "por dentro"
+
+### O que são
+
+Na linha, o sistema **liga** os tributos que se aplicam, conforme o **Tipo de Trabalho** (fornecimento ou serviço) e a **Natureza** (nacional ou importado), como visto no [Módulo 0B](00-nivelamento.md). Os valores iniciais do FCapEx:
+
+| Tributo | Alíquota | Aplica-se a |
+|---|---:|---|
+| II | 0,00% | fornecimento · importado |
+| IPI | 0,00% | fornecimento · nacional e importado |
+| PIS | 1,65% | fornecimento e serviço · nacional e importado |
+| COFINS | 7,60% | fornecimento e serviço · nacional e importado |
+| ICMS | 0,00% | fornecimento · nacional e importado |
+| ISS | 5,00% | serviço · nacional e importado |
+| IRRF | 15,00% | serviço · importado |
+
+> ⚠️ **Preencha com a sua realidade.** II, IPI e ICMS começam em zero porque dependem do item, do estado e do regime tributário. As demais são um ponto de partida comum. **Valide com o contador ou tributarista.**
+
+### "Por dentro" × "por fora"
+
+Há duas formas de calcular um tributo sobre uma base:
+
+- **Por fora:** soma-se à base o percentual da própria base. Ex.: base 100.000 × (1 + 14,25%) = **114.250,00**.
+- **Por dentro:** a alíquota incide sobre o **preço final, que já contém o tributo**. O preço é a base dividida por (1 − alíquota).
+
+> **Total parcial = base ÷ (1 − soma das alíquotas ligadas)**
+
+Com base de R$ 100.000,00 e ISS 5% + PIS 1,65% + COFINS 7,60% = **14,25%**:
+
+| | Cálculo | Total com tributos | Tributos |
+|---|---|---:|---:|
+| **Por fora** | 100.000 × 1,1425 | 114.250,00 | 14.250,00 |
+| **Por dentro** (FCapEx) | 100.000 ÷ (1 − 0,1425) | **116.618,08** | **16.618,08** |
+
+A diferença é de **R$ 2.368,08** (2,03% do preço). A conta "por dentro" tem uma propriedade útil: **retirando os tributos do preço final, sobra exatamente a base** (116.618,08 − 16.618,08 = 100.000,00). É como funciona quando o tributo é calculado **sobre o preço de venda**.
+
+> ⚠️ **Dois limites a validar com o tributarista.** (1) O tratamento "por dentro" é a modelagem do FCapEx; o tratamento correto depende do regime tributário e do que o orçamento representa. (2) O modelo **não abate créditos tributários recuperáveis** (por exemplo, de PIS/COFINS ou ICMS no regime não cumulativo): ele soma o tributo ao custo. Se o orçamento deve refletir o **custo líquido de créditos**, parametrize as alíquotas ou desligue tributos nas linhas conforme orientação do especialista.
+
+### A classificação muda o resultado
+
+A **mesma base de R$ 100.000,00** produz totais bem diferentes, conforme o Tipo e a Natureza:
+
+| Linha | Tributos ligados | Soma | Total com tributos |
+|---|---|---:|---:|
+| **F**ornecimento **N**acional | PIS + COFINS | 9,25% | 110.192,84 |
+| **C**onstrução **N**acional | PIS + COFINS + ISS | 14,25% | 116.618,08 |
+| **M**ontagem **I**mportada | PIS + COFINS + ISS + IRRF | 29,25% | 141.342,76 |
+
+Entre a primeira e a última há **R$ 31.149,92** (28%) de diferença só por classificação. Por isso o Tipo e a Natureza devem ser preenchidos com cuidado.
+
+### Limite
+
+A soma das alíquotas ligadas numa linha deve ser **menor que 100%**. Se chegar a 100% ou mais, a conta **não fecha** (divisão por zero ou negativa) e a linha fica com **Erro**.
+
+---
+
+## 6. Provisão de engenharia
+
+A **provisão** é um percentual aplicado **ao final**, sobre o total parcial, para cobrir **incertezas de escopo e de quantidade** que o projeto ainda não resolveu. Ela cresce quando a definição é baixa e diminui com a maturidade (ligação com o [Módulo 1](01-estimativa-e-maturidade.md)).
+
+> **Total geral = total parcial × (1 + provisão)**
+
+No exemplo, o concreto estrutural recebe **5%** de provisão: total parcial R$ 952.398,41 × 1,05 = **R$ 1.000.018,33**. A provisão da linha é **R$ 47.619,92**.
+
+⚠️ **Provisão não é reserva de risco nem contingência gerencial.** No FCapEx ela é um campo **por linha**, de engenharia: "esta quantidade pode crescer". Reservas para eventos de risco do projeto (greves, clima, câmbio) ou a contingência do gestor devem ser tratadas **separadamente** e declaradas como tal. Misturar tudo na provisão esconde o que cada percentual significa. A política (que percentual para qual classe) deve ser definida pela empresa.
+
+---
+
+## 7. Três linhas completas, passo a passo
+
+### 7.1 Correia transportadora: fornecimento nacional, com frete
+
+240 m × R$ 4.200,00; Tipo **F**, Natureza **N**; frete rodoviário de 3%; sem BDI; sem provisão.
+
+| Etapa | Cálculo | R$ |
+|---|---|---:|
+| Valor líquido | 240 × 4.200,00 | 1.008.000,00 |
+| BDI | (sem BDI) | 0,00 |
+| Frete nacional | 3% × 1.008.000 | 30.240,00 |
+| **Base** | 1.008.000 + 30.240 | **1.038.240,00** |
+| Alíquotas ligadas | PIS 1,65% + COFINS 7,60% | 9,25% |
+| **Total parcial** | 1.038.240 ÷ (1 − 0,0925) | **1.144.066,12** |
+| Tributos | 1.144.066,12 − 1.038.240,00 | 105.826,12 |
+| Provisão | (0%) | 0,00 |
+| **Total geral** | | **1.144.066,12** |
+
+### 7.2 Concreto estrutural: construção nacional, com BDI e provisão
+
+620,5 m³ × R$ 1.150,00; Tipo **C**, Natureza **N**; BDI Obras Civis (14,4493%); sem frete; provisão de 5%.
+
+| Etapa | Cálculo | R$ |
+|---|---|---:|
+| Valor líquido | 620,5 × 1.150,00 | 713.575,00 |
+| BDI | 713.575 × 14,4493% | 103.106,64 |
+| Fretes | (sem frete) | 0,00 |
+| **Base** | 713.575 + 103.106,64 | **816.681,64** |
+| Alíquotas ligadas | PIS 1,65% + COFINS 7,60% + ISS 5% | 14,25% |
+| **Total parcial** | 816.681,64 ÷ (1 − 0,1425) | **952.398,41** |
+| Tributos | 952.398,41 − 816.681,64 | 135.716,77 |
+| Provisão | 5% × 952.398,41 | 47.619,92 |
+| **Total geral** | | **1.000.018,33** |
+
+### 7.3 Britador: fornecimento importado, em dólar, com dois fretes
+
+1 un × **US$ 850.000**; Tipo **F**, Natureza **I**; câmbio 5,20; frete nacional *Santos → obra* (R$ 18.500 por linha) e frete internacional *Marítimo China → Santos* (US$ 45.000 por linha); sem BDI e sem provisão.
+
+| Etapa | Cálculo | R$ |
+|---|---|---:|
+| Valor líquido | 1 × 850.000 × 5,20 | 4.420.000,00 |
+| Frete nacional | valor por linha | 18.500,00 |
+| Frete internacional | 45.000 × 5,20 | 234.000,00 |
+| **Base** | 4.420.000 + 18.500 + 234.000 | **4.672.500,00** |
+| Alíquotas ligadas | PIS 1,65% + COFINS 7,60% | 9,25% |
+| **Total parcial = Total geral** | 4.672.500 ÷ (1 − 0,0925) | **5.148.760,33** |
+| Tributos | 5.148.760,33 − 4.672.500,00 | 476.260,33 |
+
+Os três resultados são os mesmos da Planta de Britagem do [manual, capítulo 9](../manual/09-do-preco-ao-total-geral.md).
+
+---
+
+## Exercícios
+
+Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
+
+**Exercício 1 (câmbio).** O dólar do projeto passa de R$ 5,20 para R$ 5,50. Para o britador (US$ 850.000), qual é o novo valor líquido, de quanto foi o aumento em reais e em percentual? E o frete internacional de US$ 45.000, quanto passa a valer em reais?
+
+**Exercício 2 (BDI).** Monte um BDI com AC 4%, S 1%, G 0,5%, R 1%, DF 1% e L 8%. **a)** Qual é o BDI final? **b)** Quanto de BDI se soma a um valor líquido de R$ 250.000? **c)** Se for acrescentada uma parcela personalizada de 1% (mobilização), qual é o novo BDI?
+
+**Exercício 3 (por dentro × por fora).** Uma linha de serviço nacional tem base de R$ 100.000 e tributos de 14,25% (PIS, COFINS e ISS). Calcule o total com tributos **por dentro** e **por fora**. Qual é a diferença? Um colega diz que "a conta de fora é mais simples e dá quase o mesmo": o que você responde?
+
+**Exercício 4 (classificação).** Para uma base de R$ 100.000, calcule o total com tributos de **(a)** fornecimento nacional, **(b)** construção nacional e **(c)** montagem importada. Quanto custa a diferença entre (c) e (a)?
+
+**Exercício 5 (linha completa).** Seis **quadros elétricos** importados (Tipo F, Natureza I), **US$ 12.500** cada, dólar a R$ 5,20. Frete internacional *Marítimo EUA → Santos* de **US$ 8.000 por linha**; frete nacional de **2% do valor líquido**; sem BDI; **provisão de 3%**. Calcule: valor líquido, fretes, base, total parcial, tributos, provisão e total geral.
+
+**Exercício 6 (sensibilidade a tributo).** No concreto estrutural (seção 7.2), o ISS do município é reduzido de 5% para **3%**. Qual é a nova soma das alíquotas, o novo total geral e a economia (em R$ e em %)?
+
+**Exercício 7 (BDI e frete).** Suponha que o concreto da seção 7.2 tenha um frete rodoviário de **3% do valor líquido**. **a)** Quanto vale esse frete? **b)** Quanto de BDI a mais seria somado se o BDI incidisse sobre (líquido + frete) em vez de só sobre o líquido? O que você faria se a sua empresa adota esse critério?
+
+**Exercício 8 (reflexão).** A diretoria pede para "colocar 10% de folga em tudo". Um colega propõe digitar 10% na coluna de provisão de todas as linhas. Que problemas isso traz?
+
+### Gabarito
+
+**Exercício 1.** Novo valor líquido: 850.000 × 5,50 = **R$ 4.675.000,00**. Aumento: 4.675.000 − 4.420.000 = **R$ 255.000,00**, ou **+5,77%** (255.000 ÷ 4.420.000). O frete internacional: 45.000 × 5,50 = **R$ 247.500,00** (era R$ 234.000,00: **+R$ 13.500,00**). Moeda estrangeira afeta o produto **e** o frete.
+
+**Exercício 2.** **a)** AC + S + G + R = 4 + 1 + 0,5 + 1 = 6,5%. BDI = (1,065) × (1,01) × (1,08) − 1 = **16,1702%**. **b)** 250.000 × 16,1702% = **R$ 40.425,50**. **c)** Com a parcela de 1%: (1,075) × (1,01) × (1,08) − 1 = **17,2610%**. (Note que a parcela entra na soma **dentro** do primeiro parêntese, antes de DF e L.)
+
+**Exercício 3.** **Por dentro:** 100.000 ÷ (1 − 0,1425) = **R$ 116.618,08** (tributos: R$ 16.618,08). **Por fora:** 100.000 × 1,1425 = **R$ 114.250,00** (tributos: R$ 14.250,00). Diferença: **R$ 2.368,08**, ou 2,03% do preço final. Resposta ao colega: a conta de fora **subestima** o tributo quando ele incide sobre o preço final; em um orçamento de milhões, o erro vira dezenas de milhares. Antes de escolher o método, confirme com o tributarista como o tributo realmente incide.
+
+**Exercício 4.** **(a)** F/N: PIS + COFINS = 9,25% → 100.000 ÷ 0,9075 = **R$ 110.192,84**. **(b)** C/N: + ISS = 14,25% → **R$ 116.618,08**. **(c)** M/I: PIS + COFINS + ISS + IRRF = 29,25% → 100.000 ÷ 0,7075 = **R$ 141.342,76**. Diferença entre (c) e (a): **R$ 31.149,92**. A classificação incorreta de Tipo e Natureza muda o custo em dezenas de milhares de reais por R$ 100 mil de base.
+
+**Exercício 5.** Valor líquido: 6 × 12.500 × 5,20 = **R$ 390.000,00**. Frete nacional: 2% × 390.000 = **R$ 7.800,00**. Frete internacional: 8.000 × 5,20 = **R$ 41.600,00**. Base: 390.000 + 7.800 + 41.600 = **R$ 439.400,00**. Alíquotas: F importado liga PIS + COFINS (II, IPI e ICMS estão em 0%) = 9,25%. Total parcial: 439.400 ÷ 0,9075 = **R$ 484.187,33**. Tributos: **R$ 44.787,33**. Provisão: 3% × 484.187,33 = **R$ 14.525,62**. **Total geral: R$ 498.712,95.**
+
+**Exercício 6.** Nova soma: PIS 1,65% + COFINS 7,60% + ISS 3% = **12,25%**. Novo total parcial: 816.681,64 ÷ 0,8775 = **R$ 930.691,33**; com provisão de 5%: **R$ 977.225,89**. Economia: 1.000.018,33 − 977.225,89 = **R$ 22.792,44**, ou **2,28%** do total da linha. Uma queda de 2 pontos na soma das alíquotas reduziu o custo total da linha em pouco mais de 2%.
+
+**Exercício 7.** **a)** 3% × 713.575 = **R$ 21.407,25**. **b)** BDI sobre líquido + frete: (713.575 + 21.407,25) × 14,4493% = R$ 106.199,84; o sistema aplica só sobre o líquido (R$ 103.106,64). A diferença é **R$ 3.093,20** a menos no sistema. Se a empresa adota o critério de BDI sobre o frete, isso **não é calculado hoje** pelo FCapEx: você pode compensar embutindo o efeito no preço unitário ou usando um BDI específico para essas linhas, **registrando a premissa** nas Observações do Mapa, até que o sistema suporte o critério.
+
+**Exercício 8.** Problemas: **(1) Mistura de conceitos.** A provisão do FCapEx é de **engenharia** (incerteza de quantidade e de escopo), por linha; "folga de 10% em tudo" é contingência **gerencial**. Misturadas, ninguém sabe o que cada percentual cobre. **(2) Linhas já firmes.** Uma linha com **contrato fechado** não tem incerteza de preço, e uma folga de 10% nela é custo inventado. **(3) Perde a informação.** O que se quer saber (onde está o risco) fica escondido. Melhor: provisão **diferenciada por linha** (maior onde a definição é pior), e a folga gerencial, se existir, **declarada à parte** e explicitada na decisão. ⚠️ A política de percentuais por classe é decisão da empresa.
+
+---
+
+## Autoavaliação
+
+1. Qual é a **ordem** correta dos cálculos de uma linha?
+   a) Tributos, BDI, frete, provisão
+   b) Valor líquido, BDI, fretes, tributos, provisão
+   c) Frete, valor líquido, provisão, tributos
+   d) Provisão, tributos, BDI, valor líquido
+2. O BDI do FCapEx incide sobre:
+   a) o total com tributos b) o valor líquido da linha c) o frete d) a provisão
+3. "Tributo por dentro" significa que:
+   a) a alíquota é somada à base
+   b) a alíquota incide sobre o preço final, já com o tributo
+   c) o tributo não entra no custo
+   d) o tributo é dividido entre as linhas
+4. Em uma linha de **serviço nacional** (C), os tributos iniciais ligados são:
+   a) PIS e COFINS b) PIS, COFINS e ISS c) ISS e IRRF d) todos os tributos
+5. O frete é somado:
+   a) depois dos tributos b) antes do BDI c) à base, antes dos tributos d) só às linhas importadas
+6. Uma linha com alíquotas somando 100% ou mais:
+   a) fica com Erro b) tem total zero c) é arredondada d) recebe provisão dobrada
+7. A provisão de engenharia incide sobre:
+   a) o valor líquido b) a base c) o total parcial (já com tributos) d) o BDI
+
+**Gabarito:** 1-b · 2-b · 3-b · 4-b · 5-c · 6-a · 7-c.
+
+---
+
+## Erros típicos
+
+| Erro | Por que é um problema | Como evitar |
+|---|---|---|
+| Aplicar BDI sobre uma cotação que já inclui BDI | O custo é inflado em dois níveis | Pergunte ao fornecedor o que o preço inclui |
+| Somar frete a um preço "posto na obra" | Custo do frete em duplicidade | Leia as condições comerciais (incoterms) da cotação |
+| Somar DF e L ao invés de multiplicar | BDI final errado (menor) | Use a fórmula (1 + AC + S + G + R) × (1 + DF) × (1 + L) − 1 |
+| Calcular tributo "por fora" quando ele é "por dentro" | Subestima o custo | Confirme com o tributarista a base de incidência |
+| Classificar errado Tipo e Natureza | Tributos errados (dezenas de milhares por R$ 100 mil de base) | Revise o Tipo e a Natureza antes de calcular |
+| Esquecer a data-base do câmbio | Orçamentos não comparáveis | Registre o câmbio e a data nas Observações |
+| Usar a provisão como "folga geral" | Esconde onde está o risco | Provisão por linha, de engenharia; contingência declarada à parte |
+| Achar que o Check garante o resultado | O Check só detecta campos vazios, valores inválidos e câmbio ausente | Confira ordens de grandeza e faça a conferência à mão em linhas grandes |
+
+---
+
+## No FCapEx
+
+- **Moedas, câmbio, tributos, fretes e BDI:** cadastrados no projeto. [Capítulo 5](../manual/05-padroes-e-parametros.md).
+- **Como cada coluna calculada aparece, o Check e a conferência à mão:** [capítulo 9](../manual/09-do-preco-ao-total-geral.md).
+- **Ligar e desligar um tributo numa linha:** coluna do tributo (por exemplo, ISS) em **Gerenciar colunas**, [capítulo 8](../manual/08-a-grade-de-trabalho.md).
+- **O que a revisão congela e o que não congela (câmbio, tributos, fretes):** [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
+
+---
+
+## Para ir além
+
+- Consulte o seu contador ou tributarista sobre a incidência de cada tributo no seu regime, antes de usar as alíquotas iniciais.
+- Para o BDI, procure as referências do seu setor (obras públicas, indústria, mineração): as composições e as faixas usuais variam. ⚠️ O FCapEx não adota uma norma específica.
+- Próximo módulo: **4. Analisar um orçamento** (curva ABC, indicadores, variações entre revisões e verificações de consistência).

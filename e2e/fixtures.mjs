@@ -31,3 +31,11 @@ wz.addRow(['ITEM', 'DESCRIÇÃO', 'UNID', 'QUANTIDADE']);
   .forEach(l => wz.addRow(l));
 await z.xlsx.writeFile(`${dir}/PQ-Zerados.xlsx`);
 console.log('planilhas de teste geradas em', dir);
+
+// PQ de exemplo do manual (capítulo 6): os mesmos dados que o teste src/dominio/manual_numeros.test.ts confere
+import { readFileSync } from 'node:fs';
+const ex = JSON.parse(readFileSync(new URL('./dados/pq-britagem.json', import.meta.url), 'utf8'));
+const wb = new ExcelJS.Workbook();
+const wsx = wb.addWorksheet(ex.aba);
+ex.linhas.forEach(l => wsx.addRow(l));
+await wb.xlsx.writeFile(`${dir}/${ex.arquivo}`);
