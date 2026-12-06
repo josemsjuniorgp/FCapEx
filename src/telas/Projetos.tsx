@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { Confirmar, iniciais, plural, useAcao, Vazio } from '../app/ui';
+import { AjudaLink, Confirmar, iniciais, plural, useAcao, Vazio } from '../app/ui';
 import {
   criarCliente, criarProjeto, excluirCliente, excluirProjeto, listarClientes, listarEstudos,
   listarProjetos, listarPxs, type Cliente, type Estudo, type Projeto, type Px,
@@ -98,7 +98,7 @@ export function Projetos() {
 
       <section className="stack">
         <div className="row">
-          <h1>{clientes.find(c => c.id === cliente)?.nome ?? 'Projetos'}</h1><span className="spacer" />
+          <h1>{clientes.find(c => c.id === cliente)?.nome ?? 'Projetos'}</h1><AjudaLink de="projetos" /><span className="spacer" />
           {ehAdmin && <button className="btn" onClick={() => ir('/padroes')} title="BDIs, moedas, tributos e fretes que cada projeto novo recebe de cópia">Padrões da empresa</button>}
           {podeEditar && cliente && <button className="btn" onClick={() => setNovoProjeto('')}>Novo projeto</button>}
         </div>

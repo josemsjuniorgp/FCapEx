@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { brl, brlCurto, Confirmar, dataHora, nf, plural, useAcao, useAviso, usdCurto } from '../app/ui';
+import { AjudaLink, brl, brlCurto, Confirmar, dataHora, nf, plural, usdCurto, useAcao, useAviso } from '../app/ui';
 import {
   atualizarItem, atualizarPx, emitirRevisao, excluirItem, excluirItens, excluirPx, inserirItens, lerPx, listarItens,
   listarClientes, listarProjetos, listarRevisoes, type Cliente, type ItemPos, type Projeto, type Px, type Revisao,
@@ -323,7 +323,7 @@ export function EditorPx() {
             <RenomearPx px={px} onCancelar={() => setEditandoCab(false)} onSalvo={() => { setEditandoCab(false); carregar(); }} />
           ) : (
           <div className="px-cab-linha">
-            <h1>{px.nome}</h1>
+            <h1>{px.nome}</h1><AjudaLink de="mapa" />
             {podeEditar && (
               <button className="lapis" title="Corrigir código e nome" aria-label="Corrigir código e nome" onClick={() => setEditandoCab(true)}>
                 <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>

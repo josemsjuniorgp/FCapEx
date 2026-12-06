@@ -71,7 +71,7 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar
   }
 
   return (
-    <Dialogo titulo="Importar PQ" onFechar={onFechar}>
+    <Dialogo titulo="Importar PQ" onFechar={onFechar} ajuda="importarPq">
       {!arq && (
         <div className="stack">
           <span className="note">Escolha uma planilha de quantidades (.xlsx) da biblioteca.

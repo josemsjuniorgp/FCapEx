@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { brl, nf, Vazio } from '../app/ui';
+import { AjudaLink, brl, nf, Vazio } from '../app/ui';
 import { lerPx, listarItens, listarRevisoes, type ItemPos, type Px, type Revisao } from '../dados/api';
 import { calcular } from '../dominio/calculo';
 import type { Parametros } from '../dominio/tipos';
@@ -80,7 +80,7 @@ export function Comparar() {
     <div className="stack">
       <div className="row">
         <Link to={`/px/${px.id}`} className="linkbtn">← Voltar ao Mapa</Link>
-        <h1>Comparar revisões · {px.codigo}</h1>
+        <h1>Comparar revisões · {px.codigo}</h1><AjudaLink de="comparar" />
       </div>
       {revs.length < 2 ? <Vazio>{px.codigo} ainda está na primeira emissão. Use "Emitir nova revisão" na grade para congelar a revisão atual e começar a próxima.</Vazio> : (
         <>

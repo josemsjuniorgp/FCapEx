@@ -1,3 +1,4 @@
+import { AJUDA, rotaAjuda, type ChaveAjuda } from './ajudaContextual';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 export const nf = (n: number, d = 2) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -56,8 +57,15 @@ export function Confirmar({ msg, sim, onSim, onNao, children }:
   );
 }
 
+// ------------------------------------------------------------------ ajuda contextual
+/** "?" que abre o capítulo do manual que explica a tela. Abre em outra aba, para não perder o que está em edição. */
+export function AjudaLink({ de }: { de: ChaveAjuda }) {
+  const rotulo = `Ajuda: ${AJUDA[de].rotulo}`;
+  return <a className="ajuda-ref" href={rotaAjuda(de)} target="_blank" rel="noopener" title={rotulo} aria-label={rotulo}>?</a>;
+}
+
 // ------------------------------------------------------------------ diálogo modal
-export function Dialogo({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: ReactNode }) {
+export function Dialogo({ titulo, onFechar, ajuda, children }: { titulo: string; onFechar: () => void; ajuda?: ChaveAjuda; children: ReactNode }) {
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar(); };
     window.addEventListener('keydown', f);
@@ -66,7 +74,7 @@ export function Dialogo({ titulo, onFechar, children }: { titulo: string; onFech
   return (
     <div className="dlg-back" onMouseDown={e => { if (e.target === e.currentTarget) onFechar(); }}>
       <section className="card dlg" role="dialog" aria-modal="true" aria-label={titulo}>
-        <div className="panel-head"><h2>{titulo}</h2><button className="btn small" onClick={onFechar}>Fechar</button></div>
+        <div className="panel-head"><h2>{titulo}</h2>{ajuda && <AjudaLink de={ajuda} />}<button className="btn small" onClick={onFechar}>Fechar</button></div>
         {children}
       </section>
     </div>

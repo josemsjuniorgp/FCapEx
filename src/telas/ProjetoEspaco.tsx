@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { brlCurto, Confirmar, dataHora, nf, plural, useAcao } from '../app/ui';
+import { AjudaLink, brlCurto, Confirmar, dataHora, nf, plural, useAcao } from '../app/ui';
+import type { ChaveAjuda } from '../app/ajudaContextual';
 import {
   atualizarProjeto, excluirPx, listarClientes, listarCronograma, listarEstudos, listarItens, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, revisoesDaEmpresa,
   type Cliente, type Estudo, type Projeto, type Px, type Revisao,
@@ -23,6 +24,8 @@ import { RenomearPx } from './RenomearPx';
 import { Viabilidade } from './Viabilidade';
 
 export type AbaProjeto = 'visao' | 'capex' | 'opex' | 'cronograma' | 'bdi' | 'parametros' | 'maturidade' | 'negocio';
+const AJUDA_ABA: Record<AbaProjeto, ChaveAjuda> = { visao: 'projetoVisao', capex: 'projetoCapex', opex: 'projetoOpex', cronograma: 'projetoCronograma',
+  bdi: 'projetoBdi', parametros: 'projetoParametros', maturidade: 'projetoMaturidade', negocio: 'projetoNegocio' };
 const ABAS: [AbaProjeto, string][] = [['visao', 'Visão geral'], ['capex', 'CapEx'], ['opex', 'OpEx'], ['cronograma', 'Cronograma'],
   ['bdi', 'BDI'], ['parametros', 'Parâmetros'], ['maturidade', 'Maturidade'], ['negocio', 'Modelo de Negócio']];
 
@@ -102,7 +105,7 @@ export function ProjetoEspaco() {
         <nav className="trilha" aria-label="Trilha">
           <Link to="/">Projetos</Link>{cliente && <><span className="sep">›</span><Link to={`/?cliente=${cliente.id}`}>{cliente.nome}</Link></>}
         </nav>
-        <h1>{projeto.nome}</h1>
+        <div className="row"><h1>{projeto.nome}</h1><AjudaLink de={AJUDA_ABA[aba]} /></div>
         <div className="estudo-chips">
           <span className="chip estudo-tipo-chip">{projeto.fase || 'fase não informada'}{projeto.classe ? ` · Classe ${projeto.classe}` : ' · sem classe'}</span>
           <span className="chip">{plural(meus.length, 'Mapa de Preços', 'Mapas de Preços')}</span>

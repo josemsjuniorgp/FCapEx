@@ -76,7 +76,7 @@ export function NovaPx({ projetos, pxs, projetoInicial, onFechar, onCriada }: {
   );
 
   return (
-    <Dialogo titulo="Novo Mapa de Preços" onFechar={onFechar}>
+    <Dialogo titulo="Novo Mapa de Preços" onFechar={onFechar} ajuda="novoMapa">
       <div className="pxform stack">
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <label className="fld" style={{ flex: 2, minWidth: 220 }}>Código do Mapa (obrigatório)

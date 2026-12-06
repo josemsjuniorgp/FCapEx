@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { brlCurto, nf, plural, useAcao, Vazio } from '../app/ui';
+import { AjudaLink, brlCurto, nf, plural, useAcao, Vazio } from '../app/ui';
 import { lerCarteira, listarPxs, salvarCarteira, type Carteira as CarteiraDb } from '../dados/api';
 import {
   decisoesDaCombinacao, melhorCombinacao, porIL, selecionarPorIL, type Candidato, type Decisao, type Situacao,
@@ -129,7 +129,7 @@ export function Carteira() {
 
   return (
     <div className="stack" style={{ maxWidth: 1480 }}>
-      <div className="row"><h1>Carteira de Investimentos</h1><span className="spacer" />
+      <div className="row"><h1>Carteira de Investimentos</h1><AjudaLink de="carteira" /><span className="spacer" />
         {podeEditar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!dados.projetos.length}
           title={dados.projetos.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}
         <button className="btn" onClick={exportar} disabled={!linhas.length}>Exportar Excel</button></div>

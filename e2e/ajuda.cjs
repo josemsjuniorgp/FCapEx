@@ -126,6 +126,22 @@ const email = `ajuda${Date.now()}@teste.dev`;
     }
     await p.screenshot({ path: `${S}/shots/ajuda-7-anexos.png` });
   });
+  await passo('"?" de ajuda contextual abre o capítulo certo em outra aba', async () => {
+    const abrir = async (rota, link, titulo) => {
+      await p.goto(SITE + rota); await nav().waitFor();
+      const l = p.getByRole('link', { name: link, exact: true }); await l.waitFor();
+      const [pop] = await Promise.all([c.waitForEvent('page'), l.click()]);
+      await pop.getByRole('heading', { name: titulo }).waitFor();
+      await pop.close();
+      if (new URL(p.url()).pathname !== rota) throw new Error('a tela de origem não deveria mudar (' + p.url() + ')');
+    };
+    await abrir('/', 'Ajuda: Clientes e projetos', '4. Clientes e projetos');
+    await abrir('/biblioteca', 'Ajuda: Biblioteca e importação da PQ', '6. Biblioteca e importação da PQ');
+    await abrir('/equipe', 'Ajuda: Equipe e permissões', '3. Equipe e permissões');
+    await abrir('/negocio', 'Ajuda: Carteira de Investimentos', '20. Carteira de Investimentos');
+    await p.goto(SITE + '/'); await nav().waitFor();
+    await p.screenshot({ path: `${S}/shots/ajuda-8-contextual.png` });
+  });
   await passo('versão para PDF mostra o texto completo e o botão de imprimir', async () => {
     await p.goto(SITE + '/ajuda/imprimir');
     await p.getByRole('button', { name: 'Imprimir / salvar em PDF' }).waitFor();

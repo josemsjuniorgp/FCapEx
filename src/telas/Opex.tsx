@@ -177,7 +177,7 @@ function Novo({ projeto, tipo, onFechar, onCriado }: { projeto: Projeto; tipo: '
     if (await acao(async () => { id = await criarOrcamentoOpex(empresa.id, projeto.id, nome, montador); }, 'Orçamento de OpEx criado.')) onCriado(id);
   }
   return (
-    <Dialogo titulo={tipo === 'mao_de_obra' ? 'Novo orçamento de mão de obra' : tipo === 'frota' ? 'Novo orçamento de frota e equipamentos' : tipo === 'energia' ? 'Novo orçamento de energia elétrica' : 'Novo orçamento de OpEx'} onFechar={onFechar}>
+    <Dialogo titulo={tipo === 'mao_de_obra' ? 'Novo orçamento de mão de obra' : tipo === 'frota' ? 'Novo orçamento de frota e equipamentos' : tipo === 'energia' ? 'Novo orçamento de energia elétrica' : 'Novo orçamento de OpEx'} onFechar={onFechar} ajuda="novoOrcamentoOpex">
       <label className="fld">Nome do orçamento
         <input className="in" autoFocus value={nome} maxLength={120} onChange={e => setNome(e.target.value)} onKeyDown={e => e.key === 'Enter' && criar()}
           placeholder="ex.: Operação e manutenção" aria-label="Nome do orçamento de OpEx" /></label>

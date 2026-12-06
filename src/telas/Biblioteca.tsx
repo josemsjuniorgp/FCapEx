@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from '../app/Sessao';
-import { Confirmar, dataHora, nf, plural, useAcao, useAviso } from '../app/ui';
+import { AjudaLink, Confirmar, dataHora, nf, plural, useAcao, useAviso } from '../app/ui';
 import {
   criarPasta, enviarArquivo, excluirArquivo, excluirPasta, listarArquivos, listarPastas, moverArquivo,
   type Arquivo, type Pasta,
@@ -70,7 +70,7 @@ export function Biblioteca() {
 
   return (
     <div className="stack">
-      <h1>Biblioteca de referência</h1>
+      <div className="row"><h1>Biblioteca de referência</h1><AjudaLink de="biblioteca" /></div>
       <div className="libwrap">
         <aside className="card folders">
           <div className="f"><button className="nm" aria-pressed={vista === '*'} onClick={() => setVista('*')}><span>{ICONE}Todos os arquivos</span><span className="c">{conta('*')}</span></button></div>

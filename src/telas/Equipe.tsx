@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from '../app/Sessao';
-import { Confirmar, useAcao, useAviso } from '../app/ui';
+import { AjudaLink, Confirmar, useAcao, useAviso } from '../app/ui';
 import { convidarMembro, listarMembros, mudarPapel, NOME_PAPEL, removerMembro, type Membro, type Papel } from '../dados/api';
 
 const PAPEIS = Object.keys(NOME_PAPEL) as Papel[];
@@ -27,7 +27,7 @@ export function Equipe() {
 
   return (
     <div className="stack" style={{ maxWidth: 800 }}>
-      <h1>Equipe · {empresa.nome}</h1>
+      <div className="row"><h1>Equipe · {empresa.nome}</h1><AjudaLink de="equipe" /></div>
       <p className="note">A pessoa convidada recebe um e-mail para criar a senha e já entra na empresa. Quem já tem conta entra direto, sem e-mail.</p>
       <p className="note">Administrador: controla tudo (clientes, parâmetros, equipe e Carteira de Investimentos) e vê tudo. Orçamentista: edita projetos, Mapas, estudos e biblioteca; não tem acesso à Carteira de Investimentos. Gerência: consulta tudo, inclusive a Carteira, sem editar. Somente leitura: consulta tudo, exceto a Carteira, sem editar.</p>
       {ehAdmin && (

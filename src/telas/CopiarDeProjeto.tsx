@@ -32,7 +32,7 @@ export function CopiarDeProjeto({ destino, projetos, partes, onFechar }: {
     }
   }
   return (
-    <Dialogo titulo={`Copiar para ${destino.nome}`} onFechar={onFechar}>
+    <Dialogo titulo={`Copiar para ${destino.nome}`} onFechar={onFechar} ajuda="copiarDeProjeto">
       <label className="fld">Copiar de
         <select value={origem} onChange={e => setOrigem(e.target.value)} aria-label="Origem da cópia">
           {podePadrao && <option value="">Padrão da empresa</option>}

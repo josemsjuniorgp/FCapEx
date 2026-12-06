@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSessao } from '../app/Sessao';
+import { AjudaLink } from '../app/ui';
 import { PaginaBdi } from './Bdi';
 import { Parametros } from './Parametros';
 
@@ -9,7 +10,7 @@ export function Padroes() {
   const [aba, setAba] = useState<'bdi' | 'parametros'>('parametros');
   return (
     <div className="stack" style={{ maxWidth: 1180 }}>
-      <h1>Padrões da empresa</h1>
+      <div className="row"><h1>Padrões da empresa</h1><AjudaLink de="padroes" /></div>
       <p className="note" style={{ maxWidth: 820 }}>Este é o <b>modelo</b>: todo projeto novo nasce com uma cópia destes BDIs, moedas, tributos e fretes.
         Mudar aqui <b>não altera projetos que já existem</b> — cada projeto tem os seus (aba BDI e Parâmetros do projeto), que podem ser copiados de outro projeto.
         {!ehAdmin && ' Só o Administrador altera os padrões.'}</p>

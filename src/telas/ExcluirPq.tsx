@@ -18,7 +18,7 @@ export function ExcluirPq({ itens, res, onFechar, onExcluir }: {
   const marcar = (doc: string, sim: boolean) => setMarcadas(m => { const n = new Set(m); if (sim) n.add(doc); else n.delete(doc); return n; });
 
   return (
-    <Dialogo titulo="Excluir PQ" onFechar={onFechar}>
+    <Dialogo titulo="Excluir PQ" onFechar={onFechar} ajuda="excluirPq">
       <p className="note">Escolha as PQs (pelo Documento de Origem) cujas linhas devem sair deste Mapa. Os títulos que ficarem sem itens
         também saem. O arquivo continua na Biblioteca, e dá para desfazer pelo botão ↶ do Mapa.</p>
       {!pqs.length

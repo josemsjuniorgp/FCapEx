@@ -114,7 +114,7 @@ export function NovoEstudo({ clientes, projetos, pxs, projetoInicial, onFechar, 
     }, 'Estudo criado.')) onCriado(id);
   }
   return (
-    <Dialogo titulo="Novo estudo de viabilidade" onFechar={onFechar}>
+    <Dialogo titulo="Novo estudo de viabilidade" onFechar={onFechar} ajuda="novoEstudo">
       <label className="fld">Projeto
         <select value={projeto} onChange={e => setProjeto(e.target.value)} aria-label="Projeto">
           {clientes.map(c => (

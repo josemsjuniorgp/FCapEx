@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { brl, brlCurto, Confirmar, nf, useAcao } from '../app/ui';
+import { AjudaLink, brl, brlCurto, Confirmar, nf, useAcao } from '../app/ui';
+import type { ChaveAjuda } from '../app/ajudaContextual';
 import { GraficoFluxo, GraficoTornado } from '../app/graficos';
 import {
   atualizarEstudo, atualizarLinhaEstudo, excluirEstudo, excluirLinhasEstudo, inserirLinhasEstudo, lerEstudo, listarClientes,
@@ -22,6 +23,8 @@ import { comCronograma, entradaCompleta, entradaDoEstudo, resumoDoCronograma, to
 import { capexPorAnoCalendario, dataBrCompleta, somarDias, type ResumoCrono } from '../dominio/cronograma';
 
 type Aba = 'premissas' | 'capex' | 'opex' | 'receitas' | 'resultados' | 'risco' | 'relatorio';
+const AJUDA_ABA: Record<Aba, ChaveAjuda> = { premissas: 'estudoPremissas', capex: 'estudoCapex', opex: 'estudoOpex', receitas: 'estudoReceitas',
+  resultados: 'estudoResultados', risco: 'estudoRisco', relatorio: 'estudoRelatorio' };
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? '—' : nf(f * 100, d) + '%');
 
 /** Tela de um Estudo de Viabilidade: premissas, CapEx, OpEx, Receitas/Economias, Resultados, Risco e Relatório. */
@@ -161,7 +164,7 @@ export function Estudo() {
             {cliente && <><span className="sep">›</span><span>{cliente.nome}</span></>}
             {projeto && <><span className="sep">›</span><Link to={`/projeto/${projeto.id}/negocio`} className="atual">{projeto.nome}</Link></>}
           </nav>
-          <div className="px-cab-linha"><h1>Modelo de Negócio · {estudo.nome}</h1></div>
+          <div className="px-cab-linha"><h1>Modelo de Negócio · {estudo.nome}</h1><AjudaLink de={AJUDA_ABA[aba]} /></div>
           <div className="estudo-chips">
             <span className="chip estudo-tipo-chip">{estudo.tipo === 'economia' ? 'Redução de custo' : 'Com receita'}</span>
             <span className="chip">Horizonte {premissas.anosObra + premissas.anosOperacao} anos ({premissas.anosObra} obra + {premissas.anosOperacao} operação)</span>
