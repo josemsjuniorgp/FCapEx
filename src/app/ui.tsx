@@ -1,5 +1,6 @@
 import { AJUDA, rotaAjuda, type ChaveAjuda } from './ajudaContextual';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 export const nf = (n: number, d = 2) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -79,6 +80,11 @@ export function Dialogo({ titulo, onFechar, ajuda, children }: { titulo: string;
       </section>
     </div>
   );
+}
+
+/** Aviso de limite do plano, com atalho para a página "Plano". */
+export function AvisoPlano({ children }: { children: ReactNode }) {
+  return <div className="aviso-plano" role="note">{children} <Link to="/plano">Ver o plano</Link></div>;
 }
 
 export function Vazio({ children }: { children: ReactNode }) {

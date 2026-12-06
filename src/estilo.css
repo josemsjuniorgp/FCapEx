@@ -742,6 +742,14 @@ table.ct-rk{border-collapse:collapse;width:100%;font-size:12.5px}
 .lt-faixa{position:absolute;top:30px;height:26px;border-radius:5px;color:#fff;font-weight:600;font-size:12px;display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden}
 .lt-faixa.obra{background:var(--accent)}.lt-faixa.oper{background:var(--ok)}
 .lt-marca{position:absolute;top:62px;font-size:11.5px;white-space:nowrap}.lt-marca b{display:block}
+.plano-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.plano-card.atual{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.plano-itens{margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.uso-barra{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:4px}
+.uso-barra>i{display:block;height:100%;background:var(--accent)}
+.uso-barra.cheia>i{background:var(--warn)}
+.aviso-plano{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:12.5px}
+.aviso-plano a{color:inherit;font-weight:600;text-decoration:underline;margin-left:4px}
 .aviso-transicao{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:12.5px;margin:8px 0}
 table.estudo-comp td{padding:6px 4px;border-bottom:1px solid var(--line)}
 

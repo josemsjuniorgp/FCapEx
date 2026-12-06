@@ -69,7 +69,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('tab', { name: 'OpEx' }).click(); await p.getByRole('heading', { name: 'Orçamentos de OpEx do projeto' }).waitFor();
     await p.getByRole('tab', { name: 'Cronograma' }).click(); await p.getByRole('button', { name: 'Começar com uma EAP inicial' }).waitFor();
     const menu = (await p.locator('nav.side .nav-item').allInnerTexts()).map(x => x.trim()).join('|');
-    if (menu !== 'Projetos|Biblioteca|Carteira de Investimentos|Equipe|Ajuda e Curso') throw new Error('menu: ' + menu);
+    if (menu !== 'Projetos|Biblioteca|Carteira de Investimentos|Equipe|Plano|Ajuda e Curso') throw new Error('menu: ' + menu);
   });
   await passo('mudar o padrão da empresa não altera projetos que já existem', async () => {
     await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click();

@@ -5,6 +5,7 @@ import type { DepCrono, ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 import { normalizarMontadorOpex, type MontadorOpex } from '../dominio/montadores';
+import { ehMensagemDeLimite, limpaMensagemDeLimite, type SituacaoPlano } from '../dominio/planos';
 
 export type Papel = 'admin' | 'orcamentista' | 'gerencia' | 'leitura';
 export const NOME_PAPEL: Record<Papel, string> = {
@@ -33,6 +34,7 @@ function ok<T>(r: { data: T; error: { message: string } | null }): T {
 }
 
 export function traduzErro(msg: string): string {
+  if (ehMensagemDeLimite(msg)) return limpaMensagemDeLimite(msg);   // limite do plano: o banco já escreve a frase em português
   if (/row-level security|permission denied/i.test(msg)) return 'Você não tem permissão para esta ação.';
   if (/pxs_empresa_id_codigo_key/i.test(msg)) return 'Já existe um Mapa com esse código.';
   // mensagens das funções do banco (escritas quando o documento se chamava "PX")
@@ -56,6 +58,8 @@ export async function minhasEmpresas(): Promise<Empresa[]> {
     .map(r => ({ id: r.empresas.id, nome: r.empresas.nome, papel: r.papel }))
     .sort((a, b) => a.nome.localeCompare(b.nome));
 }
+/** Plano atual da empresa e o que já foi usado (para avisar antes de bater no limite). */
+export const lerPlano = async (emp: string) => ok(await supabase.rpc('situacao_plano', { emp })) as SituacaoPlano;
 export const criarEmpresa = async (nome: string) => ok(await supabase.rpc('criar_empresa', { nome })) as string;
 
 export interface Membro { usuario_id: string; email: string; papel: Papel; pendente: boolean }

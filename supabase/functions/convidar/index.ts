@@ -50,6 +50,11 @@ Deno.serve(async req => {
   if (!(meu.corpo as { papel: string }[] | null)?.some(m => m.papel === 'admin'))
     return resposta(403, { erro: 'Só o administrador da empresa convida pessoas.' });
 
+  // limite do plano: confere ANTES de convidar, para a pessoa não receber um convite que não poderia ser aceito
+  const vaga = await api('/rest/v1/rpc/verifica_vaga_equipe', { method: 'POST', body: JSON.stringify({ emp: empresa, email_convidado: email, papel_convidado: papel }) });
+  if (!vaga.ok) return resposta(500, { erro: 'Falha ao conferir o plano da empresa.' });
+  if (typeof vaga.corpo === 'string' && vaga.corpo) return resposta(403, { erro: vaga.corpo });
+
   const contas = await api('/rest/v1/rpc/conta_por_email', { method: 'POST', body: JSON.stringify({ email_busca: email }) });
   if (!contas.ok) return resposta(500, { erro: 'Falha ao consultar contas.' });
   const conta = (contas.corpo as { id: string; ja_entrou: boolean }[])[0];
@@ -75,6 +80,10 @@ Deno.serve(async req => {
     headers: { Prefer: 'resolution=merge-duplicates' },
     body: JSON.stringify({ empresa_id: empresa, usuario_id: usuarioId, papel }),
   });
-  if (!ins.ok) return resposta(500, { erro: `Não foi possível adicionar à equipe: ${JSON.stringify(ins.corpo)}` });
+  if (!ins.ok) {
+    const msg = String((ins.corpo as { message?: string } | null)?.message ?? '');
+    if (msg.includes('LIMITE_PLANO:')) return resposta(403, { erro: msg.replace(/^.*?LIMITE_PLANO:\s*/s, '') });
+    return resposta(500, { erro: `Não foi possível adicionar à equipe: ${JSON.stringify(ins.corpo)}` });
+  }
   return resposta(200, { situacao });
 });

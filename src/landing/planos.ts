@@ -1,0 +1,17 @@
+/**
+ * Planos e preços aprovados no plano comercial. Fonte única: usada pela página inicial e pela página "Plano" do sistema.
+ * (Sem imagens aqui, para o sistema não baixar o peso da página inicial.)
+ */
+export interface Plano { id: string; nome: string; resumo: string; preco: string; periodo: string; detalhe?: string; destaque?: string; itens: string[] }
+
+/** Planos e preços aprovados no plano comercial (valores em R$). Papéis conforme o sistema: Administrador, Orçamentista, Gerência e Somente leitura. */
+export const PLANOS: Plano[] = [
+  { id: 'gratis', nome: 'Grátis', resumo: 'Para conhecer o sistema.', preco: 'R$ 0', periodo: '',
+    itens: ['1 projeto', 'Até 30 linhas por Mapa de Preços', '1 usuário'] },
+  { id: 'individual', nome: 'Individual', resumo: 'Para o consultor ou o projeto avulso: compra por projeto.', preco: 'R$ 1.490', periodo: 'por projeto · 12 meses',
+    detalhe: 'Equivale a cerca de R$ 124 por mês.', destaque: '1 usuário = 4 pessoas',
+    itens: ['Uma pessoa em cada papel: Administrador, Orçamentista, Gerência e Somente leitura', 'Uso ilimitado dentro do projeto', 'Sem renovação automática', 'Depois dos 12 meses, 3 meses em somente leitura; antes de apagar, avisamos por e-mail 30, 7 e 1 dia antes e você baixa tudo em Excel'] },
+  { id: 'empresa', nome: 'Empresa', resumo: 'Para a equipe: preço por usuário.', preco: 'R$ 400', periodo: 'por usuário/mês (de 1 a 5 usuários)',
+    detalhe: 'De 6 a 10 usuários: R$ 350 por usuário/mês. Acima de 10: sob consulta.',
+    itens: ['Cada usuário é uma pessoa', 'Mensal ou anual: no anual você paga 10 meses pelo preço de 12 (cerca de 17% de desconto)', 'Cancelamento quando quiser, com acesso até o fim do período pago', 'Nenhum dado é apagado sem aviso e sem chance de baixar'] },
+];

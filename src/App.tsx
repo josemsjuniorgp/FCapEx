@@ -13,6 +13,7 @@ import { EditorPx } from './telas/EditorPx';
 import { Empresas } from './telas/Empresas';
 import { Entrar } from './telas/Entrar';
 import { Equipe } from './telas/Equipe';
+import { Plano } from './telas/Plano';
 import { Privacidade, Termos } from './telas/Legal';
 import { Padroes } from './telas/Padroes';
 import { ProjetoEspaco } from './telas/ProjetoEspaco';
@@ -29,6 +30,7 @@ const MENU: [string, string, string][] = [
   ['/biblioteca', 'Biblioteca', 'M4 4h6l2 2h8v14H4z'],
   ['/negocio', 'Carteira de Investimentos', 'M3 17l6-6 4 4 8-8M15 7h6v6'],
   ['/equipe', 'Equipe', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-5-5'],
+  ['/plano', 'Plano', 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'],
   ['/ajuda', 'Ajuda e Curso', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 17h.01'],
 ];
 
@@ -83,6 +85,7 @@ function Shell() {
                 <Route path="/projeto/:id/:aba?" element={<ProjetoEspaco />} />
                 <Route path="/padroes" element={<Padroes />} />
                 <Route path="/equipe" element={<Equipe />} />
+                <Route path="/plano" element={<Plano />} />
                 <Route path="/ajuda/:slug?" element={<Suspense fallback={<p className="note">Carregando…</p>}><Ajuda tipo="manual" /></Suspense>} />
                 <Route path="/curso/:slug?" element={<Suspense fallback={<p className="note">Carregando…</p>}><Ajuda tipo="curso" /></Suspense>} />
                 <Route path="*" element={<Navigate to="/" replace />} />

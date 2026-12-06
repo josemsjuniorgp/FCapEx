@@ -30,6 +30,12 @@ wz.addRow(['ITEM', 'DESCRIÇÃO', 'UNID', 'QUANTIDADE']);
 [['1.1', 'OBRA', '', null], ['1.1.1', 'Item A', 'un', 2], ['1.1.2', 'Item B zerado', 'un', 0], ['1.1.3', 'Item C sem quantidade', 'un', null], ['1.1.4', 'Item D', 'm', 5]]
   .forEach(l => wz.addRow(l));
 await z.xlsx.writeFile(`${dir}/PQ-Zerados.xlsx`);
+// PQ com 45 itens: passa do limite de 30 linhas por Mapa do plano Grátis — usada no roteiro planos
+const g = new ExcelJS.Workbook();
+const wg = g.addWorksheet('PQ');
+wg.addRow(['ITEM', 'DESCRIÇÃO', 'UNID', 'QUANTIDADE']);
+for (let i = 1; i <= 45; i++) wg.addRow([`1.${i}`, `Item grande ${i}`, 'un', i]);
+await g.xlsx.writeFile(`${dir}/PQ-Grande.xlsx`);
 console.log('planilhas de teste geradas em', dir);
 
 // PQ de exemplo do manual (capítulo 6): os mesmos dados que o teste src/dominio/manual_numeros.test.ts confere

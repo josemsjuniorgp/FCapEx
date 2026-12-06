@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { AjudaLink, Confirmar, iniciais, plural, useAcao, Vazio } from '../app/ui';
+import { AjudaLink, AvisoPlano, Confirmar, iniciais, plural, useAcao, Vazio } from '../app/ui';
+import { motivoSemProjeto } from '../dominio/planos';
 import {
   criarCliente, criarProjeto, excluirCliente, excluirProjeto, listarClientes, listarEstudos,
   listarProjetos, listarPxs, type Cliente, type Estudo, type Projeto, type Px,
 } from '../dados/api';
 
 export function Projetos() {
-  const { empresa, podeEditar, ehAdmin, recarregarParametros } = useSessao();
+  const { empresa, podeEditar, ehAdmin, recarregarParametros, plano, recarregarPlano } = useSessao();
+  const semProjeto = motivoSemProjeto(plano);
   const acao = useAcao();
   const ir = useNavigate();
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -44,9 +46,10 @@ export function Projetos() {
     if (await acao(() => criarProjeto(empresa.id, cliente, novoProjeto, novaFase, novaClasse), 'Projeto criado.')) {
       setNovoProjeto(null); setNovaFase(''); setNovaClasse(null); carregar();
       await recarregarParametros();   // o projeto novo já nasce com a cópia dos padrões da empresa
+      recarregarPlano();
     }
   }
-  const apagar = async (fn: () => Promise<unknown>, msg: string) => { setPerguntar(null); if (await acao(fn, msg)) carregar(); };
+  const apagar = async (fn: () => Promise<unknown>, msg: string) => { setPerguntar(null); if (await acao(fn, msg)) { carregar(); recarregarPlano(); } };
 
   return (
     <div className="cols2">
@@ -100,8 +103,9 @@ export function Projetos() {
         <div className="row">
           <h1>{clientes.find(c => c.id === cliente)?.nome ?? 'Projetos'}</h1><AjudaLink de="projetos" /><span className="spacer" />
           {ehAdmin && <button className="btn" onClick={() => ir('/padroes')} title="BDIs, moedas, tributos e fretes que cada projeto novo recebe de cópia">Padrões da empresa</button>}
-          {podeEditar && cliente && <button className="btn" onClick={() => setNovoProjeto('')}>Novo projeto</button>}
+          {podeEditar && cliente && <button className="btn" disabled={!!semProjeto} title={semProjeto ?? undefined} onClick={() => setNovoProjeto('')}>Novo projeto</button>}
         </div>
+        {podeEditar && cliente && semProjeto && <AvisoPlano>{semProjeto}</AvisoPlano>}
         {novoProjeto !== null && (
           <div className="card row" style={{ padding: 12 }}>
             <input className="in" autoFocus style={{ flex: 1 }} placeholder="Nome do projeto" value={novoProjeto}

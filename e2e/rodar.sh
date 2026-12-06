@@ -21,6 +21,9 @@ if ! curl -s -o /dev/null http://127.0.0.1:54321/auth/v1/health; then
   fi
 fi
 npx supabase migration up >/dev/null 2>&1
+# Nos testes, a empresa nova nasce "ilimitado" (os roteiros usam vários projetos, pessoas e linhas); o roteiro "planos" testa os limites do Grátis.
+# (Só neste banco local de testes: em produção o padrão continua "gratis".)
+docker exec supabase_db_FCapEx psql -U postgres -c "alter table public.empresas alter column plano set default 'ilimitado'" >/dev/null 2>&1
 
 # Função de convite: na primeira subida do ambiente local ela pode travar antes da rede interna ficar pronta.
 # "Aquece" a função e, se o container estiver parado, religa e tenta de novo (até 3 vezes).
@@ -44,7 +47,7 @@ fi
 
 # 3) Planilhas de teste e roteiros
 node e2e/fixtures.mjs "$TRAB" >/dev/null
-ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing"}
+ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing planos"}
 FALHAS=0
 for r in $ROTEIROS; do
   [ "$r" = convite ] && curl -sS -X DELETE http://127.0.0.1:54324/api/v1/messages -o /dev/null

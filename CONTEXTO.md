@@ -35,6 +35,19 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   `VITE_AMBIENTE` nomeia o ambiente (producao/homologacao). `ErroGeral` mostra uma tela amigável se uma tela quebrar.
 - Falta (depende de contas): Supabase Pro e banco em São Paulo, Vercel Pro, `app.fcapex.com.br`, projeto de testes, conta no Sentry.
 
+### Fase 3A do plano comercial: planos e limites (sem cobrança ainda)
+- **Banco** (`20261206000024_planos_e_limites.sql`): `empresas.plano` (`gratis` | `individual` | `empresa` | `ilimitado`; empresa nova nasce `gratis`,
+  as que já existiam ficaram `ilimitado`), `usuarios_contratados`, `criada_por`; tabela `limites_plano` (Grátis 1 projeto / 30 linhas por Mapa / 1 usuário;
+  Individual 1 projeto / 4 pessoas, uma por papel; Empresa = usuários contratados; ilimitado). As travas são **triggers** (mensagens `LIMITE_PLANO: …`) e
+  só impedem CRIAR além do limite: nada é apagado. Uma empresa Grátis por pessoa. O navegador só altera `nome` e `padrao_codigo` da empresa (plano e contrato
+  só pelo servidor/painel). `situacao_plano(emp)` devolve plano e uso; `verifica_vaga_equipe` é usada pela função `convidar` ANTES de mandar o convite.
+- **Sistema:** `src/dominio/planos.ts` (avisos antes de estourar), contexto `plano`/`recarregarPlano` em `Sessao.tsx`, página **Plano** (`/plano`, menu), avisos em
+  Projetos, Equipe, importação de PQ (confere ANTES de apagar no modo "Substituir") e Inserir item; "Pedir contratação ou upgrade" usa a função `contato`.
+  Preços em `src/landing/planos.ts` (fonte única, usada também pela landing).
+- **Testes:** bloco 30 de `rls.test.sql`; `e2e/planos.cjs`. No banco local de testes `rodar.sh` deixa o padrão `ilimitado` (os outros roteiros usam muitas linhas/pessoas);
+  em produção o padrão é `gratis`. Para mudar o plano de uma empresa: `update empresas set plano = '...'` (painel do Supabase).
+- **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática, `plano_fim` e somente leitura ao fim do prazo, e-mails de aviso 30/7/1 dia, nota fiscal.
+
 ## Arquitetura
 - `src/dominio/` — regras puras, testadas: `calculo.ts` (cálculo e Check), `colunas.ts`, `pq.ts` (leitura de PQ),
   `excel.ts` (ExcelJS sob demanda), `exportar.ts` (Excel profissional), `normalizacao.ts`.

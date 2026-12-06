@@ -19,8 +19,10 @@ begin
 end $$;
 create function pg_temp.confere(cond boolean, rotulo text) returns void language plpgsql as $$
 begin if not coalesce(cond, false) then raise exception 'FALHOU: %', rotulo; end if; end $$;
+create function pg_temp.erro_de(sql text) returns text language plpgsql as $$
+begin execute sql; return null; exception when others then return sqlerrm; end $$;
 create temp table ids (k text primary key, v uuid);
-grant all on ids to authenticated;
+grant all on ids to authenticated, service_role;
 
 -- 1) Cada admin cria sua empresa
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
@@ -30,6 +32,8 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 insert into ids values ('B', public.criar_empresa('Empresa B'));
 insert into public.clientes (empresa_id, nome) select v, 'Cliente secreto B' from ids where k = 'B';
 reset role;
+-- os testes abaixo (1 a 29) usam várias pessoas, projetos e linhas: as empresas A e B ficam em "ilimitado"; os limites do Grátis têm bloco próprio (30)
+update public.empresas set plano = 'ilimitado';
 
 -- 2) Alice só enxerga a própria empresa e seus parâmetros padrão
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
@@ -529,3 +533,88 @@ select pg_temp.deve_falhar($q$insert into public.contatos_comerciais (nome, emai
 select pg_temp.deve_falhar($q$insert into public.contatos_comerciais (nome, email, interesse, usuarios) values ('Xy', 'x@x.dev', 'empresa', 0)$q$, 'número de usuários zero');
 reset role;
 delete from public.contatos_comerciais;
+
+
+-- 30) Planos e limites: empresa nova nasce no Grátis (1 projeto, 30 linhas por Mapa, 1 usuário); travas só impedem criar o excedente
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000e', 'ester@g'), ('00000000-0000-0000-0000-00000000000f', 'fabio@g'),
+  ('00000000-0000-0000-0000-000000000010', 'gina@g'),  ('00000000-0000-0000-0000-000000000011', 'hugo@g');
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into ids values ('G', public.criar_empresa('Empresa Grátis'));
+select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='G')) = 'gratis', 'empresa nova nasce no plano Grátis');
+select pg_temp.confere((select criada_por from public.empresas where id = (select v from ids where k='G')) = '00000000-0000-0000-0000-00000000000e', 'registra quem criou a empresa');
+select pg_temp.confere(pg_temp.erro_de($q$select public.criar_empresa('Outra grátis')$q$) like 'LIMITE_PLANO:%', 'só uma empresa Grátis por pessoa');
+select pg_temp.confere((select count(*) from public.empresas) = 1, 'a segunda empresa Grátis não foi criada');
+-- o administrador não consegue trocar o próprio plano pelo navegador
+select pg_temp.deve_falhar(format($q$update public.empresas set plano = 'ilimitado' where id = %L$q$, (select v from ids where k='G')), 'administrador troca o plano');
+select pg_temp.deve_falhar(format($q$update public.empresas set usuarios_contratados = 50 where id = %L$q$, (select v from ids where k='G')), 'administrador altera usuários contratados');
+update public.empresas set nome = 'Empresa Grátis Ltda' where id = (select v from ids where k='G');
+select pg_temp.confere((select nome from public.empresas where id = (select v from ids where k='G')) = 'Empresa Grátis Ltda', 'administrador ainda renomeia a empresa');
+select pg_temp.deve_falhar($q$update public.limites_plano set max_projetos = 99$q$, 'usuário altera a tabela de limites');
+select pg_temp.confere((select count(*) from public.limites_plano) = 4, 'usuário logado lê a tabela de limites');
+-- 1 projeto
+insert into public.clientes (empresa_id, nome) select v, 'Cliente G' from ids where k='G';
+insert into public.projetos (empresa_id, cliente_id, nome) select v, (select id from public.clientes where empresa_id = v), 'Projeto 1' from ids where k='G';
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.projetos (empresa_id, cliente_id, nome) select %L, (select id from public.clientes limit 1), 'Projeto 2'$q$, (select v from ids where k='G'))) like 'LIMITE_PLANO: O plano Grátis permite 1 projeto%', 'segundo projeto no Grátis é recusado, com mensagem clara');
+-- 30 linhas por Mapa, 1 usuário
+insert into ids values ('pxG', public.criar_px((select id from public.projetos limit 1), 'Mapa G', 'PX Padrão v1', array['seq','desc']));
+insert into ids values ('revG', (select id from public.revisoes where px_id = (select v from ids where k='pxG')));
+insert into public.itens (empresa_id, revisao_id, posicao, seq) select (select v from ids where k='G'), (select v from ids where k='revG'), g, g from generate_series(1, 30) g;
+select pg_temp.confere((select count(*) from public.itens where revisao_id = (select v from ids where k='revG')) = 30, 'o Grátis aceita exatamente 30 linhas');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.itens (empresa_id, revisao_id, posicao, seq) values (%L, %L, 31, 31)$q$, (select v from ids where k='G'), (select v from ids where k='revG'))) like 'LIMITE_PLANO: O plano Grátis permite até 30 linhas%', 'a 31ª linha é recusada');
+insert into ids values ('pxG2', public.criar_px((select id from public.projetos limit 1), 'Mapa G2', 'PX Padrão v1', array['seq','desc']));
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.itens (empresa_id, revisao_id, posicao, seq) select %L, (select id from public.revisoes where px_id = %L), g, g from generate_series(1, 31) g$q$, (select v from ids where k='G'), (select v from ids where k='pxG2'))) like 'LIMITE_PLANO:%', 'importação de 31 linhas é recusada');
+select pg_temp.confere((select count(*) from public.itens where revisao_id = (select id from public.revisoes where px_id = (select v from ids where k='pxG2'))) = 0, 'importação recusada não deixa linhas pela metade');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros (empresa_id, usuario_id, papel) values (%L, '00000000-0000-0000-0000-00000000000f', 'leitura')$q$, (select v from ids where k='G'))) like 'LIMITE_PLANO: O plano Grátis permite 1 usuário%', 'segundo usuário no Grátis é recusado');
+-- reenviar convite / trocar papel de quem já é membro não é bloqueado
+insert into public.membros (empresa_id, usuario_id, papel) values ((select v from ids where k='G'), '00000000-0000-0000-0000-00000000000e', 'admin')
+  on conflict (empresa_id, usuario_id) do update set papel = excluded.papel;
+-- situação do plano
+select pg_temp.confere((public.situacao_plano((select v from ids where k='G'))->>'nome') = 'Grátis'
+  and (public.situacao_plano((select v from ids where k='G'))->>'projetos')::int = 1
+  and (public.situacao_plano((select v from ids where k='G'))->>'usuarios')::int = 1
+  and (public.situacao_plano((select v from ids where k='G'))->>'maior_mapa')::int = 30, 'situacao_plano mostra plano e uso');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000f');
+select pg_temp.deve_falhar(format($q$select public.situacao_plano(%L)$q$, (select v from ids where k='G')), 'quem não é membro vê a situação do plano');
+reset role;
+
+-- sem limites: tudo liberado
+update public.empresas set plano = 'ilimitado' where id = (select v from ids where k='G');
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into public.itens (empresa_id, revisao_id, posicao, seq) values ((select v from ids where k='G'), (select v from ids where k='revG'), 31, 31);
+insert into public.projetos (empresa_id, cliente_id, nome) select v, (select id from public.clientes where empresa_id = v), 'Projeto 2' from ids where k='G';
+insert into public.membros (empresa_id, usuario_id, papel) values ((select v from ids where k='G'), '00000000-0000-0000-0000-00000000000f', 'leitura');
+select pg_temp.confere((select count(*) from public.projetos) = 2 and (select count(*) from public.membros) = 2, 'sem limites: segundo projeto e segundo usuário entram');
+reset role;
+
+-- Individual: 1 projeto, até 4 pessoas, uma por papel; quem já passou do limite não perde nada
+update public.empresas set plano = 'individual' where id = (select v from ids where k='G');
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.projetos (empresa_id, cliente_id, nome) select %L, (select id from public.clientes limit 1), 'Projeto 3'$q$, (select v from ids where k='G'))) like 'LIMITE_PLANO: O plano Individual permite 1 projeto%', 'Individual: projeto além do limite é recusado');
+select pg_temp.confere((select count(*) from public.projetos) = 2, 'nada é apagado de quem já passou do limite');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros (empresa_id, usuario_id, papel) values (%L, '00000000-0000-0000-0000-000000000010', 'leitura')$q$, (select v from ids where k='G'))) like 'LIMITE_PLANO: O plano Individual permite uma pessoa em cada papel%', 'Individual: dois usuários no mesmo papel é recusado');
+insert into public.membros (empresa_id, usuario_id, papel) values ((select v from ids where k='G'), '00000000-0000-0000-0000-000000000010', 'orcamentista');
+select pg_temp.confere(pg_temp.erro_de(format($q$update public.membros set papel = 'leitura' where empresa_id = %L and usuario_id = '00000000-0000-0000-0000-000000000010'$q$, (select v from ids where k='G'))) like 'LIMITE_PLANO:%', 'Individual: trocar para um papel já ocupado é recusado');
+select pg_temp.confere((select count(*) from public.itens where revisao_id = (select v from ids where k='revG')) = 31, 'Individual: linhas ilimitadas e nada apagado');
+reset role;
+
+-- Empresa: limite de usuários = contratados
+update public.empresas set plano = 'empresa', usuarios_contratados = 3 where id = (select v from ids where k='G');
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros (empresa_id, usuario_id, papel) values (%L, '00000000-0000-0000-0000-000000000011', 'leitura')$q$, (select v from ids where k='G'))) like 'LIMITE_PLANO: O plano Empresa permite 3 usuários%', 'Empresa: usuário além do contratado é recusado');
+reset role;
+update public.empresas set usuarios_contratados = 4 where id = (select v from ids where k='G');
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into public.membros (empresa_id, usuario_id, papel) values ((select v from ids where k='G'), '00000000-0000-0000-0000-000000000011', 'gerencia');
+select pg_temp.confere((select count(*) from public.membros) = 4, 'Empresa: aumentar os usuários contratados libera a vaga');
+reset role;
+
+-- verificação antes de convidar (usada pela função de servidor "convidar"): só a chave de serviço chama
+set role service_role;
+select pg_temp.confere(public.verifica_vaga_equipe((select v from ids where k='G'), 'ester@g', 'admin') is null, 'quem já é membro não ocupa vaga nova');
+select pg_temp.confere(public.verifica_vaga_equipe((select v from ids where k='G'), 'novo@g', 'leitura') like 'O plano Empresa permite 4 usuários%', 'convite além do contratado é barrado antes de mandar o e-mail');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+select pg_temp.deve_falhar(format($q$select public.verifica_vaga_equipe(%L, 'x@g', 'leitura')$q$, (select v from ids where k='G')), 'usuário logado chama a verificação interna');
+reset role;

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, tipoLinkInicial } from '../dados/supabase';
-import { carregarTodosParametros, ESCOPO_MODELO, minhasEmpresas, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
+import { carregarTodosParametros, ESCOPO_MODELO, lerPlano, minhasEmpresas, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
+import type { SituacaoPlano } from '../dominio/planos';
 import type { Parametros } from '../dominio/tipos';
 
 interface Ctx {
@@ -17,6 +18,9 @@ interface Ctx {
   /** parâmetros de um projeto (null/undefined = padrão da empresa); null enquanto carrega */
   parametrosDe: (projetoId: string | null | undefined) => ParametrosEscopo | null;
   recarregarParametros: () => Promise<void>;
+  /** plano da empresa e o uso (null enquanto carrega); recarregue depois de criar projeto, convidar ou importar linhas */
+  plano: SituacaoPlano | null;
+  recarregarPlano: () => Promise<void>;
   podeEditar: boolean;
   ehAdmin: boolean;
   /** vê o painel Carteira de Investimentos: Administrador e Gerência (os outros papéis nem o enxergam) */
@@ -69,6 +73,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   useEffect(() => { recarregarParametros(); }, [recarregarParametros]);
 
+  const [plano, setPlano] = useState<SituacaoPlano | null>(null);
+  const recarregarPlano = useCallback(async () => {
+    if (!empresa) { setPlano(null); return; }
+    try { setPlano(await lerPlano(empresa.id)); } catch { /* sem o plano as travas do banco continuam valendo */ }
+  }, [empresa?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPlano(null); recarregarPlano(); }, [recarregarPlano]);
+
   const parametrosDe = useCallback((id: string | null | undefined) => (todos ? todos[id ?? ESCOPO_MODELO] ?? null : null), [todos]);
 
   const escolherEmpresa = (id: string | null) => {
@@ -84,6 +95,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       parametros: todos?.[ESCOPO_MODELO]?.p ?? null, moedas: todos?.[ESCOPO_MODELO]?.moedas ?? [],
       parametrosDe,
       recarregarParametros,
+      plano, recarregarPlano,
       podeEditar: empresa?.papel === 'admin' || empresa?.papel === 'orcamentista',
       ehAdmin: empresa?.papel === 'admin',
       veCarteira: empresa?.papel === 'admin' || empresa?.papel === 'gerencia',

@@ -48,6 +48,8 @@ Se o Check de uma linha diz **Erro** e a mensagem fala de câmbio, de frete ou d
 | Não vejo **Carteira de Investimentos** | O papel é Orçamentista ou Somente leitura | Esperado; peça acesso a um Administrador | 3 |
 | Mudei o papel de alguém e a tela não mudou | A tela está com o papel antigo | Recarregar a página (F5) | 3 |
 | Não aparecem botões de edição | O papel é de consulta (Gerência ou Somente leitura) | Peça a um Administrador ou Orçamentista | 3 |
+| *"O plano Grátis permite 1 projeto nesta empresa"* (ou o botão **Novo projeto** desabilitado) | A empresa já usa todos os projetos do plano | Veja o item **Plano** do menu; para mais projetos, peça um plano maior | 3 |
+| *"O plano Grátis permite até 30 linhas por Mapa de Preços"* | O Mapa chegou ao limite de linhas do plano, ou a PQ que você quer importar não cabe | Reduza a PQ ou peça um plano maior. Nada é apagado: o Mapa continua como estava | 3 |
 
 ### 2.2 Importar a PQ e criar o Mapa
 

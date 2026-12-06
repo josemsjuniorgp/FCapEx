@@ -100,6 +100,16 @@ A mesma conta pode estar em várias empresas, **com papel diferente em cada uma*
 
 ---
 
+## O plano e o limite de pessoas
+
+Cada empresa tem um **plano**, que aparece no item **Plano** do menu, com o que já foi usado. O plano define quantas pessoas podem entrar na empresa:
+
+- **Grátis:** 1 usuário (só você).
+- **Individual:** até 4 pessoas, **uma em cada papel** (Administrador, Orçamentista, Gerência e Somente leitura).
+- **Empresa:** o número de usuários contratados; cada usuário é uma pessoa.
+
+Quando a empresa chega ao limite, o botão **Convidar** fica desabilitado e um aviso explica o motivo. Convites pendentes também ocupam vaga. Chegar ao limite **não apaga nada**: o sistema só impede de incluir mais gente. Para ampliar, use **Pedir contratação ou upgrade** na página **Plano**.
+
 ## O que observar
 
 - **Dê o menor papel necessário.** Quem só acompanha resultados não precisa editar: use **Gerência** (se precisa da Carteira) ou **Somente leitura**.
@@ -113,6 +123,7 @@ A mesma conta pode estar em várias empresas, **com papel diferente em cada uma*
 |---|---|---|
 | Não vejo o formulário de convite | O seu papel não é Administrador | Peça a um Administrador da empresa |
 | *"Convite enviado"*, mas a pessoa não recebeu | Foi para o spam ou o e-mail está errado | Veja o spam; use **Reenviar convite**; se o e-mail estiver errado, remova e convide de novo |
+| *"O plano … permite … usuário(s) na empresa"* | A empresa já tem o número de pessoas que o plano permite | Remova alguém que não usa mais ou peça um plano maior em **Plano** |
 | *"Limite de e-mails por hora atingido…"* | Muitos convites em pouco tempo | Espere e tente de novo mais tarde |
 | *"A empresa precisa ter pelo menos um administrador"* | Você tentou remover ou rebaixar o último Administrador | Torne outra pessoa Administradora antes |
 | A pessoa não vê o item **Carteira de Investimentos** | O papel dela é Orçamentista ou Somente leitura | É o esperado. Para dar acesso, troque para **Gerência** (só consulta) ou **Administrador** |

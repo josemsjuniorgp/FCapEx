@@ -64,7 +64,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     if (!(await det.locator('.mat-big').innerText()).startsWith('60,0%')) throw new Error(await det.locator('.mat-big').innerText());
     for (const t of ['Cotação firme 60%', 'Orçamentária 40%', 'Dentro da meta']) if (!(await det.innerText()).replace(/\s+/g, ' ').includes(t)) throw new Error('falta ' + t);
     const menu = (await p.locator('nav.side .nav-item').allInnerTexts()).map(x => x.trim()).join('|');
-    if (menu !== 'Projetos|Biblioteca|Carteira de Investimentos|Equipe|Ajuda e Curso') throw new Error('menu: ' + menu);
+    if (menu !== 'Projetos|Biblioteca|Carteira de Investimentos|Equipe|Plano|Ajuda e Curso') throw new Error('menu: ' + menu);
     await p.getByRole('button', { name: 'Maturidade de PX-MAT-01' }).waitFor();
     await p.screenshot({ path: `${S}/shots/41-maturidade-pagina.png` });
   });

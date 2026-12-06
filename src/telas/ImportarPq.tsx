@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Dialogo, plural, useAcao } from '../app/ui';
+import { useSessao } from '../app/Sessao';
+import { motivoImportacaoNaoCabe } from '../dominio/planos';
 import { baixarArquivo, excluirItensDaRevisao, inserirItens, listarArquivos, type Arquivo, type ItemPos } from '../dados/api';
 import { COLUNAS, coluna } from '../dominio/colunas';
 import { lerExcel, type AbaLida } from '../dominio/excel';
@@ -21,6 +23,7 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar
   onFechar: () => void; onImportado: (novos: ItemPos[], anteriores: ItemPos[] | null) => void;
 }) {
   const acao = useAcao();
+  const { plano, recarregarPlano } = useSessao();
   const [arquivos, setArquivos] = useState<Arquivo[]>([]);
   const [arq, setArq] = useState<Arquivo | null>(null);
   const [abas, setAbas] = useState<AbaLida[] | null>(null);
@@ -53,6 +56,7 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar
     : []), [planilha, destinos, av, titulos, numeroPq, bdis, zerados]);
   const nZerados = useMemo(() => (planilha && av ? contarZerados(planilha, destinos, av) : 0), [planilha, destinos, av]);
   const entradas = COLUNAS.filter(c => c.t === 'in');
+  const avisoLimite = motivoImportacaoNaoCabe(plano, itens.length, previa.length, modo === 'substituir');
 
   async function importar() {
     if (!planilha || !av) return;
@@ -63,11 +67,14 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar
     const novos = paraItens(planilha, destinos, av, { incluirTitulos: titulos, numeroPq, seqInicial: seq0, novoId: () => crypto.randomUUID(), bdis, incluirZerados: zerados })
       .map((it, i) => ({ ...it, posicao: pos0 + i + 1 }));
     const okk = await acao(async () => {
+      // limite do plano: confere ANTES de apagar qualquer coisa (no modo "Substituir" um erro depois de apagar perderia o Mapa)
+      const nao = motivoImportacaoNaoCabe(plano, itens.length, novos.length, substituir);
+      if (nao) throw new Error(nao);
       if (substituir) await excluirItensDaRevisao(revisaoId);
       await inserirItens(empresaId, revisaoId, novos);
     }, `${plural(novos.filter(i => !i.titulo).length, 'item importado', 'itens importados')}${titulos ? ` e ${plural(novos.filter(i => i.titulo).length, 'título', 'títulos')}` : ''}.`);
     setGravando(false);
-    if (okk) onImportado(novos, substituir ? itens : null);
+    if (okk) { recarregarPlano(); onImportado(novos, substituir ? itens : null); }
   }
 
   return (
@@ -163,7 +170,8 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar
           </div>
           <div className="row">
             <span className="spacer" /><button className="btn" onClick={onFechar}>Cancelar</button>
-            <button className="btn primary" disabled={!!av.bloqueios.length || !previa.length || gravando} onClick={importar}>
+            {avisoLimite && <div className="aviso-plano" role="note">{avisoLimite}</div>}
+            <button className="btn primary" disabled={!!av.bloqueios.length || !previa.length || gravando || !!avisoLimite} onClick={importar}>
               {gravando ? 'Importando…' : `Importar ${plural(previa.length, 'linha', 'linhas')}`}</button>
           </div>
         </div>

@@ -16,6 +16,7 @@ import { ExcluirPq } from './ExcluirPq';
 import { RenomearPx } from './RenomearPx';
 import { largurasAutomaticas } from '../app/larguras';
 import { FiltroColuna } from './FiltroColuna';
+import { motivoSemLinha } from '../dominio/planos';
 import { aderencia, calcularMaturidade, ORIGENS, pctTxt, ROTULO_ADERENCIA } from '../dominio/maturidade';
 import { aplicarFiltros, colunaNumerica, resumoFiltro, valoresDaColuna, type FiltroColuna as DefFiltro, type Filtros } from '../dominio/filtros';
 
@@ -24,7 +25,7 @@ const ROT_CHECK = { OK: 'OK', INCOMPLETO: 'Incompleto', ERRO: 'Erro de classific
 
 export function EditorPx() {
   const { id = '' } = useParams();
-  const { empresa, parametrosDe, podeEditar } = useSessao();
+  const { empresa, parametrosDe, podeEditar, plano } = useSessao();
   const acao = useAcao();
   const avisar = useAviso();
   const ir = useNavigate();
@@ -194,6 +195,8 @@ export function EditorPx() {
 
   async function inserirItem() {
     if (!empresa || !revAtual) return;
+    const cheio = motivoSemLinha(plano, itens.length);          // limite de linhas do plano: avisa antes de tentar gravar
+    if (cheio) { await acao(async () => { throw new Error(cheio); }); return; }
     const idx = sel ? itens.findIndex(i => i.id === sel) : itens.length - 1;
     const a = itens[idx]?.posicao ?? 0, b = itens[idx + 1]?.posicao;
     const novo: ItemPos = { ...itemVazio(crypto.randomUUID(), Math.max(0, ...itens.map(i => i.seq)) + 1), posicao: b === undefined ? a + 1 : (a + b) / 2 };
