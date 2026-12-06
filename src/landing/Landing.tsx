@@ -132,7 +132,12 @@ export function Landing() {
                   <ul className="lp-checks">{pl.itens.map(t => <li key={textoDoItem(t)}>{typeof t === 'string' ? t : <strong>{t.negrito}</strong>}</li>)}</ul>
                   {pl.id === 'gratis'
                     ? <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>
-                    : <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>}
+                    : pl.id === 'individual'
+                      ? <div className="lp-plano-acoes">
+                          <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>
+                          <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>
+                        </div>
+                      : <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>}
                 </article>
               ))}
             </div>

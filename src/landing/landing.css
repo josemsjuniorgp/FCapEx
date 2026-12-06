@@ -99,6 +99,8 @@
 .lp-plano-sel{align-self:flex-start;background:var(--lp-teal-s);color:var(--lp-teal-d);font-weight:700;font-size:14px;padding:4px 12px;border-radius:999px;margin-top:4px !important}
 .lp-plano .lp-checks{margin:6px 0 18px;flex:1}
 .lp-plano .lp-btn{align-self:flex-start}
+.lp-plano-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.lp-plano-acoes .lp-btn{padding-left:16px;padding-right:16px}
 
 /* perguntas */
 .lp-estreito{width:min(820px,100% - 40px)}

@@ -24,6 +24,10 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   });
   await passo('seções: planos conforme os Termos, perguntas e rodapé legal', async () => {
     for (const n of ['Grátis', 'Individual', 'Empresa']) await p.locator('#planos').getByRole('heading', { name: n, exact: true }).waitFor();
+    // o card Individual também tem "Criar conta" (leva ao cadastro), além de "Pedir demonstração"
+    const cardInd = p.locator('#planos article', { hasText: 'Individual' });
+    await cardInd.getByRole('link', { name: 'Pedir demonstração' }).waitFor();
+    if ((await cardInd.getByRole('link', { name: 'Criar conta' }).getAttribute('href')) !== '/entrar?criar=1') throw new Error('"Criar conta" do card Individual deveria levar a /entrar?criar=1');
     for (const t of ['Uma pessoa em cada papel: Administrador, Orçamentista, Gerência e Somente leitura', 'Projetos e acessos ilimitados'])
       await p.locator('#planos strong', { hasText: t }).waitFor();                                    // itens em negrito
     if (await p.locator('#planos .lp-checks').nth(2).locator('li').first().innerText() !== 'Projetos e acessos ilimitados') throw new Error('o plano Empresa deveria começar por "Projetos e acessos ilimitados"');
