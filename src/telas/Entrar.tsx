@@ -4,7 +4,7 @@ import { traduzErro } from '../dados/api';
 import { metadadosAceite } from '../dominio/legal';
 
 export function Entrar() {
-  const [modo, setModo] = useState<'entrar' | 'cadastrar' | 'esqueci'>('entrar');
+  const [modo, setModo] = useState<'entrar' | 'cadastrar' | 'esqueci'>(() => new URLSearchParams(window.location.search).has('criar') ? 'cadastrar' : 'entrar');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -56,6 +56,7 @@ export function Entrar() {
           {modo === 'entrar' ? 'Não tem conta? Criar conta' : 'Voltar para entrar'}
         </button>
         <div className="rodape-legal"><a href="/termos" target="_blank" rel="noopener">Termos de Uso</a><span>·</span><a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></div>
+        <a className="linkbtn" href="/" style={{ textAlign: 'center' }}>← Conhecer o FCapEx</a>
       </form>
     </main>
   );

@@ -24,7 +24,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await campo(r.locator('input[aria-label^="Manutenção"]'), String(d.manut));
   };
   await passo('conta, empresa, cliente e projeto', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`fro${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();

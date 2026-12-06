@@ -7,7 +7,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 800)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   await passo('conta, empresa, cliente, projeto e PX', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`moe${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();

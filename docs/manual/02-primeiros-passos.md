@@ -23,11 +23,11 @@ Você só precisa de:
 
 ## 1. Criar a conta
 
-1. Abra **www.fcapex.com.br**. Você verá a tela **Entrar**.
+1. Abra **www.fcapex.com.br**. Você verá a página de apresentação do FCapEx. Clique em **Entrar** (canto superior direito) para ir à tela de entrada. Se preferir, o endereço **www.fcapex.com.br/entrar** abre direto a tela **Entrar**.
 
    ![Tela de entrada](img/02-01-entrar.png)
 
-2. Clique em **Não tem conta? Criar conta**.
+2. Clique em **Não tem conta? Criar conta**. (Se você clicou em **Criar conta** na página de apresentação, o cadastro já abre pronto: siga para o passo 3.)
 3. Preencha o **E-mail** e a **Senha**.
 4. Marque **Li e aceito os Termos de Uso e a Política de Privacidade**. Os dois nomes são links: você pode abri-los para ler antes de aceitar. Sem essa marcação o sistema **não cria a conta**.
 5. Clique em **Criar conta**.
@@ -61,7 +61,7 @@ Procure na sua caixa de entrada a mensagem **Confirme seu e-mail**, enviada pelo
 
 ## 3. Entrar e sair
 
-- **Entrar:** na tela inicial, informe e-mail e senha e clique em **Entrar**. Se algum estiver errado, o sistema responde *"E-mail ou senha incorretos."*
+- **Entrar:** na tela de entrada (botão **Entrar** da página de apresentação, ou o endereço **/entrar**), informe e-mail e senha e clique em **Entrar**. Se algum estiver errado, o sistema responde *"E-mail ou senha incorretos."*
 - **Sair:** use o botão **Sair** no cartão da sua conta, no canto inferior esquerdo (veja a seção 6).
 
 ### Esqueci minha senha

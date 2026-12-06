@@ -27,7 +27,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
 
   // ------------------------------------------------------------ Capítulo 2 — Primeiros passos
   await passo('tela de entrada', async () => {
-    await p.goto(SITE); await p.getByRole('heading', { name: 'Entrar' }).waitFor();
+    await p.goto(SITE + '/entrar'); await p.getByRole('heading', { name: 'Entrar' }).waitFor();
     await foto(card(), '02-01-entrar.png');
   });
   await passo('criar conta (formulário preenchido)', async () => {
@@ -59,7 +59,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   });
   const real = `maria.${Date.now()}@exemplo.com.br`;
   await passo('conta de verdade (local, sem confirmação) e tela de cadastro da empresa', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(real); await p.getByLabel('Senha').fill('minhasenha123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
@@ -84,7 +84,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   // a partir daqui a página volta para dentro do sistema, já logada, como Administradora
   const main = () => p.locator('main.main');
   const irMenu = nome => p.getByRole('navigation', { name: 'Navegação' }).getByRole('link', { name: nome, exact: true }).click();
-  await p.goto(SITE); await p.getByRole('navigation', { name: 'Navegação' }).waitFor();
+  await p.goto(SITE + '/entrar'); await p.getByRole('navigation', { name: 'Navegação' }).waitFor();
 
   // ------------------------------------------------------------ Capítulo 3 — Equipe e permissões
   const convidado = `joao.${Date.now()}@exemplo.com.br`, EX2 = 'joao.souza@exemplo.com.br';

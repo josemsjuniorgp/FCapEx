@@ -18,7 +18,7 @@ async function email(para, assunto) {
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); if (p) { console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 500)); await p.screenshot({ path: `${S}/shots/erro.png` }).catch(() => {}); } process.exit(1); } };
   p = await nova();
   await passo('administradora cria conta e empresa', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(alice); await p.getByLabel('Senha').fill('senha-alice-1');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
@@ -71,7 +71,7 @@ async function email(para, assunto) {
   });
   const p3 = await nova();
   await passo('esqueci minha senha: pedir link', async () => {
-    p = p3; await p.goto(SITE);
+    p = p3; await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Esqueci minha senha' }).click();
     await p.getByLabel('E-mail').fill(alice);
     await p.getByRole('button', { name: 'Enviar link' }).click();

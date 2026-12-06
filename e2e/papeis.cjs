@@ -11,7 +11,7 @@ const SENHA = 'senha-papeis-1';
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); process.exitCode = 1; } };
   const nav = () => p.getByRole('navigation', { name: 'Navegação' });
   const criarConta = async (e) => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(e); await p.getByLabel('Senha').fill(SENHA);
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
@@ -19,7 +19,7 @@ const SENHA = 'senha-papeis-1';
     await p.getByPlaceholder('Nome da empresa').waitFor();
   };
   const entrar = async (e, papel) => {
-    p = await nova(); await p.goto(SITE);
+    p = await nova(); await p.goto(SITE + '/entrar');
     await p.getByLabel('E-mail').fill(e); await p.getByLabel('Senha').fill(SENHA);
     await p.getByRole('button', { name: 'Entrar', exact: true }).click();
     await p.locator('.conta-cab small', { hasText: papel }).waitFor();

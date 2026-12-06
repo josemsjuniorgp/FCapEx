@@ -3,6 +3,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 're
 import { ProvedorSessao, useSessao } from './app/Sessao';
 import { iniciais, ProvedorAviso } from './app/ui';
 import { NOME_PAPEL } from './dados/api';
+import { tipoLinkInicial } from './dados/supabase';
 import { Carteira } from './telas/Carteira';
 import { Estudo } from './telas/Estudo';
 import { Biblioteca } from './telas/Biblioteca';
@@ -19,6 +20,8 @@ import { Projetos } from './telas/Projetos';
 
 // manual e curso (textos e imagens) só são baixados quando alguém abre a Ajuda
 const Ajuda = lazy(() => import('./telas/Ajuda').then(m => ({ default: m.Ajuda })));
+// página inicial para visitantes (só é baixada por quem ainda não entrou)
+const Landing = lazy(() => import('./landing/Landing').then(m => ({ default: m.Landing })));
 
 const I = (d: string) => <svg viewBox="0 0 24 24"><path d={d} /></svg>;
 const MENU: [string, string, string][] = [
@@ -36,7 +39,11 @@ function Shell() {
   if (local.pathname === '/termos') return <Termos />;
   if (local.pathname === '/privacidade') return <Privacidade />;
   if (carregando) return <p className="note" style={{ padding: 20 }}>Carregando…</p>;
-  if (!sessao) return <Entrar />;
+  if (!sessao) {
+    // a raiz do site é a página de apresentação; qualquer outro endereço (e links de convite ou de recuperação) pede entrada
+    if (local.pathname === '/' && !tipoLinkInicial) return <Suspense fallback={<p className="note" style={{ padding: 20 }}>Carregando…</p>}><Landing /></Suspense>;
+    return <Entrar />;
+  }
   if (definirSenha) return <DefinirSenha />;
   if (!empresa) return <Empresas />;
   return (

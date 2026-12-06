@@ -41,7 +41,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   const ordemRanking = async () => (await p.locator('.ct-rk tbody tr:not(.total) td:nth-child(2) b').allInnerTexts());
 
   await passo('conta, empresa e cliente; a Carteira começa vazia', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`crt${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();

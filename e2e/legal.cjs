@@ -19,7 +19,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.screenshot({ path: `${S}/shots/95-privacidade.png`, fullPage: true });
   });
   await passo('a tela de entrada tem os links e o cadastro exige o aceite', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('link', { name: 'Termos de Uso' }).first().waitFor();
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`leg${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');

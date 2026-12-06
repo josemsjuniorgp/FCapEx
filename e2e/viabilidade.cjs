@@ -12,7 +12,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   const campo = async (rot, v) => { const i = p.getByLabel(rot, { exact: true }); await i.fill(v); await i.press('Enter'); await p.waitForTimeout(350); };
   const kpi = async rot => (await p.locator('.estudo-kpi').filter({ has: p.locator('small', { hasText: new RegExp('^' + rot) }) }).locator('b').innerText()).replace(/\s/g, ' ');
   await passo('conta, empresa, cliente e projeto', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`via${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();

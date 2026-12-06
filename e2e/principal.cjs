@@ -9,7 +9,7 @@ const S = process.argv[2];
   p.on('console', m => { if (m.type() === 'error') erros.push('console: ' + m.text()); });
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0,3).join(' | ')); console.log((await p.locator('body').innerText()).slice(0,600)); await p.screenshot({ path: `${S}/shots/erro.png` }); throw e; } };
   const email = `alice${Date.now()}@teste.dev`;
-  await p.goto('http://127.0.0.1:5173/');
+  await p.goto('http://127.0.0.1:5173/entrar');
   await passo('criar conta', async () => {
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(email); await p.getByLabel('Senha').fill('senha-teste-123');

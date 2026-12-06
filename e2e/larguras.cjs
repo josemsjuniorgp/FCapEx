@@ -12,7 +12,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   const td = h => linha.locator('td').nth(cab.indexOf(h));
   const largura = async h => (await th(h).boundingBox()).width;
   await passo('PX com item de descrição longa e números grandes', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`lar${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();

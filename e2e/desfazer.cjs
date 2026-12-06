@@ -16,7 +16,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   const esperarLinhas = async n => { for (let k = 0; k < 40 && await linhas.count() !== n; k++) await p.waitForTimeout(150); if (await linhas.count() !== n) throw new Error(`linhas: ${await linhas.count()} (esperado ${n})`); };
 
   await passo('conta, PQ com quantidades zero/vazia na biblioteca e PX', async () => {
-    await p.goto(SITE);
+    await p.goto(SITE + '/entrar');
     await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
     await p.getByLabel('E-mail').fill(`des${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
