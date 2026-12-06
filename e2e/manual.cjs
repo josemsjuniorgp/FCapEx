@@ -38,10 +38,10 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   });
   await passo('mensagem de conta criada (confirmação por e-mail, como na produção)', async () => {
     await p.route('**/auth/v1/signup*', r => r.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111', aud: 'authenticated', role: '', email: EMAIL_EXEMPLO, created_at: new Date().toISOString(), app_metadata: {}, user_metadata: {} }) }));
+      body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111', aud: 'authenticated', role: '', email: EMAIL_EXEMPLO, identities: [{ id: 'x' }], created_at: new Date().toISOString(), app_metadata: {}, user_metadata: {} }) }));
     await p.getByRole('button', { name: 'Criar conta' }).click();
-    await p.getByText(/Conta criada\. Confirme pelo link/).waitFor();
-    await foto(card(), '02-03-conta-criada.png');
+    await p.getByRole('heading', { name: 'Confirme seu e-mail', level: 1 }).waitFor();
+    await foto(p.locator('main .card').first(), '02-03-conta-criada.png');
     await p.unroute('**/auth/v1/signup*');
   });
   await passo('e-mail de confirmação (modelo do e-mail)', async () => {
@@ -50,7 +50,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await q.setContent(html); await foto(q.locator('table').nth(1), '02-04-email-confirmacao.png'); await q.close();
   });
   await passo('esqueci minha senha', async () => {
-    await p.getByRole('button', { name: 'Voltar para entrar' }).click();
+    await p.getByRole('button', { name: 'Já confirmei: entrar' }).click();
     await p.getByRole('button', { name: 'Esqueci minha senha' }).click();
     await p.getByLabel('E-mail').fill(EMAIL_EXEMPLO);
     await p.getByRole('button', { name: 'Enviar link' }).click();

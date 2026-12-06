@@ -6,6 +6,7 @@ import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAn
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 import { normalizarMontadorOpex, type MontadorOpex } from '../dominio/montadores';
 import { ehMensagemDeLimite, limpaMensagemDeLimite, type SituacaoPlano } from '../dominio/planos';
+import { traduzErroAuth } from '../dominio/confirmacaoEmail';
 
 export type Papel = 'admin' | 'orcamentista' | 'gerencia' | 'leitura';
 export const NOME_PAPEL: Record<Papel, string> = {
@@ -47,7 +48,7 @@ export function traduzErro(msg: string): string {
   if (/tributos_empresa_id_nome_key/i.test(msg)) return 'Já existe um tributo com esse nome.';
   if (/duplicate key|unique/i.test(msg)) return 'Já existe um registro com esse nome.';
   if (/Invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.';
-  return msg;
+  return traduzErroAuth(msg) ?? msg;
 }
 
 // ------------------------------------------------------------------ empresas e equipe

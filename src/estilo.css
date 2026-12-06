@@ -132,6 +132,7 @@ table.grid tr{cursor:default}
 .answer{border-left:3px solid var(--accent);padding:6px 10px;background:var(--calc);border-radius:0 6px 6px 0;font-size:13px}
 .answer.refuse{border-color:var(--err)}
 .banner{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:12px}
+.banner.ok{background:var(--ok-soft);color:var(--ok)}
 
 /* Demais telas */
 .cols2{display:grid;grid-template-columns:240px 1fr;gap:20px}

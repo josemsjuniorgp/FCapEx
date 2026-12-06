@@ -29,9 +29,11 @@ Você só precisa de:
 4. Marque **Li e aceito os Termos de Uso e a Política de Privacidade**. Os dois nomes são links: você pode abri-los para ler antes de aceitar. Sem essa marcação o sistema **não cria a conta**.
 5. Clique em **Criar conta**.
 
-   ![Formulário de criar conta, com a mensagem de conta criada](img/02-03-conta-criada.png)
+   ![Tela "Confirme seu e-mail", com o cronômetro para reenviar](img/02-03-conta-criada.png)
 
-6. O sistema avisa: *"Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre."*
+6. A tela muda para **Confirme seu e-mail** e mostra o endereço para onde o link foi enviado. Abaixo aparece um **cronômetro de 3 minutos**: se o e-mail não chegar até lá, surge o botão **Reenviar e-mail de confirmação**.
+
+> **Apareceu "Este e-mail já tem conta"?** Então esse endereço já foi cadastrado antes e nenhum e-mail novo é enviado. Clique em **Entrar**, ou em **Esqueci minha senha** se não lembrar da senha.
 
 > **Já tem conta?** Clique em **Entrar** (canto superior direito da página de apresentação). O endereço **www.fcapex.com.br/entrar** abre direto a tela **Entrar**.
 >
@@ -54,7 +56,8 @@ Procure na sua caixa de entrada a mensagem **Confirme seu e-mail**, enviada pelo
 
 - Olhe a pasta de **spam** ou **lixo eletrônico**.
 - Espere alguns minutos e atualize a caixa de entrada.
-- Confira se digitou o e-mail certo. Se errou, crie a conta de novo com o e-mail correto.
+- Quando o cronômetro de 3 minutos chegar a zero, clique em **Reenviar e-mail de confirmação**. Se você tentar entrar antes de confirmar, o botão de reenviar também aparece.
+- Confira se digitou o e-mail certo. Se errou, clique em **Usar outro e-mail** e refaça o cadastro.
 
 > Se você não criou nenhuma conta e recebeu esse e-mail, pode ignorá-lo: nada acontece sem o clique no botão.
 
