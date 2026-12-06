@@ -508,3 +508,24 @@ reset role;
 delete from public.opex_orcamentos where id = 'cccccccc-0000-0000-0000-000000000003';
 select pg_temp.confere((select count(*) from public.opex_linhas where montador = 'energia') = 0, 'excluir o orçamento de energia apaga as linhas dele');
 
+
+-- 29) Pedidos de contato da página inicial: nem visitantes (anon) nem usuários logados leem, gravam, alteram ou apagam; só a chave de serviço
+reset role;
+set role service_role;
+insert into public.contatos_comerciais (nome, email, interesse) values ('Maria Teste', 'maria@teste.dev', 'individual');
+select pg_temp.confere((select count(*) from public.contatos_comerciais) = 1, 'a chave de serviço grava e lê os contatos');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select * from public.contatos_comerciais$q$, 'visitante lê os contatos');
+select pg_temp.deve_falhar($q$insert into public.contatos_comerciais (nome, email, interesse) values ('Robô', 'robo@x.dev', 'outro')$q$, 'visitante grava direto na tabela');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.deve_falhar($q$select * from public.contatos_comerciais$q$, 'usuário logado lê os contatos');
+select pg_temp.deve_falhar($q$insert into public.contatos_comerciais (nome, email, interesse) values ('Alice', 'alice@x.dev', 'outro')$q$, 'usuário logado grava direto na tabela');
+select pg_temp.deve_falhar($q$delete from public.contatos_comerciais$q$, 'usuário logado apaga contatos');
+reset role;
+set role service_role;
+select pg_temp.deve_falhar($q$insert into public.contatos_comerciais (nome, email, interesse) values ('X', 'x@x.dev', 'invalido')$q$, 'interesse fora da lista');
+select pg_temp.deve_falhar($q$insert into public.contatos_comerciais (nome, email, interesse, usuarios) values ('Xy', 'x@x.dev', 'empresa', 0)$q$, 'número de usuários zero');
+reset role;
+delete from public.contatos_comerciais;

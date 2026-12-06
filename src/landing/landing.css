@@ -142,3 +142,23 @@
   .lp-marca span{font-size:17px}
 }
 @media (prefers-reduced-motion:reduce){.lp{scroll-behavior:auto}}
+
+/* contato */
+.lp-contato{align-items:start}
+.lp-form{display:flex;flex-direction:column;gap:14px;background:#fff;border:1px solid var(--lp-line);border-radius:14px;padding:26px;box-shadow:0 18px 40px -26px rgba(7,63,70,.35)}
+.lp-form label{display:block;font-weight:600;font-size:14px}
+.lp-form label>input,.lp-form label>select,.lp-form label>textarea{display:block;margin-top:6px}
+.lp-form label span{font-weight:400;color:var(--lp-muted)}
+.lp-form input,.lp-form select,.lp-form textarea{font:inherit;font-weight:400;font-size:16px;color:var(--lp-ink);background:#fff;border:1px solid #9fb4be;border-radius:8px;padding:10px 12px;width:100%}
+.lp-form select{padding-left:10px;padding-right:6px}
+.lp-form textarea{resize:vertical;min-height:96px}
+.lp-form input:focus,.lp-form select:focus,.lp-form textarea:focus{border-color:var(--lp-teal);outline:2px solid var(--lp-teal-s)}
+.lp-form-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lp-form .lp-aceite{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;font-size:14px;color:var(--lp-muted)}
+.lp-form .lp-aceite input{width:20px;height:20px;margin-top:2px;flex:none}
+.lp-form .lp-aceite a{color:var(--lp-teal-d);text-decoration:underline}
+.lp-isca{position:absolute !important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.lp-erro{color:#9b1c14;background:#fde8e6;border:1px solid #f3b8b2;border-radius:8px;padding:10px 12px;font-size:14px}
+.lp-form-ok{align-items:flex-start;gap:8px;border-color:var(--lp-teal)}
+.lp-form-ok p{color:var(--lp-muted)}
+@media (max-width:980px){.lp-form-2{grid-template-columns:1fr}}

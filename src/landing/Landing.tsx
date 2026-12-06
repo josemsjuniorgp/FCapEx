@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CONTATO_EMAIL, DESTAQUES, DIFERENCIAIS, ETAPAS, IMG, NAV, PASSOS, PERFIS, PERGUNTAS, PLANOS } from './conteudo';
+import { Contato } from './Contato';
+import { DESTAQUES, DIFERENCIAIS, ETAPAS, IMG, NAV, PASSOS, PERFIS, PERGUNTAS, PLANOS } from './conteudo';
 import './landing.css';
 
 const CRIAR = '/entrar?criar=1';
@@ -7,6 +8,7 @@ const CRIAR = '/entrar?criar=1';
 /** Página inicial para quem ainda não tem conta (a raiz do site para visitantes). */
 export function Landing() {
   const [etapa, setEtapa] = useState(ETAPAS[0].id);
+  const [interesse, setInteresse] = useState('demonstracao');
   const atual = ETAPAS.find(e => e.id === etapa) ?? ETAPAS[0];
   const ano = new Date().getFullYear();
 
@@ -129,7 +131,7 @@ export function Landing() {
                   <ul className="lp-checks">{pl.itens.map(t => <li key={t}>{t}</li>)}</ul>
                   {pl.id === 'gratis'
                     ? <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>
-                    : CONTATO_EMAIL && <a className="lp-btn lp-btn-s" href={`mailto:${CONTATO_EMAIL}?subject=${encodeURIComponent('Plano ' + pl.nome + ' do FCapEx')}`}>Quero saber mais</a>}
+                    : <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>}
                 </article>
               ))}
             </div>
@@ -142,6 +144,21 @@ export function Landing() {
             <div className="lp-faq">
               {PERGUNTAS.map(q => <details key={q.p}><summary>{q.p}</summary><p>{q.r}</p></details>)}
             </div>
+          </div>
+        </section>
+
+        <section id="contato" className="lp-sec" aria-labelledby="lp-contato">
+          <div className="lp-wrap lp-duas lp-contato">
+            <div>
+              <h2 id="lp-contato">Pedir demonstração ou falar com a gente</h2>
+              <p className="lp-lead">Conte o que você precisa: demonstração do sistema, dúvidas sobre os planos Individual e Empresa ou condições para equipes maiores.</p>
+              <ul className="lp-checks">
+                <li>Resposta por e-mail, no endereço que você informar</li>
+                <li>Planos Individual e Empresa: tire dúvidas antes de contratar</li>
+                <li>Mais de 10 usuários: condições sob consulta</li>
+              </ul>
+            </div>
+            <Contato interesse={interesse} onInteresse={setInteresse} />
           </div>
         </section>
 
@@ -161,7 +178,7 @@ export function Landing() {
             <a href="/entrar">Entrar</a>
             <a href="/termos">Termos de Uso</a>
             <a href="/privacidade">Privacidade</a>
-            {CONTATO_EMAIL && <a href={`mailto:${CONTATO_EMAIL}`}>Contato</a>}
+            <a href="#contato">Contato</a>
           </nav>
           <small>© {ano} FCapEx. Todos os direitos reservados.</small>
         </div>

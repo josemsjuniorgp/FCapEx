@@ -10,11 +10,8 @@ import carteira from './img/carteira.webp';
 
 export const IMG = { maturidade, cronograma, indicadores, tornado, carteira };
 
-/** E-mail comercial (vazio = os botões de contato dos planos pagos ficam ocultos). */
-export const CONTATO_EMAIL = '';
-
 export const NAV: [string, string][] = [
-  ['#solucao', 'Solução'], ['#como-funciona', 'Como funciona'], ['#para-quem', 'Para quem'], ['#planos', 'Planos'], ['#perguntas', 'Perguntas'],
+  ['#solucao', 'Solução'], ['#como-funciona', 'Como funciona'], ['#para-quem', 'Para quem'], ['#planos', 'Planos'], ['#perguntas', 'Perguntas'], ['#contato', 'Contato'],
 ];
 
 export const PERFIS: { nome: string; texto: string }[] = [
@@ -111,4 +108,8 @@ export const PERGUNTAS: { p: string; r: string }[] = [
   { p: 'Posso testar antes de contratar?', r: 'Sim. O plano Grátis permite conhecer o sistema: 1 projeto, até 30 linhas por Mapa de Preços e 1 usuário.' },
   { p: 'Qual a diferença entre o plano Individual e o Empresa?', r: 'O Individual é a compra de um projeto por 12 meses e já inclui 4 pessoas, uma em cada papel. No Empresa você paga por usuário, cada usuário é uma pessoa, e a cobrança é mensal ou anual.' },
   { p: 'O que acontece quando o plano Individual termina?', r: 'O projeto fica 3 meses em somente leitura e depois os dados são apagados. Antes disso avisamos por e-mail 30, 7 e 1 dia antes, e você pode baixar tudo em Excel a qualquer momento.' },
+];
+
+export const INTERESSES: [string, string][] = [
+  ['demonstracao', 'Quero ver uma demonstração'], ['individual', 'Plano Individual'], ['empresa', 'Plano Empresa'], ['outro', 'Outro assunto'],
 ];

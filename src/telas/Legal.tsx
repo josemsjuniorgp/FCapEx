@@ -126,6 +126,7 @@ export function Privacidade() {
       <ul>
         <li>Criar e manter a sua conta, prestar o serviço contratado e dar suporte — <b>execução de contrato</b>.</li>
         <li>Enviar e-mails do sistema (confirmação de cadastro, convites, recuperação de senha, avisos de plano e de exclusão de dados) — <b>execução de contrato</b>.</li>
+        <li>Responder a pedidos de contato e de demonstração enviados pelo formulário do site (nome, e-mail, empresa, telefone, assunto e mensagem) — <b>procedimentos preliminares a contrato</b> e, quando você concordar ao enviar, <b>consentimento</b>. Esses pedidos ficam registrados em nosso banco de dados e geram um aviso por e-mail para a nossa equipe comercial.</li>
         <li>Proteger o sistema contra fraudes e acessos indevidos, medir desempenho e corrigir erros — <b>legítimo interesse</b>.</li>
         <li>Cumprir obrigações fiscais e legais (por exemplo, notas fiscais) — <b>obrigação legal</b>.</li>
         <li>Comunicações de novidades e medição de visitas ao site de apresentação — somente com o seu <b>consentimento</b>, que você pode retirar a qualquer momento.</li>
@@ -153,6 +154,7 @@ export function Privacidade() {
       <p>Nenhum sistema é totalmente imune a falhas. Se houver um incidente que possa trazer risco relevante aos titulares, comunicaremos você e a Autoridade Nacional de Proteção de Dados nos termos da lei.</p>
 
       <h2>6. Por quanto tempo guardamos</h2>
+      <p>Os pedidos de contato enviados pelo formulário do site são guardados pelo tempo necessário para responder e negociar com você e podem ser excluídos a seu pedido.</p>
       <p>Guardamos os dados enquanto a conta existir. Depois que o acesso terminar, seguimos o que está nos Termos de Uso: aviso por e-mail, prazo para baixar tudo em Excel e só então exclusão.
         Podemos manter por mais tempo apenas o que a lei exigir (por exemplo, registros fiscais) e cópias de segurança até o fim do seu ciclo de rotação.</p>
 

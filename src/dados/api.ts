@@ -74,6 +74,17 @@ export async function convidarMembro(emp: string, email: string, papel: Papel): 
   }
   return (data as { situacao: 'adicionado' | 'convidado' }).situacao;
 }
+export interface PedidoContato { nome: string; email: string; empresa: string; telefone: string; interesse: string; usuarios: string; mensagem: string; privacidade: boolean; site: string }
+/** Pedido de contato/demonstração da página inicial (visitante sem login). Quem recebe é definido no servidor. */
+export async function enviarContato(p: PedidoContato): Promise<void> {
+  const { error } = await supabase.functions.invoke('contato', { body: p });
+  if (error) {
+    let msg = error.message;
+    try { const corpo = await (error as { context?: Response }).context?.json(); if (corpo?.erro) msg = corpo.erro; } catch { /* sem corpo */ }
+    throw new Error(mensagemDeEnvio(msg));
+  }
+}
+const mensagemDeEnvio = (m: string) => (/Failed to send a request|fetch/i.test(m) ? 'Não foi possível enviar agora. Confira a conexão e tente de novo.' : m);
 export const mudarPapel = async (emp: string, uid: string, papel: Papel) =>
   ok(await supabase.from('membros').update({ papel }).eq('empresa_id', emp).eq('usuario_id', uid));
 export const removerMembro = async (emp: string, uid: string) =>

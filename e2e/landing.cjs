@@ -40,6 +40,50 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.locator('.lp-topo').getByRole('link', { name: 'Entrar' }).click();
     await p.getByRole('heading', { name: 'Entrar', level: 1 }).waitFor();
   });
+  await passo('formulário "Pedir demonstração": envia, confirma e o pedido fica gravado (e o botão do plano escolhe o assunto)', async () => {
+    const { execSync } = require('child_process');
+    const chave = JSON.parse(execSync('npx supabase status -o json 2>/dev/null', { cwd: __dirname + '/..' }).toString()).SERVICE_ROLE_KEY;
+    const unico = `lead${Date.now()}@teste.dev`;
+    await p.goto(SITE);
+    await p.locator('#planos').getByRole('link', { name: 'Pedir demonstração' }).nth(1).click();   // plano Empresa
+    const form = p.locator('#contato form');
+    await form.getByLabel('Nome', { exact: true }).fill('Maria Teste');
+    await form.getByLabel('E-mail', { exact: true }).fill(unico);
+    await form.getByRole('textbox', { name: /^Empresa/ }).fill('Mineração Exemplo');
+    await form.getByLabel(/Número de usuários/).fill('8');
+    await form.getByRole('textbox', { name: /^Mensagem/ }).fill('Quero conhecer o plano Empresa.');
+    if ((await form.getByLabel('Assunto').inputValue()) !== 'empresa') throw new Error('o botão do plano Empresa deveria escolher o assunto "Plano Empresa"');
+    await p.screenshot({ path: `${S}/shots/landing-4-contato.png` });
+    // sem aceitar a privacidade o navegador não deixa enviar
+    await form.getByRole('button', { name: 'Enviar pedido' }).click();
+    if (await p.getByText('Pedido recebido').count()) throw new Error('enviou sem o aceite da privacidade');
+    await form.getByLabel(/Concordo que o FCapEx use estes dados/).check();
+    await form.getByRole('button', { name: 'Enviar pedido' }).click();
+    await p.getByText('Pedido recebido').waitFor();
+    const r = await fetch('http://127.0.0.1:54321/rest/v1/contatos_comerciais?select=nome,empresa,interesse,usuarios,mensagem,email_enviado,email_erro&email=eq.' + encodeURIComponent(unico), { headers: { apikey: chave, Authorization: 'Bearer ' + chave } });
+    const linhas = await r.json();
+    if (linhas.length !== 1) throw new Error('pedido não gravado: ' + JSON.stringify(linhas));
+    const l = linhas[0];
+    if (l.nome !== 'Maria Teste' || l.empresa !== 'Mineração Exemplo' || l.interesse !== 'empresa' || l.usuarios !== 8) throw new Error('dados errados: ' + JSON.stringify(l));
+    if (l.email_enviado !== false || !/RESEND_API_KEY/.test(l.email_erro || '')) throw new Error('sem a chave do Resend o aviso deveria constar como não enviado: ' + JSON.stringify(l));
+    // visitante não lê a tabela pela API pública
+    const anon = (await (await fetch('http://127.0.0.1:54321/rest/v1/contatos_comerciais?select=id', { headers: { apikey: process.env.ANON || '' } })).text());
+    if (/Maria|lead/.test(anon)) throw new Error('a tabela ficou legível ao público');
+  });
+  await passo('o campo-isca descarta pedidos de robôs sem gravar', async () => {
+    const { execSync } = require('child_process');
+    const chave = JSON.parse(execSync('npx supabase status -o json 2>/dev/null', { cwd: __dirname + '/..' }).toString()).SERVICE_ROLE_KEY;
+    const robo = `robo${Date.now()}@teste.dev`;
+    await p.goto(SITE);
+    const form = p.locator('#contato form');
+    await form.getByLabel('Nome', { exact: true }).fill('Robô'); await form.getByLabel('E-mail', { exact: true }).fill(robo);
+    await form.getByLabel(/Concordo que o FCapEx use estes dados/).check();
+    await form.locator('.lp-isca input').fill('http://spam', { force: true });
+    await form.getByRole('button', { name: 'Enviar pedido' }).click();
+    await p.getByText('Pedido recebido').waitFor();
+    const linhas = await (await fetch('http://127.0.0.1:54321/rest/v1/contatos_comerciais?select=id&email=eq.' + encodeURIComponent(robo), { headers: { apikey: chave, Authorization: 'Bearer ' + chave } })).json();
+    if (linhas.length !== 0) throw new Error('o pedido do robô foi gravado');
+  });
   await passo('outros endereços sem login continuam pedindo entrada', async () => {
     await p.goto(SITE + '/biblioteca'); await p.getByRole('heading', { name: 'Entrar', level: 1 }).waitFor();
   });
@@ -52,7 +96,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     if (sobra > 1) throw new Error('rolagem lateral de ' + sobra + 'px');
     await q.screenshot({ path: `${S}/shots/landing-3-celular.png` });
     await q.locator('.lp').evaluate(el => el.scrollTo(0, el.scrollHeight));
-    await q.getByRole('link', { name: 'Privacidade' }).waitFor();
+    await q.getByRole('link', { name: 'Privacidade', exact: true }).waitFor();
     await m.close();
   });
   console.log('FIM');

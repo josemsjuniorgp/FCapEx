@@ -1,7 +1,7 @@
 -- Simula o mínimo do Supabase para testar as migrações localmente (NÃO é aplicado em produção)
 create role anon nologin;
 create role authenticated nologin;
-create role service_role nologin;
+create role service_role nologin bypassrls;   -- como no Supabase: a chave de serviço ignora a RLS
 create schema auth;
 create table auth.users (id uuid primary key, email text, last_sign_in_at timestamptz);
 create or replace function auth.uid() returns uuid language sql stable as $$
