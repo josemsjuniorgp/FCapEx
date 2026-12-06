@@ -65,6 +65,10 @@ const PLANO: Record<Tipo, [string, string, string][]> = {
     ['Parte 3. Análise de investimento', '09-incerteza-e-risco', 'Incerteza e risco'],
     ['Parte 3. Análise de investimento', '10-decisao-em-portfolio', 'Decisão em portfólio'],
     ['Parte 4. Integração', '11-estudo-de-caso-integrado', 'Estudo de caso integrado'],
+    ['Anexos', 'anexo-formulas', 'Anexo. Fórmulas em uma página'],
+    ['Anexos', 'anexo-glossario', 'Anexo. Glossário do curso'],
+    ['Anexos', 'anexo-banco-de-exercicios', 'Anexo. Banco de exercícios'],
+    ['Anexos', 'anexo-leituras', 'Anexo. Leituras sugeridas'],
   ],
 };
 

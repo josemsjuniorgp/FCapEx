@@ -28,9 +28,10 @@ const email = `ajuda${Date.now()}@teste.dev`;
     await p.getByRole('heading', { name: '1. O que é o FCapEx e como ele pensa' }).waitFor();
     await p.screenshot({ path: `${S}/shots/ajuda-1-manual.png` });
   });
-  await passo('índice mostra partes e marca o que ainda é "em breve"', async () => {
+  await passo('índice mostra as partes e já não há capítulo "em breve"', async () => {
     await p.getByRole('heading', { name: 'A. Começando' }).waitFor();
-    await p.getByText('Glossário e atalhos').first().locator('..').getByText('em breve').first().waitFor();   // capítulo 24 ainda não escrito
+    await p.getByRole('heading', { name: 'Anexos' }).first().waitFor();
+    if (await p.getByText('em breve').count() > 0) throw new Error('ainda há capítulo marcado "em breve"');
   });
   await passo('abre outro capítulo pelo índice e a imagem carrega', async () => {
     await p.locator('.ajuda-parte').getByRole('link', { name: /Equipe e permissões/ }).click();
@@ -107,6 +108,24 @@ const email = `ajuda${Date.now()}@teste.dev`;
     await p.locator('.md').getByRole('link', { name: /capítulo 20/i }).first().click();
     await p.getByRole('heading', { name: '20. Carteira de Investimentos' }).waitFor();
   });
+  await passo('lote 6: capítulos 22 a 24, anexos A a C, módulo 11 e anexos do curso abrem', async () => {
+    await p.getByRole('link', { name: 'Manual', exact: true }).click();
+    await p.locator('.ajuda-parte').getByRole('link', { name: /Roteiros e boas práticas/ }).first().click();
+    await p.getByRole('heading', { name: '22. Roteiros e boas práticas' }).waitFor();
+    const nav = () => p.getByRole('navigation', { name: 'Anterior e próximo' });
+    for (const t of [/23\. Perguntas frequentes/, /24\. Glossário e atalhos/, /Anexo A\. Caso completo/, /Anexo B\. Fórmulas do sistema/, /Anexo C\. Limites do modelo/]) {
+      await nav().getByRole('link', { name: /Próximo/ }).click();
+      await p.getByRole('heading', { name: t }).first().waitFor();
+    }
+    await p.getByRole('link', { name: 'Curso', exact: true }).click();
+    await p.locator('.ajuda-parte').getByRole('link', { name: /Estudo de caso integrado/ }).first().click();
+    await p.getByRole('heading', { name: /Módulo 11\. Estudo de caso integrado/ }).waitFor();
+    for (const t of [/Anexo\. Fórmulas em uma página/, /Anexo\. Glossário do curso/, /Anexo\. Banco de exercícios/, /Anexo\. Leituras sugeridas/]) {
+      await nav().getByRole('link', { name: /Próximo/ }).click();
+      await p.getByRole('heading', { name: t }).first().waitFor();
+    }
+    await p.screenshot({ path: `${S}/shots/ajuda-7-anexos.png` });
+  });
   await passo('versão para PDF mostra o texto completo e o botão de imprimir', async () => {
     await p.goto(SITE + '/ajuda/imprimir');
     await p.getByRole('button', { name: 'Imprimir / salvar em PDF' }).waitFor();
@@ -115,6 +134,7 @@ const email = `ajuda${Date.now()}@teste.dev`;
     await p.getByRole('heading', { name: '14. Cronograma' }).waitFor();
     await p.getByRole('heading', { name: '15. Criar o estudo' }).waitFor();
     await p.getByRole('heading', { name: '21. Exportar e apresentar' }).waitFor();
+    await p.getByRole('heading', { name: '22. Roteiros e boas práticas' }).waitFor();
   });
   console.log('FIM');
   await b.close();
