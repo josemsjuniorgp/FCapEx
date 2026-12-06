@@ -19,7 +19,7 @@ async function email(para, assunto) {
   p = await nova();
   await passo('administradora cria conta e empresa', async () => {
     await p.goto(SITE + '/entrar');
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(alice); await p.getByLabel('Senha').fill('senha-alice-1');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();

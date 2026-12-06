@@ -27,7 +27,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     // o card Individual também tem "Criar conta" (leva ao cadastro), além de "Pedir demonstração"
     const cardInd = p.locator('#planos article', { hasText: 'Individual' });
     await cardInd.getByRole('link', { name: 'Pedir demonstração' }).waitFor();
-    if ((await cardInd.getByRole('link', { name: 'Criar conta' }).getAttribute('href')) !== '/entrar?criar=1') throw new Error('"Criar conta" do card Individual deveria levar a /entrar?criar=1');
+    if ((await cardInd.getByRole('link', { name: 'Criar conta' }).getAttribute('href')) !== '/entrar?criar=1&plano=individual') throw new Error('"Criar conta" do card Individual deveria levar a /entrar?criar=1&plano=individual');
     for (const t of ['Uma pessoa em cada papel: Administrador, Orçamentista, Gerência e Somente leitura', 'Projetos e acessos ilimitados'])
       await p.locator('#planos strong', { hasText: t }).waitFor();                                    // itens em negrito
     if (await p.locator('#planos .lp-checks').nth(2).locator('li').first().innerText() !== 'Projetos e acessos ilimitados') throw new Error('o plano Empresa deveria começar por "Projetos e acessos ilimitados"');
@@ -38,14 +38,47 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.locator('#planos').scrollIntoViewIfNeeded();
     await p.screenshot({ path: `${S}/shots/landing-2-planos.png` });
   });
-  await passo('Criar conta leva ao cadastro já aberto; Entrar leva ao login; dá para voltar ao site', async () => {
+  await passo('a conta só é criada depois de escolher o plano: botões gerais levam aos planos; cada card leva ao cadastro com o plano', async () => {
     await p.goto(SITE);
-    await p.locator('.lp-topo').getByRole('link', { name: 'Criar conta' }).click();
+    const topo = p.locator('.lp-topo').getByRole('link', { name: /Criar conta\s*,\s*escolha seu plano/ });
+    if ((await topo.getAttribute('href')) !== '#planos') throw new Error('o botão do topo deveria levar a #planos');
+    await topo.click();
+    await p.waitForFunction(() => { const r = document.getElementById('planos').getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > 0; });
+    for (const rotulo of await p.locator('main a', { hasText: /Criar conta\s*,\s*escolha seu plano/ }).all()) if ((await rotulo.getAttribute('href')) !== '#planos') throw new Error('botão geral fora dos planos');
+    // card Grátis
+    await p.locator('#planos article', { hasText: 'Grátis' }).getByRole('link', { name: 'Criar conta' }).click();
     await p.getByRole('heading', { name: 'Criar conta', level: 1 }).waitFor();
-    await p.getByRole('link', { name: /Conhecer o FCapEx/ }).click();
-    await p.getByRole('heading', { level: 1, name: /Do orçamento de CapEx/ }).waitFor();
+    await p.getByText('Plano escolhido:').waitFor();
+    if (await p.getByText(/Enquanto isso, sua conta começa no plano Grátis/).count()) throw new Error('plano Grátis não precisa do aviso de contratação');
+    // card Individual: avisa que a contratação é combinada e a conta começa no Grátis
+    await p.goto(SITE);
+    await p.locator('#planos article', { hasText: 'Individual' }).getByRole('link', { name: 'Criar conta' }).click();
+    await p.getByText(/A contratação do plano Individual é combinada por e-mail/).waitFor();
+    // "trocar" volta aos planos
+    await p.getByRole('link', { name: 'trocar' }).click();
+    await p.locator('#planos').waitFor();
+    await p.waitForFunction(() => document.getElementById('planos').getBoundingClientRect().top < innerHeight * 0.6);
+  });
+  await passo('cadastro sem plano escolhido não mostra o formulário; leva à escolha do plano', async () => {
+    await p.goto(SITE + '/entrar?criar=1');
+    await p.getByRole('heading', { name: 'Escolha seu plano', level: 1 }).waitFor();
+    if (await p.getByLabel('Senha').count()) throw new Error('o formulário de cadastro não deveria aparecer sem plano');
+    await p.getByRole('link', { name: 'Ver os planos' }).click();
+    await p.locator('#planos').waitFor();
+    await p.waitForFunction(() => document.getElementById('planos').getBoundingClientRect().top < innerHeight * 0.6);
+    // plano inválido na URL também não abre o cadastro
+    await p.goto(SITE + '/entrar?criar=1&plano=inventado');
+    await p.getByRole('heading', { name: 'Escolha seu plano', level: 1 }).waitFor();
+  });
+  await passo('Entrar leva ao login; no login, "Não tem conta?" leva aos planos; dá para voltar ao site', async () => {
+    await p.goto(SITE);
     await p.locator('.lp-topo').getByRole('link', { name: 'Entrar' }).click();
     await p.getByRole('heading', { name: 'Entrar', level: 1 }).waitFor();
+    await p.getByRole('link', { name: 'Não tem conta? Escolha seu plano' }).click();
+    await p.locator('#planos').waitFor();
+    await p.goto(SITE + '/entrar');
+    await p.getByRole('link', { name: /Conhecer o FCapEx/ }).click();
+    await p.getByRole('heading', { level: 1, name: /Do orçamento de CapEx/ }).waitFor();
   });
   await passo('formulário "Pedir demonstração": envia, confirma e o pedido fica gravado (e o botão do plano escolhe o assunto)', async () => {
     const { execSync } = require('child_process');

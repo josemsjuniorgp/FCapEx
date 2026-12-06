@@ -11,7 +11,7 @@ const S = process.argv[2];
   const email = `alice${Date.now()}@teste.dev`;
   await p.goto('http://127.0.0.1:5173/entrar');
   await passo('criar conta', async () => {
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto('http://127.0.0.1:5173' + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(email); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();

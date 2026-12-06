@@ -42,7 +42,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 
   await passo('conta, empresa e cliente; a Carteira começa vazia', async () => {
     await p.goto(SITE + '/entrar');
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(`crt${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();

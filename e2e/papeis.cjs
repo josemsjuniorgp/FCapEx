@@ -12,7 +12,7 @@ const SENHA = 'senha-papeis-1';
   const nav = () => p.getByRole('navigation', { name: 'Navegação' });
   const criarConta = async (e) => {
     await p.goto(SITE + '/entrar');
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(e); await p.getByLabel('Senha').fill(SENHA);
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();

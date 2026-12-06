@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Contato } from './Contato';
 import { textoDoItem } from './planos';
 import { DESTAQUES, DIFERENCIAIS, ETAPAS, IMG, NAV, PASSOS, PERFIS, PERGUNTAS, PLANOS } from './conteudo';
 import './landing.css';
 
-const CRIAR = '/entrar?criar=1';
+/** A conta só é criada depois de escolher o plano: os botões gerais levam à seção de planos; cada card leva ao cadastro com o plano escolhido. */
+const ESCOLHER_PLANO = '#planos';
+const CRIAR_COM = (plano: string) => `/entrar?criar=1&plano=${plano}`;
+const ROTULO_ESCOLHER = 'Criar conta, escolha seu plano';
 
 /** Página inicial para quem ainda não tem conta (a raiz do site para visitantes). */
 export function Landing() {
@@ -12,6 +15,8 @@ export function Landing() {
   const [interesse, setInteresse] = useState('demonstracao');
   const atual = ETAPAS.find(e => e.id === etapa) ?? ETAPAS[0];
   const ano = new Date().getFullYear();
+  // vindo de outra página com #planos (ex.: do cadastro): a página carrega depois, então a rolagem automática do navegador não acontece
+  useEffect(() => { const h = window.location.hash; if (h.length > 1) document.getElementById(h.slice(1))?.scrollIntoView(); }, []);
 
   return (
     <div className="lp">
@@ -23,7 +28,7 @@ export function Landing() {
           </nav>
           <div className="lp-acoes">
             <a className="lp-link" href="/entrar">Entrar</a>
-            <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>
+            <a className="lp-btn lp-btn-p" href={ESCOLHER_PLANO}>Criar conta<span className="lp-extra">, escolha seu plano</span></a>
           </div>
         </div>
       </header>
@@ -35,7 +40,7 @@ export function Landing() {
             <h1 id="lp-h1">Do orçamento de CapEx à decisão de investimento, em um só lugar</h1>
             <p className="lp-sub">O FCapEx reúne Mapas de Preços, custos de operação, cronograma e análise de viabilidade (VPL, TIR, risco e Carteira de Investimentos) com as regras do orçamento no Brasil: reais, câmbio, BDI e tributos.</p>
             <div className="lp-cta">
-              <a className="lp-btn lp-btn-p lp-btn-g" href={CRIAR}>Criar conta</a>
+              <a className="lp-btn lp-btn-p lp-btn-g" href={ESCOLHER_PLANO}>{ROTULO_ESCOLHER}</a>
               <a className="lp-btn lp-btn-s lp-btn-g" href="#como-funciona">Ver como funciona</a>
             </div>
             <p className="lp-nota">Plano Grátis: 1 projeto, até 30 linhas por Mapa de Preços e 1 usuário.</p>
@@ -131,13 +136,11 @@ export function Landing() {
                   {pl.destaque && <p className="lp-plano-sel">{pl.destaque}</p>}
                   <ul className="lp-checks">{pl.itens.map(t => <li key={textoDoItem(t)}>{typeof t === 'string' ? t : <strong>{t.negrito}</strong>}</li>)}</ul>
                   {pl.id === 'gratis'
-                    ? <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>
-                    : pl.id === 'individual'
-                      ? <div className="lp-plano-acoes">
-                          <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>
-                          <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>
-                        </div>
-                      : <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>}
+                    ? <a className="lp-btn lp-btn-p" href={CRIAR_COM(pl.id)}>Criar conta</a>
+                    : <div className="lp-plano-acoes">
+                        <a className="lp-btn lp-btn-p" href={CRIAR_COM(pl.id)}>Criar conta</a>
+                        <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>
+                      </div>}
                 </article>
               ))}
             </div>
@@ -172,7 +175,7 @@ export function Landing() {
           <div className="lp-wrap">
             <h2 id="lp-fim">Comece o seu primeiro Mapa de Preços hoje</h2>
             <p>Crie a conta, monte a empresa e convide a equipe.</p>
-            <a className="lp-btn lp-btn-b lp-btn-g" href={CRIAR}>Criar conta</a>
+            <a className="lp-btn lp-btn-b lp-btn-g" href={ESCOLHER_PLANO}>{ROTULO_ESCOLHER}</a>
           </div>
         </section>
       </main>

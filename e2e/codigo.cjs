@@ -8,7 +8,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 700)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   await passo('conta, empresa, cliente e projeto', async () => {
     await p.goto(SITE + '/entrar');
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(`cod${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();

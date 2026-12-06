@@ -21,7 +21,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   await passo('a tela de entrada tem os links e o cadastro exige o aceite', async () => {
     await p.goto(SITE + '/entrar');
     await p.getByRole('link', { name: 'Termos de Uso' }).first().waitFor();
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(`leg${Date.now()}@teste.dev`); await p.getByLabel('Senha').fill('senha-teste-123');
     const caixa = p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade');
     if (await caixa.isChecked()) throw new Error('a caixa deveria começar desmarcada');

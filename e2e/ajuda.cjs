@@ -14,7 +14,7 @@ const email = `ajuda${Date.now()}@teste.dev`;
     await p.goto(SITE + '/ajuda'); await p.getByRole('heading', { name: 'Entrar' }).waitFor();
   });
   await passo('conta e empresa', async () => {
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(email); await p.getByLabel('Senha').fill('senha-ajuda-123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();

@@ -134,6 +134,7 @@
   .lp-sec{padding:60px 0}
 }
 @media (max-width:560px){
+  .lp-extra{display:none}
   .lp-hero{padding-top:48px}
   .lp-g4{grid-template-columns:1fr}
   .lp-topo-in{gap:12px}

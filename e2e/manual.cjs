@@ -31,7 +31,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await foto(card(), '02-01-entrar.png');
   });
   await passo('criar conta (formulário preenchido)', async () => {
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(EMAIL_EXEMPLO); await p.getByLabel('Senha').fill('minhasenha123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await foto(card(), '02-02-criar-conta.png');
@@ -60,7 +60,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   const real = `maria.${Date.now()}@exemplo.com.br`;
   await passo('conta de verdade (local, sem confirmação) e tela de cadastro da empresa', async () => {
     await p.goto(SITE + '/entrar');
-    await p.getByRole('button', { name: 'Não tem conta? Criar conta' }).click();
+    await p.goto(SITE + '/entrar?criar=1&plano=gratis');   // a conta só é criada depois de escolher o plano
     await p.getByLabel('E-mail').fill(real); await p.getByLabel('Senha').fill('minhasenha123');
     await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
     await p.getByRole('button', { name: 'Criar conta' }).click();

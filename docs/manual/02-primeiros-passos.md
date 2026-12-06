@@ -23,11 +23,8 @@ Você só precisa de:
 
 ## 1. Criar a conta
 
-1. Abra **www.fcapex.com.br**. Você verá a página de apresentação do FCapEx. Clique em **Entrar** (canto superior direito) para ir à tela de entrada. Se preferir, o endereço **www.fcapex.com.br/entrar** abre direto a tela **Entrar**.
-
-   ![Tela de entrada](img/02-01-entrar.png)
-
-2. Clique em **Não tem conta? Criar conta**. (Se você clicou em **Criar conta** na página de apresentação, o cadastro já abre pronto: siga para o passo 3.)
+1. Abra **www.fcapex.com.br** e clique em **Criar conta, escolha seu plano** (canto superior direito). A página rola até a seção **Planos**: a conta só é criada depois que você escolhe o plano.
+2. No card do plano, clique em **Criar conta**. Para conhecer o sistema, escolha **Grátis**. Nos planos **Individual** e **Empresa**, a contratação é combinada por e-mail com a nossa equipe; até lá, a conta começa no plano Grátis. O cadastro abre mostrando **Plano escolhido**, com o link **trocar** para voltar à escolha.
 3. Preencha o **E-mail** e a **Senha**.
 4. Marque **Li e aceito os Termos de Uso e a Política de Privacidade**. Os dois nomes são links: você pode abri-los para ler antes de aceitar. Sem essa marcação o sistema **não cria a conta**.
 5. Clique em **Criar conta**.
@@ -35,6 +32,10 @@ Você só precisa de:
    ![Formulário de criar conta, com a mensagem de conta criada](img/02-03-conta-criada.png)
 
 6. O sistema avisa: *"Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre."*
+
+> **Já tem conta?** Clique em **Entrar** (canto superior direito da página de apresentação). O endereço **www.fcapex.com.br/entrar** abre direto a tela **Entrar**.
+>
+> ![Tela de entrada](img/02-01-entrar.png)
 
 > **Sobre a senha.** A senha precisa ter **pelo menos 8 caracteres**, ao criar a conta, ao redefinir a senha e ao criar a senha por convite. Quanto mais longa, melhor.
 
