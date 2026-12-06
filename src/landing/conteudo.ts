@@ -87,19 +87,18 @@ export const PASSOS: Recurso[] = [
   { titulo: 'Analise e decida', texto: 'Crie o estudo de viabilidade, teste cenários e compare as alternativas na Carteira.' },
 ];
 
-export interface Plano { id: string; nome: string; resumo: string; itens: string[]; preco: string | null; destaque?: boolean }
+export interface Plano { id: string; nome: string; resumo: string; preco: string; periodo: string; detalhe?: string; destaque?: string; itens: string[] }
 
-/**
- * Planos, conforme os Termos de Uso (seção 3). Os valores e limites exatos ainda não foram definidos aqui:
- * enquanto `preco` for null, o cartão mostra "Valor sob consulta". Preencha para exibir o preço.
- */
+/** Planos e preços aprovados no plano comercial (valores em R$). Papéis conforme o sistema: Administrador, Orçamentista, Gerência e Somente leitura. */
 export const PLANOS: Plano[] = [
-  { id: 'gratis', nome: 'Grátis', resumo: 'Para conhecer o sistema.', preco: 'Sem custo',
-    itens: ['Acesso ao sistema com limites de uso', 'Limites de projetos, de linhas por Mapa e de usuários'] },
-  { id: 'individual', nome: 'Individual', resumo: 'Compra por projeto.', preco: null, destaque: true,
-    itens: ['Validade de 12 meses, sem renovação automática', 'Para um usuário de cada papel (até 4 pessoas)', 'Depois dos 12 meses, 3 meses em somente leitura', 'Exportação completa em Excel a qualquer momento'] },
-  { id: 'empresa', nome: 'Empresa', resumo: 'Assinatura para a equipe.', preco: null,
-    itens: ['Mensal ou anual, conforme o número de usuários contratado', 'Cada usuário é uma pessoa', 'Cancelamento quando quiser, com acesso até o fim do período pago', 'Nenhum dado apagado sem aviso e sem chance de baixar'] },
+  { id: 'gratis', nome: 'Grátis', resumo: 'Para conhecer o sistema.', preco: 'R$ 0', periodo: '',
+    itens: ['1 projeto', 'Até 30 linhas por Mapa de Preços', '1 usuário'] },
+  { id: 'individual', nome: 'Individual', resumo: 'Para o consultor ou o projeto avulso: compra por projeto.', preco: 'R$ 1.490', periodo: 'por projeto · 12 meses',
+    detalhe: 'Equivale a cerca de R$ 124 por mês.', destaque: '1 usuário = 4 pessoas',
+    itens: ['Uma pessoa em cada papel: Administrador, Orçamentista, Gerência e Somente leitura', 'Uso ilimitado dentro do projeto', 'Sem renovação automática', 'Depois dos 12 meses, 3 meses em somente leitura; antes de apagar, avisamos por e-mail 30, 7 e 1 dia antes e você baixa tudo em Excel'] },
+  { id: 'empresa', nome: 'Empresa', resumo: 'Para a equipe: preço por usuário.', preco: 'R$ 400', periodo: 'por usuário/mês (de 1 a 5 usuários)',
+    detalhe: 'De 6 a 10 usuários: R$ 350 por usuário/mês. Acima de 10: sob consulta.',
+    itens: ['Cada usuário é uma pessoa', 'Mensal ou anual: no anual você paga 10 meses pelo preço de 12 (cerca de 17% de desconto)', 'Cancelamento quando quiser, com acesso até o fim do período pago', 'Nenhum dado é apagado sem aviso e sem chance de baixar'] },
 ];
 
 export const PERGUNTAS: { p: string; r: string }[] = [
@@ -109,5 +108,7 @@ export const PERGUNTAS: { p: string; r: string }[] = [
   { p: 'Quem vê os meus dados?', r: 'Só a sua empresa. Dentro dela, cada pessoa tem um papel (Administrador, Orçamentista, Gerência ou Somente leitura) que define o que pode ver e editar.' },
   { p: 'Posso levar os dados para o Excel?', r: 'Sim. Os Mapas de Preços e os estudos podem ser exportados em Excel a qualquer momento.' },
   { p: 'Tem material para aprender a usar?', r: 'Sim. O sistema traz um manual passo a passo e um curso teórico, com exercícios e gabarito, na área logada.' },
-  { p: 'Posso testar antes de contratar?', r: 'Você pode começar pelo plano Grátis, que tem limites de uso e serve para conhecer o sistema.' },
+  { p: 'Posso testar antes de contratar?', r: 'Sim. O plano Grátis permite conhecer o sistema: 1 projeto, até 30 linhas por Mapa de Preços e 1 usuário.' },
+  { p: 'Qual a diferença entre o plano Individual e o Empresa?', r: 'O Individual é a compra de um projeto por 12 meses e já inclui 4 pessoas, uma em cada papel. No Empresa você paga por usuário, cada usuário é uma pessoa, e a cobrança é mensal ou anual.' },
+  { p: 'O que acontece quando o plano Individual termina?', r: 'O projeto fica 3 meses em somente leitura e depois os dados são apagados. Antes disso avisamos por e-mail 30, 7 e 1 dia antes, e você pode baixar tudo em Excel a qualquer momento.' },
 ];

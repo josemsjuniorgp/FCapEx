@@ -35,7 +35,7 @@ export function Landing() {
               <a className="lp-btn lp-btn-p lp-btn-g" href={CRIAR}>Criar conta</a>
               <a className="lp-btn lp-btn-s lp-btn-g" href="#como-funciona">Ver como funciona</a>
             </div>
-            <p className="lp-nota">Comece pelo plano Grátis, que tem limites de uso e serve para conhecer o sistema.</p>
+            <p className="lp-nota">Plano Grátis: 1 projeto, até 30 linhas por Mapa de Preços e 1 usuário.</p>
             <figure className="lp-tela lp-tela-hero">
               <div className="lp-janela" aria-hidden="true"><span /><span /><span /></div>
               <img src={IMG.indicadores} alt="Indicadores de um estudo de viabilidade no FCapEx: VPL, TIR, payback, CapEx, OpEx, índice de lucratividade e custo do ciclo de vida" width={1600} height={417} />
@@ -117,13 +117,15 @@ export function Landing() {
         <section id="planos" className="lp-sec" aria-labelledby="lp-planos">
           <div className="lp-wrap">
             <h2 id="lp-planos">Planos</h2>
-            <p className="lp-lead">Comece pelo Grátis e contrate quando precisar. Valores e limites vigentes valem na data da contratação.</p>
+            <p className="lp-lead">Comece pelo Grátis e contrate quando precisar. Valores em reais; os vigentes valem na data da contratação.</p>
             <div className="lp-grade lp-g3 lp-planos">
               {PLANOS.map(pl => (
                 <article key={pl.id} className={'lp-cartao lp-plano' + (pl.destaque ? ' lp-plano-d' : '')}>
                   <h3>{pl.nome}</h3>
                   <p className="lp-plano-resumo">{pl.resumo}</p>
-                  <p className="lp-preco">{pl.preco ?? 'Valor sob consulta'}</p>
+                  <p className="lp-preco">{pl.preco}{pl.periodo && <small>{pl.periodo}</small>}</p>
+                  {pl.detalhe && <p className="lp-plano-det">{pl.detalhe}</p>}
+                  {pl.destaque && <p className="lp-plano-sel">{pl.destaque}</p>}
                   <ul className="lp-checks">{pl.itens.map(t => <li key={t}>{t}</li>)}</ul>
                   {pl.id === 'gratis'
                     ? <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>

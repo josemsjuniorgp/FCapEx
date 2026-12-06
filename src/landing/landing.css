@@ -93,7 +93,10 @@
 .lp-plano{padding:28px}
 .lp-plano-d{border:2px solid var(--lp-teal);box-shadow:0 18px 40px -22px rgba(7,63,70,.45)}
 .lp-plano-resumo{color:var(--lp-muted)}
-.lp-preco{font-size:22px;font-weight:700;color:var(--lp-teal-d);margin:6px 0 4px !important}
+.lp-preco{font-size:32px;font-weight:700;color:var(--lp-teal-d);margin:8px 0 2px !important;line-height:1.1}
+.lp-preco small{display:block;font-size:14px;font-weight:500;color:var(--lp-muted);margin-top:4px}
+.lp-plano-det{font-size:14px}
+.lp-plano-sel{align-self:flex-start;background:var(--lp-teal-s);color:var(--lp-teal-d);font-weight:700;font-size:14px;padding:4px 12px;border-radius:999px;margin-top:4px !important}
 .lp-plano .lp-checks{margin:6px 0 18px;flex:1}
 .lp-plano .lp-btn{align-self:flex-start}
 
