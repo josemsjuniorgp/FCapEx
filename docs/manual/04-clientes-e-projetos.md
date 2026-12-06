@@ -115,7 +115,7 @@ Ao abrir o projeto, você vê o **cabeçalho** (o caminho *Projetos › Cliente*
 Logo abaixo:
 
 - **Montadores deste projeto:** uma tabela com CapEx, OpEx, Cronograma e Modelo de Negócio, cada um com a sua situação e o botão **Abrir**.
-- **Configuração própria do projeto:** atalhos para **BDI**, **Parâmetros** e **Maturidade**, cada um com o botão **Copiar de outro projeto…**.
+- **Configuração própria do projeto:** botões de atalho para as abas **BDI**, **Parâmetros** e **Maturidade**. O botão **Copiar de outro projeto…** fica dentro de cada uma dessas abas.
 
 ### Nome e data de partida
 

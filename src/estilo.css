@@ -594,8 +594,7 @@ table.grid.estudo-tab td.in-c input{padding:0 6px}
 .proj-card h2{margin:0 0 4px}
 .proj-nome{font:inherit;font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:0;text-align:left}
 .proj-nome:hover{color:var(--accent);text-decoration:underline}
-.cfg-linha{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
-.cfg-linha:last-of-type{border-bottom:0}
+.cfg-botoes{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}
 .projeto-espaco .px-card .tot{font-size:20px}
 
 /* ---------- Cronograma (EAP + Gantt) ---------- */
@@ -752,7 +751,9 @@ table.ct-rk{border-collapse:collapse;width:100%;font-size:12.5px}
 .plano-escolhido{background:var(--accent-soft,#e6f2f3);border-radius:8px;padding:8px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px}
 .plano-escolhido small{color:var(--muted);font-size:12px}
 .plano-escolhido a{font-weight:600;color:var(--accent,#0b6b72)}
-.card a.btn,.login a.btn{text-decoration:none}
+.card a.btn{text-decoration:none}
+.card a.btn:not(.primary){color:var(--ink)}
+.card a.btn:not(.primary):hover{color:var(--accent)}
 .aviso-plano{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:12.5px}
 .aviso-plano a{color:inherit;font-weight:600;text-decoration:underline;margin-left:4px}
 .aviso-transicao{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:12.5px;margin:8px 0}
@@ -793,7 +794,6 @@ nav.side .rodape-legal span{display:none}
 .visao-meio table.t th:last-child,.visao-meio table.t td:last-child{padding-right:0;width:1%}
 .visao-meio table.t th.num{text-align:right}
 .visao-meio table.t td:last-child .btn{min-width:72px;justify-content:center}
-.visao-meio .cfg-linha .btn{min-width:176px;justify-content:center}
 .visao-meio > section > .note:last-child{margin-top:auto}
 .visao-nome .row .in,.visao-nome .row .btn{height:36px;box-sizing:border-box}
 @media (max-width:1340px){.visao-geral > .visao-meio{grid-template-columns:minmax(0,1fr)}}

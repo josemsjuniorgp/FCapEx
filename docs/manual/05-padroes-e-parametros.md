@@ -175,7 +175,7 @@ Cada percentual deve estar **entre 0 e 99,99%**. Você pode **Duplicar** um BDI 
 
 ## 7. Copiar de outro projeto
 
-Para não redigitar tudo a cada projeto novo, use **Copiar de outro projeto…**. O botão aparece na Visão geral do projeto e no topo das abas **BDI**, **Parâmetros** e **Maturidade**.
+Para não redigitar tudo a cada projeto novo, use **Copiar de outro projeto…**. O botão fica no topo das abas **BDI**, **Parâmetros** e **Maturidade** do projeto.
 
 ![Copiar de outro projeto](img/05-07-copiar.png)
 

@@ -77,7 +77,10 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('link', { name: 'Não tem conta? Escolha seu plano' }).click();
     await p.locator('#planos').waitFor();
     await p.goto(SITE + '/entrar');
-    await p.getByRole('link', { name: /Conhecer o FCapEx/ }).click();
+    const volta = p.getByRole('link', { name: /Conhecer o FCapEx/ });
+    await p.locator('form.card').screenshot({ path: `${S}/shots/entrar-botoes.png` });
+    if (!(await volta.getAttribute('class')).split(' ').includes('btn')) throw new Error('"Conhecer o FCapEx" deveria ser um botão padrão (.btn)');
+    await volta.click();
     await p.getByRole('heading', { level: 1, name: /Do orçamento de CapEx/ }).waitFor();
   });
   await passo('formulário "Pedir demonstração": envia, confirma e o pedido fica gravado (e o botão do plano escolhe o assunto)', async () => {

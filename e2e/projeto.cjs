@@ -37,6 +37,22 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('tab', { name: 'Parâmetros' }).click();
     await p.getByRole('cell', { name: 'COFINS', exact: true }).first().waitFor();
   });
+  await passo('Visão geral: o card "Configuração própria" tem os atalhos BDI, Parâmetros e Maturidade como botões, sem "Copiar de outro projeto"', async () => {
+    await abrir('Projeto Alfa'); await p.getByRole('tab', { name: 'Visão geral' }).click();
+    const card = p.locator('section.card', { has: p.getByRole('heading', { name: 'Configuração própria do projeto' }) });
+    await card.waitFor(); await card.screenshot({ path: `${S}/shots/projeto-visao-config.png` });
+    if (await card.getByRole('button', { name: 'Copiar de outro projeto…' }).count()) throw new Error('o card não deveria ter o botão "Copiar de outro projeto…"');
+    for (const [nome, aba] of [['BDI', 'BDI'], ['Parâmetros', 'Parâmetros'], ['Maturidade', 'Maturidade']]) {
+      const botao = card.getByRole('button', { name: nome, exact: true });
+      if (!(await botao.getAttribute('class')).split(' ').includes('btn')) throw new Error(`"${nome}" deveria ser um botão padrão (.btn)`);
+      await botao.click();
+      await p.getByRole('tab', { name: aba, exact: true, selected: true }).waitFor();
+      await p.getByRole('tab', { name: 'Visão geral' }).click(); await card.waitFor();
+    }
+    // a cópia continua disponível dentro da aba Parâmetros
+    await p.getByRole('tab', { name: 'Parâmetros' }).click();
+    await p.getByRole('button', { name: 'Copiar de outro projeto…' }).waitFor();
+  });
   await passo('mudar o ISS no Alfa não altera o Beta nem o padrão (parâmetros independentes)', async () => {
     const campo = p.getByRole('row', { name: /^ISS/ }).locator('input.in.num').first();
     await campo.fill('9'); await campo.blur(); await p.waitForTimeout(500);

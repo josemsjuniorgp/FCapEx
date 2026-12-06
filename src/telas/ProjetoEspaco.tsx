@@ -118,7 +118,7 @@ export function ProjetoEspaco() {
       <div className="estudo-corpo">
         {!params ? <p className="note">Carregando parâmetros…</p> : (
           <>
-            {aba === 'visao' && <VisaoGeral projeto={projeto} projetos={projetos} pxs={meus} resumo={resumo} estudos={estudos} vpl={vplMelhor} opex={opexResumo} crono={cronoResumo} podeEditar={podeEditar} onAba={irAba} onSalvo={carregar} />}
+            {aba === 'visao' && <VisaoGeral projeto={projeto} pxs={meus} resumo={resumo} estudos={estudos} vpl={vplMelhor} opex={opexResumo} crono={cronoResumo} podeEditar={podeEditar} onAba={irAba} onSalvo={carregar} />}
             {aba === 'capex' && <AbaCapex projeto={projeto} pxs={meus} revs={revs} resumo={resumo} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'opex' && <AbaOpex projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'cronograma' && <AbaCronograma projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
@@ -179,11 +179,10 @@ function FaseEClasse({ projeto, podeEditar, onSalvo }: { projeto: Projeto; podeE
   );
 }
 
-function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, opex, crono, podeEditar, onAba, onSalvo }: {
-  projeto: Projeto; projetos: Projeto[]; pxs: Px[]; resumo: Record<string, { t: Totais; m: Maturidade }>; estudos: Estudo[]; opex: { n: number; anual: number }; crono: { n: number; dias: number };
+function VisaoGeral({ projeto, pxs, resumo, estudos, vpl, opex, crono, podeEditar, onAba, onSalvo }: {
+  projeto: Projeto; pxs: Px[]; resumo: Record<string, { t: Totais; m: Maturidade }>; estudos: Estudo[]; opex: { n: number; anual: number }; crono: { n: number; dias: number };
   vpl: { vpl: number; tir: number | null } | null; podeEditar: boolean; onAba: (a: AbaProjeto) => void; onSalvo: () => void;
 }) {
-  const [copiar, setCopiar] = useState<null | ('moedas' | 'tributos' | 'fretes' | 'bdis' | 'maturidade')[]>(null);
   const itens = Object.values(resumo);
   const capex = itens.reduce((s, r) => s + r.t.ger, 0);
   const pend = itens.reduce((s, r) => s + r.t.inc + r.t.err, 0);
@@ -218,18 +217,15 @@ function VisaoGeral({ projeto, projetos, pxs, resumo, estudos, vpl, opex, crono,
         <section className="card estudo-bloco">
           <h2>Configuração própria do projeto</h2>
           <p className="note">Valem só para este projeto. A cópia de outro projeto é independente.</p>
-          {([['BDI', ['bdis'], 'bdi'], ['Parâmetros', ['moedas', 'tributos', 'fretes'], 'parametros'], ['Maturidade', ['maturidade'], 'maturidade']] as const).map(([rot, partes, aba]) => (
-            <div key={rot} className="cfg-linha">
-              <button className="linkbtn" onClick={() => onAba(aba)}><b>{rot}</b></button>
-              <span className="spacer" />
-              {podeEditar && <button className="btn small" onClick={() => setCopiar([...partes])}>Copiar de outro projeto…</button>}
-            </div>
-          ))}
+          <div className="cfg-botoes">
+            {([['BDI', 'bdi'], ['Parâmetros', 'parametros'], ['Maturidade', 'maturidade']] as const).map(([rot, aba]) => (
+              <button key={rot} className="btn" onClick={() => onAba(aba)}>{rot}</button>
+            ))}
+          </div>
           <span className="note">Projeto novo já nasce com uma cópia dos padrões da empresa.</span>
         </section>
       </div>
       <EditarProjeto projeto={projeto} podeEditar={podeEditar} onSalvo={onSalvo} />
-      {copiar && <CopiarDeProjeto destino={projeto} projetos={projetos} partes={copiar} onFechar={() => setCopiar(null)} />}
     </div>
   );
 }

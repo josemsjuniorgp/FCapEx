@@ -98,7 +98,7 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar
       {arq && abas && planilha && av && (
         <div className="stack">
           <div className="row">
-            <button className="linkbtn" onClick={() => { setArq(null); setAbas(null); }}>← Outro arquivo</button>
+            <button className="btn" onClick={() => { setArq(null); setAbas(null); }}>← Outro arquivo</button>
             <strong>{arq.nome}</strong>
             {abas.length > 1 && (
               <select value={aba} onChange={e => { const i = +e.target.value; setAba(i); setDestinos(destinosIniciais(abas[i].planilha)); }}>

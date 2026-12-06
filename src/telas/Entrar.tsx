@@ -97,7 +97,7 @@ export function Entrar() {
           <p className="note">Para criar a conta, escolha primeiro o plano. Você começa pelo Grátis ou escolhe um dos planos pagos.</p>
           <a className="btn primary" href="/#planos" style={{ textAlign: 'center' }}>Ver os planos</a>
           <button type="button" className="linkbtn" onClick={() => trocar('entrar')}>Já tenho conta: entrar</button>
-          <a className="linkbtn" href="/" style={{ textAlign: 'center' }}>← Conhecer o FCapEx</a>
+          <a className="btn" href="/" style={{ textAlign: 'center' }}>← Conhecer o FCapEx</a>
         </div>
       </main>
     );
@@ -145,7 +145,7 @@ export function Entrar() {
           ? <a className="linkbtn" href="/#planos" style={{ textAlign: 'center' }}>Não tem conta? Escolha seu plano</a>
           : <button type="button" className="linkbtn" onClick={() => trocar('entrar')}>Voltar para entrar</button>}
         <div className="rodape-legal"><a href="/termos" target="_blank" rel="noopener">Termos de Uso</a><span>·</span><a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></div>
-        <a className="linkbtn" href="/" style={{ textAlign: 'center' }}>← Conhecer o FCapEx</a>
+        <a className="btn" href="/" style={{ textAlign: 'center' }}>← Conhecer o FCapEx</a>
       </form>
     </main>
   );
