@@ -485,7 +485,8 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     if (await linhas.count() !== nLinhas + 1) throw new Error('item não inserido');
   });
   await passo('revisões: página Comparar revisões (Rev 0 × Rev 1)', async () => {
-    await p.getByRole('button', { name: 'Comparar Mapas' }).click();
+    await p.getByRole('button', { name: 'Dados do Mapa' }).click();
+    await p.getByRole('button', { name: 'Comparar com a atual' }).first().click();
     await p.getByRole('heading', { name: /Comparar revisões/ }).waitFor();
     await p.locator('table.t tbody tr').first().waitFor(); await p.waitForTimeout(600);
     const kp = (await p.locator('.kpis.card').innerText()).replace(/\s+/g, ' ');

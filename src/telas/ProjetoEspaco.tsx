@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { AjudaLink, brlCurto, Confirmar, dataHora, nf, plural, useAcao } from '../app/ui';
+import { AjudaLink, brlCurto, Confirmar, dataHora, Dialogo, nf, plural, useAcao } from '../app/ui';
 import type { ChaveAjuda } from '../app/ajudaContextual';
 import {
-  atualizarProjeto, excluirPx, listarClientes, listarCronograma, listarEstudos, listarItens, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, revisoesDaEmpresa,
+  atualizarProjeto, excluirPx, listarClientes, listarCronograma, listarEstudos, listarItens, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, listarRevisoes, revisoesDaEmpresa,
   type Cliente, type Estudo, type Projeto, type Px, type Revisao,
 } from '../dados/api';
 import { calcular, totais, type Totais } from '../dominio/calculo';
+import { parametrosDaRevisao } from '../dominio/revisoes';
+import { baixarMapa } from './exportarMapa';
 import { calcularMaturidade, CLASSES, faixaTxt, pctTxt, aderencia, ROTULO_ADERENCIA, type Maturidade } from '../dominio/maturidade';
 import { calcularCronograma, emMeses } from '../dominio/cronograma';
 import { calcularEstudo, normalizarCapex, opexAnualBase } from '../dominio/viabilidade';
@@ -119,7 +121,7 @@ export function ProjetoEspaco() {
         {!params ? <p className="note">Carregando parâmetros…</p> : (
           <>
             {aba === 'visao' && <VisaoGeral projeto={projeto} pxs={meus} resumo={resumo} estudos={estudos} vpl={vplMelhor} opex={opexResumo} crono={cronoResumo} podeEditar={podeEditar} onAba={irAba} onSalvo={carregar} />}
-            {aba === 'capex' && <AbaCapex projeto={projeto} pxs={meus} revs={revs} resumo={resumo} podeEditar={podeEditar} onMudou={carregar} />}
+            {aba === 'capex' && <AbaCapex projeto={projeto} cliente={cliente} pxs={meus} revs={revs} resumo={resumo} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'opex' && <AbaOpex projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'cronograma' && <AbaCronograma projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'bdi' && <Cadastro projeto={projeto} projetos={projetos} partes={['bdis']} podeEditar={podeEditar}><PaginaBdi projetoId={id} /></Cadastro>}
@@ -253,14 +255,16 @@ function EditarProjeto({ projeto, podeEditar, onSalvo }: { projeto: Projeto; pod
 }
 
 /** Aba CapEx: os Mapas de Preços do projeto. */
-function AbaCapex({ projeto, pxs, revs, resumo, podeEditar, onMudou }: {
-  projeto: Projeto; pxs: Px[]; revs: Revisao[]; resumo: Record<string, { t: Totais; m: Maturidade }>; podeEditar: boolean; onMudou: () => void;
+function AbaCapex({ projeto, cliente, pxs, revs, resumo, podeEditar, onMudou }: {
+  projeto: Projeto; cliente: Cliente | null; pxs: Px[]; revs: Revisao[]; resumo: Record<string, { t: Totais; m: Maturidade }>; podeEditar: boolean; onMudou: () => void;
 }) {
   const acao = useAcao();
   const ir = useNavigate();
   const [novaPx, setNovaPx] = useState(false);
   const [renomear, setRenomear] = useState<string | null>(null);
   const [perguntar, setPerguntar] = useState<string | null>(null);
+  const [verRevisoes, setVerRevisoes] = useState<Px | null>(null);
+  const nRevs = (pxId: string) => revs.filter(r => r.px_id === pxId).length;
   const revAtual = (pxId: string) => revs.filter(r => r.px_id === pxId).reduce((m, r) => Math.max(m, r.numero), 0);
   return (
     <div className="stack">
@@ -288,6 +292,9 @@ function AbaCapex({ projeto, pxs, revs, resumo, podeEditar, onMudou }: {
                 : <>
                     <span className="note">Atualizada {dataHora(x.atualizado_em)}</span>
                     <div className="row acoes-card"><span className="spacer" />
+                      <button className="btn small" disabled={nRevs(x.id) < 2} onClick={() => ir(`/px/${x.id}/comparar`)}
+                        title={nRevs(x.id) < 2 ? 'Só há uma revisão: emita uma nova revisão para poder comparar' : 'Comparar revisões deste Mapa'}>Comparar</button>
+                      <button className="btn small" onClick={() => setVerRevisoes(x)} title="Abrir ou baixar as revisões deste Mapa">Revisões</button>
                       {podeEditar && <button className="btn small" onClick={() => setRenomear(x.id)}>Renomear</button>}
                       {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('x:' + x.id)}>Excluir</button>}
                       <button className="btn small primary" onClick={() => ir(`/px/${x.id}`)}>{podeEditar ? 'Editar' : 'Abrir'}</button></div>
@@ -297,7 +304,52 @@ function AbaCapex({ projeto, pxs, revs, resumo, podeEditar, onMudou }: {
         })}
         {!pxs.length && <span className="note">Nenhum Mapa neste projeto.</span>}
       </div>
+      {verRevisoes && <RevisoesDoMapa px={verRevisoes} projeto={projeto} cliente={cliente} podeEditar={podeEditar} onFechar={() => setVerRevisoes(null)} />}
       {novaPx && <NovaPx projetos={[projeto]} pxs={pxs} projetoInicial={projeto.id} onFechar={() => setNovaPx(false)} onCriada={id => ir(`/px/${id}`)} />}
     </div>
+  );
+}
+
+/** Revisões de um Mapa: as emitidas ficam guardadas e podem ser abertas (somente leitura) ou baixadas em Excel. */
+function RevisoesDoMapa({ px, projeto, cliente, podeEditar, onFechar }: { px: Px; projeto: Projeto; cliente: Cliente | null; podeEditar: boolean; onFechar: () => void }) {
+  const { empresa, parametrosDe } = useSessao();
+  const acao = useAcao();
+  const ir = useNavigate();
+  const [lista, setLista] = useState<Revisao[] | null>(null);
+  const [baixando, setBaixando] = useState<number | null>(null);
+  useEffect(() => { listarRevisoes(px.id).then(setLista); }, [px.id]);
+
+  async function baixar(r: Revisao) {
+    const par = parametrosDe(projeto.id);
+    if (!par || !empresa) return;
+    setBaixando(r.numero);
+    await acao(async () => {
+      const itens = await listarItens(r.id);
+      await baixarMapa({
+        empresa: empresa.nome, cliente: cliente ?? undefined, projeto, px, revisao: r.numero, emEdicao: !r.emitida_em, itens,
+        parametros: r.emitida_em ? parametrosDaRevisao(par.p, r.bdis_congelados) : par.p, moedas: par.moedas,
+      });
+    }, 'Planilha exportada.');
+    setBaixando(null);
+  }
+
+  return (
+    <Dialogo titulo={`Revisões · ${px.codigo}`} onFechar={onFechar}>
+      <div className="stack">
+        {lista === null && <span className="note">Carregando…</span>}
+        {lista && [...lista].reverse().map(r => (
+          <div className="row" key={r.id}>
+            <span className="mono">Rev {r.numero}</span>
+            {r.emitida_em
+              ? <span className="note">{dataHora(r.emitida_em)} · {r.total !== null ? brlCurto(r.total) : '—'}</span>
+              : <span className="pill p-info">em edição</span>}
+            <span className="spacer" />
+            <button className="btn small" onClick={() => ir(r.emitida_em ? `/px/${px.id}?rev=${r.numero}` : `/px/${px.id}`)}>{!r.emitida_em && podeEditar ? 'Editar' : 'Abrir'}</button>
+            <button className="btn small" disabled={baixando !== null} onClick={() => baixar(r)}>{baixando === r.numero ? 'Gerando…' : 'Baixar Excel'}</button>
+          </div>
+        ))}
+        <span className="note">As revisões emitidas ficam guardadas e podem ser abertas (somente leitura) ou baixadas a qualquer momento. Câmbio, tributos e fretes usados no cálculo são os de hoje: se mudaram desde a emissão, o total pode diferir do total emitido.</span>
+      </div>
+    </Dialogo>
   );
 }

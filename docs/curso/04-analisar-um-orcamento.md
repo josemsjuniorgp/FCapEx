@@ -328,7 +328,7 @@ Resolva primeiro, sem olhar o gabarito. Use os números da Planta de Britagem de
 
 - **Subtotais por grupo e filtros com indicadores:** [capítulo 8](../manual/08-a-grade-de-trabalho.md). A grade **não ordena** por valor: para montar a curva ABC, exporte o Excel e ordene a aba **Mapa** pela coluna *Total geral (R$)* (a aba tem filtro), ou use os filtros da grade para somar grupos específicos.
 - **Resumo por grupo, por tipo, por natureza, por BDI, por moeda e maturidade:** aba **Resumo** do Excel exportado, [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
-- **Comparar Mapas:** [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
+- **Comparar** (cartão do Mapa) e consulta de revisões antigas: [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
 - **Maturidade e aderência à meta:** [capítulo 10](../manual/10-maturidade-e-classe-aace.md).
 
 ---

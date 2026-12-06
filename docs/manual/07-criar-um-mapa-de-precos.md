@@ -118,11 +118,11 @@ A barra de botões da grade:
 | **Excluir PQ** | Tira de uma vez as linhas de uma PQ importada | 11 |
 | **↶ Desfazer / ↷ Refazer** | Volta ou refaz as últimas alterações (Ctrl+Z e Ctrl+Y) | 8 |
 | **Gerenciar colunas** | Inclui e exclui colunas do Mapa, e oculta colunas só na sua tela | 8 |
-| **Comparar Mapas** | Compara revisões | 11 |
 | **Exportar Excel** | Gera o Excel do Mapa | 11 |
 | **Emitir nova revisão** | Congela a revisão atual e abre a próxima | 11 |
-| **Dados do Mapa** | Painel com código, nome, projeto, observações, lista de revisões e exclusão do Mapa | seção 5 |
+| **Dados do Mapa** | Painel com código, nome, projeto, observações, lista de revisões (com **Abrir** e **Comparar com a atual**) e exclusão do Mapa | seção 5 |
 
+A comparação de revisões não fica na barra do Mapa: o botão **Comparar** está no **cartão do Mapa**, na aba **CapEx** do projeto (capítulo 11).
 Quem tem papel de consulta (**Gerência**, **Somente leitura**) vê a grade e os indicadores, mas **não vê** os botões de edição.
 
 ---
@@ -138,6 +138,8 @@ Na aba **CapEx**, cada Mapa é um **cartão**:
 O cartão mostra o **nome**, o **código** e a **revisão atual**, o **total geral**, o modelo, o resumo do Check (*N ok*, *N incompletas*, *N com erro*, ou *Sem itens*) e a data da última atualização. Os botões:
 
 - **Editar** (ou **Abrir**, para quem só consulta): abre o Mapa.
+- **Comparar**: compara duas revisões do Mapa (capítulo 11). Fica desativado enquanto o Mapa só tem uma revisão.
+- **Revisões**: lista todas as revisões do Mapa. Em cada uma é possível **Abrir** (as emitidas abrem somente para leitura) e **Baixar Excel**.
 - **Renomear**: corrige o código e o nome no próprio cartão. **Enter** salva, **Esc** cancela. Os dois campos são obrigatórios (*"Código e nome são obrigatórios."*).
 
   ![Renomear o Mapa](img/07-07-renomear.png)
@@ -154,7 +156,7 @@ Dentro do Mapa, o botão **Dados do Mapa** abre um painel com:
 - **Projeto**: permite **mover o Mapa para outro projeto**;
 - **Modelo**: só para ver o modelo e a quantidade de colunas;
 - **Observações**: um campo livre para anotar premissas, fontes e pendências do orçamento;
-- **Revisões**: as revisões já emitidas, com data e total, e o botão **Comparar com a atual** (veja o [capítulo 11](11-revisoes-comparacao-e-saidas.md)); a revisão em edição aparece marcada;
+- **Revisões**: as revisões já emitidas, com data e total, e os botões **Abrir** (consulta a revisão em modo só leitura) e **Comparar com a atual** (veja o [capítulo 11](11-revisoes-comparacao-e-saidas.md)); a revisão em edição aparece marcada;
 - **Excluir Mapa**: o mesmo botão do cartão, com a mesma confirmação.
 
 As alterações só valem depois de clicar em **Salvar**.

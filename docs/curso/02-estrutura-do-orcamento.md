@@ -273,7 +273,7 @@ Resolva primeiro, sem olhar o gabarito.
 
 **Exercício 6.** 58.000 × 9.800 = **R$ 568.400.000,00** (568,4 milhões), ou **1.000 vezes** o valor correto de R$ 568.400,00. O Check **não avisa** porque a linha está **completa e classificada**: o Check só detecta campos vazios, valores inválidos, moeda sem câmbio e tributos impossíveis. Não sabe que a unidade está trocada. O que denuncia o erro é o **valor da linha** absurdo para o orçamento (o total líquido do Mapa saltaria de R$ 6,9 milhões para cerca de R$ 575 milhões) ou o índice de referência.
 
-**Exercício 7.** **Editar as linhas** alteradas no Mapa existente (40 de 600), porque isso preserva preços, classificações e Nº. Substituir todos os itens apagaria o trabalho já feito. Cuidados: (1) **emitir uma revisão** antes, para guardar o "antes"; (2) anotar nas **Observações** do Mapa qual versão da PQ foi aplicada; (3) depois, usar **Comparar Mapas** para conferir que só mudaram as 40 linhas esperadas; (4) se houver linhas novas, inseri-las com o **Documento de Origem** da nova PQ.
+**Exercício 7.** **Editar as linhas** alteradas no Mapa existente (40 de 600), porque isso preserva preços, classificações e Nº. Substituir todos os itens apagaria o trabalho já feito. Cuidados: (1) **emitir uma revisão** antes, para guardar o "antes"; (2) anotar nas **Observações** do Mapa qual versão da PQ foi aplicada; (3) depois, usar **Comparar** (no cartão do Mapa) para conferir que só mudaram as 40 linhas esperadas; (4) se houver linhas novas, inseri-las com o **Documento de Origem** da nova PQ.
 
 ---
 

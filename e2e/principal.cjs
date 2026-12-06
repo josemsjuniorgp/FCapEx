@@ -172,10 +172,60 @@ const S = process.argv[2];
     const preco = p.locator('table.grid tbody tr').nth(1).locator('td.in-c .cur input');
     await preco.fill('1500'); await preco.press('Enter');
     await p.waitForTimeout(600);
-    await p.getByRole('button', { name: 'Comparar Mapas' }).click();
+    await p.getByRole('button', { name: 'Dados do Mapa' }).click();
+    await p.getByRole('button', { name: 'Comparar com a atual' }).first().click();
     await p.getByText('Comparar revisões · PX-0001').waitFor();
     await p.getByText(/preço 1000 → 1500/).waitFor();
     await p.screenshot({ path: `${S}/shots/5-comparar.png` });
+  });
+  await passo('Comparar fica no cartão do Mapa (CapEx do projeto) e não mais dentro do Mapa', async () => {
+    await U.capex(p);
+    const cartao = p.locator('.px-card', { hasText: 'PX-0001' });
+    await cartao.screenshot({ path: `${S}/shots/revisoes-cartao.png` });
+    await cartao.getByRole('button', { name: 'Comparar', exact: true }).click();
+    await p.getByText('Comparar revisões · PX-0001').waitFor();
+    await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
+    await p.locator('.px-cab').getByText('Rev 1 · em edição').waitFor();
+    if (await p.getByRole('button', { name: 'Comparar Mapas' }).count()) throw new Error('"Comparar Mapas" não deveria estar dentro do Mapa');
+  });
+  let pxId = '';
+  await passo('revisões anteriores: lista no cartão, Excel da Rev 0 e abrir a Rev 0 somente leitura', async () => {
+    const totalAtual = (await p.locator('.kpi', { hasText: 'Total Geral Bruto (R$)' }).locator('b').innerText()).trim();
+    pxId = p.url().match(/\/px\/([0-9a-f-]{36})/)[1];
+    await U.capex(p);
+    await p.locator('.px-card', { hasText: 'PX-0001' }).getByRole('button', { name: 'Revisões' }).click();
+    const dlg = p.getByRole('dialog', { name: /Revisões · PX-0001/ });
+    await dlg.locator('.row', { hasText: 'Rev 1' }).getByText('em edição').waitFor();
+    await p.screenshot({ path: `${S}/shots/revisoes-dialogo.png` });
+    const [dl] = await Promise.all([p.waitForEvent('download'), dlg.locator('.row', { hasText: 'Rev 0' }).getByRole('button', { name: 'Baixar Excel' }).click()]);
+    if (dl.suggestedFilename() !== 'PX-0001_Rev0.xlsx') throw new Error('nome do Excel da Rev 0: ' + dl.suggestedFilename());
+    await dlg.locator('.row', { hasText: 'Rev 0' }).getByRole('button', { name: 'Abrir' }).click();
+    await p.getByText('Você está vendo a Rev 0').waitFor();
+    await p.locator('.px-cab').getByText('Rev 0 · emitida').waitFor();
+    for (const n of ['Inserir item', 'Importar PQ', 'Excluir PQ', 'Emitir nova revisão', 'Desfazer'])
+      if (await p.getByRole('button', { name: n, exact: true }).count()) throw new Error(`"${n}" não deveria aparecer numa revisão emitida`);
+    if (await p.locator('table.grid tbody input').count()) throw new Error('a revisão emitida não deveria ter campos editáveis');
+    const totalRev0 = (await p.locator('.kpi', { hasText: 'Total Geral Bruto (R$)' }).locator('b').innerText()).trim();
+    if (totalRev0 === totalAtual) throw new Error('a Rev 0 deveria ter total diferente da Rev 1 (preço mudou): ' + totalRev0);
+    if (await p.getByText(/mudaram desde a emissão/).count()) throw new Error('sem mudança de parâmetros não deveria haver aviso de divergência');
+    await p.screenshot({ path: `${S}/shots/revisao-antiga.png` });
+    const [dl2] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar Excel' }).click()]);
+    if (dl2.suggestedFilename() !== 'PX-0001_Rev0.xlsx') throw new Error('Exportar dentro da Rev 0: ' + dl2.suggestedFilename());
+  });
+  await passo('revisão antiga: avisa quando o total de hoje difere do emitido; voltar leva à revisão em edição', async () => {
+    const { execSync } = require('child_process');
+    // o banco protege revisões emitidas; só neste teste local os gatilhos são desligados (na sessão do psql) para simular o total antigo
+    const sql = (q) => execSync(`docker exec supabase_db_FCapEx psql -U postgres -d postgres -c "set session_replication_role = replica; ${q}"`, { stdio: 'pipe' });
+    sql(`update public.revisoes set total = total + 100 where px_id = '${pxId}' and emitida_em is not null`);
+    try {
+      await p.reload();
+      await p.getByText(/mudaram desde a emissão/).waitFor();
+      await p.screenshot({ path: `${S}/shots/revisao-divergencia.png` });
+    } finally { sql(`update public.revisoes set total = total - 100 where px_id = '${pxId}' and emitida_em is not null`); }
+    await p.getByRole('button', { name: /Voltar para a Rev 1 \(em edição\)/ }).click();
+    await p.locator('.px-cab').getByText('Rev 1 · em edição').waitFor();
+    await p.getByRole('button', { name: 'Inserir item' }).waitFor();
+    if (await p.getByText('Você está vendo a Rev 0').count()) throw new Error('a faixa de leitura deveria sumir');
   });
   await passo('parâmetros por empresa', async () => {
     await U.aba(p, 'Parâmetros');

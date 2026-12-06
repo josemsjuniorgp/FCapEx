@@ -134,7 +134,8 @@ const final = (ac, s, g, r, extras, df, l) => (1 + ac + s + g + r + extras) * (1
     linha = p.locator('table.grid tbody tr').first(); await linha.getByText('OK', { exact: true }).waitFor(); await lerCab();
     const v = (await td('BDI (R$)').innerText()).trim();
     if (v !== nf(1000 * forn2)) throw new Error(`revisão em edição deveria usar o BDI novo: ${v} (esperado ${nf(1000 * forn2)})`);
-    await p.getByRole('button', { name: 'Comparar Mapas' }).click();
+    await p.getByRole('button', { name: 'Dados do Mapa' }).click();
+    await p.getByRole('button', { name: 'Comparar com a atual' }).first().click();
     await p.locator('.kpi', { hasText: 'Total Rev 0' }).locator('b').filter({ hasText: nf(totalRev0) }).waitFor({ timeout: 10000 }).catch(() => {});
     const k0 = (await p.locator('.kpi', { hasText: 'Total Rev 0' }).locator('b').innerText()).replace(/\s/g, ' ');
     const k1 = (await p.locator('.kpi', { hasText: 'Total Rev 1' }).locator('b').innerText()).replace(/\s/g, ' ');

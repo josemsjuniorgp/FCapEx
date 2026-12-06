@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { AjudaLink, brl, brlCurto, Confirmar, dataHora, nf, plural, usdCurto, useAcao, useAviso } from '../app/ui';
 import {
@@ -17,6 +17,8 @@ import { RenomearPx } from './RenomearPx';
 import { largurasAutomaticas } from '../app/larguras';
 import { FiltroColuna } from './FiltroColuna';
 import { motivoSemLinha } from '../dominio/planos';
+import { parametrosDaRevisao, revisaoDaUrl, totalDivergente } from '../dominio/revisoes';
+import { baixarMapa } from './exportarMapa';
 import { aderencia, calcularMaturidade, ORIGENS, pctTxt, ROTULO_ADERENCIA } from '../dominio/maturidade';
 import { aplicarFiltros, colunaNumerica, resumoFiltro, valoresDaColuna, type FiltroColuna as DefFiltro, type Filtros } from '../dominio/filtros';
 
@@ -29,12 +31,18 @@ export function EditorPx() {
   const acao = useAcao();
   const avisar = useAviso();
   const ir = useNavigate();
+  const [sp, setSp] = useSearchParams();
+  const revN = revisaoDaUrl(sp.get('rev'));                  // ?rev=N abre a revisão emitida N, somente leitura
   const [px, setPx] = useState<Px | null>(null);
   // parâmetros (moedas, tributos, fretes, BDIs) do PROJETO desta PX
   const par = px ? parametrosDe(px.projeto_id) : null;
-  const parametros = par?.p ?? null;
+  const parametrosBase = par?.p ?? null;
   const moedas = par?.moedas ?? [];
   const [revs, setRevs] = useState<Revisao[]>([]);
+  /** Revisão emitida que está sendo consultada (somente leitura); nulo = a revisão em edição. */
+  const revVista = revN !== null ? revs.find(v => v.emitida_em && v.numero === revN) : undefined;
+  // revisão emitida: usa a foto dos BDIs da emissão (câmbio, tributos e fretes vêm do cadastro de hoje)
+  const parametros = useMemo(() => (parametrosBase && revVista ? parametrosDaRevisao(parametrosBase, revVista.bdis_congelados) : parametrosBase), [parametrosBase, revVista]);
   const [itens, setItens] = useState<ItemPos[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -61,11 +69,11 @@ export function EditorPx() {
     try {
       const [x, r, pj, cl] = await Promise.all([lerPx(id), listarRevisoes(id), listarProjetos(empresa.id), listarClientes(empresa.id)]);
       setPx(x); setRevs(r); setProjetos(pj); setClientes(cl);
-      const atual = r.find(v => !v.emitida_em);
-      setItens(atual ? await listarItens(atual.id) : []);
+      const alvo = (revN !== null ? r.find(v => v.emitida_em && v.numero === revN) : undefined) ?? r.find(v => !v.emitida_em);
+      setItens(alvo ? await listarItens(alvo.id) : []);
       setOcultas(new Set(JSON.parse(localStorage.getItem('fcapex:ocultas:' + id) || '[]')));
     } catch (e) { setErro(e instanceof Error ? e.message : String(e)); }
-  }, [id, empresa]);
+  }, [id, empresa, revN]);
   useEffect(() => { carregar(); }, [carregar]);
 
   const modelo = useMemo(() => new Set(px?.colunas ?? []), [px]);
@@ -264,18 +272,10 @@ export function EditorPx() {
     setExportando(true);
     await acao(async () => {
       const projeto = projetos.find(p => p.id === px.projeto_id);
-      const cliente = clientes.find(c => c.id === projeto?.cliente_id);
-      const { gerarExcel, nomeArquivo } = await import('../dominio/exportar');
-      const buf = await gerarExcel({
-        empresa: empresa.nome, cliente: cliente?.nome ?? '', projeto: projeto?.nome ?? '', fase: projeto?.fase ?? '', classe: projeto?.classe ?? null,
-        px: { codigo: px.codigo, nome: px.nome, modelo_nome: px.modelo_nome, colunas: px.colunas },
-        revisao: revAtual?.numero ?? 0, emEdicao: !!revAtual, itens, parametros, moedas,
+      await baixarMapa({
+        empresa: empresa.nome, cliente: clientes.find(c => c.id === projeto?.cliente_id), projeto, px,
+        revisao: revVista?.numero ?? revAtual?.numero ?? 0, emEdicao: !revVista && !!revAtual, itens, parametros, moedas,
       });
-      const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      const a = document.createElement('a');
-      a.href = url; a.download = nomeArquivo(px.codigo, revAtual?.numero ?? 0);
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
     }, 'Planilha exportada.');
     setExportando(false);
   }
@@ -305,7 +305,8 @@ export function EditorPx() {
   }
   if (erro) return <div className="banner">Não foi possível abrir o Mapa: {erro}</div>;
   if (!px || !parametros || !t) return <p className="note">Carregando…</p>;
-  const editavel = podeEditar && !!revAtual;
+  const editavel = podeEditar && !!revAtual && !revVista;
+  const divergente = !!revVista && totalDivergente(revVista.total, t.ger);
   const usd = parametros.cambio.USD;
   const projeto = projetos.find(p => p.id === px.projeto_id);
   const cliente = clientes.find(c => c.id === projeto?.cliente_id);
@@ -338,13 +339,26 @@ export function EditorPx() {
                 <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>
               </button>
             </span>
-            <span className="chip rev"><i />Rev {revAtual?.numero ?? '—'}{revAtual ? ' · em edição' : ''}</span>
+            <span className="chip rev"><i />Rev {revVista?.numero ?? revAtual?.numero ?? '—'}{revVista ? ' · emitida' : revAtual ? ' · em edição' : ''}</span>
             <span className="chip">{px.modelo_nome}</span>
           </div>
           )}
         </div>
         <div className="px-cab-data">Atualizada em<b>{dataHora(px.atualizado_em)}</b></div>
       </header>
+      {revVista && (
+        <div className="aviso-leitura" role="status">
+          <div className="row">
+            <span><b>Você está vendo a Rev {revVista.numero}</b>, emitida em {dataHora(revVista.emitida_em!)}. Somente leitura.</span>
+            <span className="spacer" />
+            <button className="btn small" onClick={() => ir(`/px/${px.id}/comparar?de=${revVista.numero}`)}>Comparar com a atual</button>
+            {revAtual && <button className="btn small primary" onClick={() => setSp({})}>Voltar para a Rev {revAtual.numero} (em edição)</button>}
+          </div>
+          {divergente && (
+            <span className="note">O câmbio, os tributos ou os fretes mudaram desde a emissão (eles não ficam congelados). Com os valores de hoje o total é <b>{brl(t.ger)}</b>; o total emitido foi <b>{brl(revVista.total ?? 0)}</b>.</span>
+          )}
+        </div>
+      )}
       <div className="kpis">
         <div className="kpi moldura brl" title="Com BDI, tributos e provisão, convertido para R$"><small>Total Geral Bruto (R$)</small><b>{brlCurto(t.ger)}</b></div>
         <div className="kpi moldura brl" title="Somente quantidade × preço unitário, convertido para R$"><small>Total Geral Líquido (R$)</small><b>{brlCurto(t.liq)}</b></div>
@@ -426,7 +440,6 @@ export function EditorPx() {
         )}
         <span className="spacer" />
         <button className="btn" aria-pressed={painel === 'colunas'} onClick={() => setPainel(painel === 'colunas' ? null : 'colunas')}>Gerenciar colunas</button>
-        <button className="btn" onClick={() => ir(`/px/${px.id}/comparar`)}>Comparar Mapas</button>
         <button className="btn" onClick={exportar} disabled={exportando} title="Baixar o Mapa em Excel (.xlsx) com resumo e parâmetros">
           {exportando ? 'Gerando…' : 'Exportar Excel'}</button>
         {editavel && <button className="btn primary" onClick={() => setPerguntar('emitir')}>Emitir nova revisão</button>}
@@ -552,7 +565,7 @@ export function EditorPx() {
           )}
           {painel === 'dados' && (
             <DadosPx px={px} projetos={projetos} emitidas={emitidas} revAtual={revAtual} podeEditar={podeEditar}
-              onSalvo={carregar} onComparar={i => ir(`/px/${px.id}/comparar?de=${i}`)}
+              onSalvo={carregar} onComparar={i => ir(`/px/${px.id}/comparar?de=${i}`)} vista={revVista?.numero ?? null} onAbrir={i => setSp(i === null ? {} : { rev: String(i) })}
               onExcluir={async () => { if (await acao(() => excluirPx(px.id), `Mapa ${px.codigo} excluído.`)) ir('/'); }} />
           )}
         </aside>
@@ -734,9 +747,9 @@ function Entrada({ valor, num, onSalvar }: { valor: string; num?: boolean; onSal
 }
 
 // ------------------------------------------------------------------ painel Dados da PX
-function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, onSalvo, onComparar, onExcluir }: {
+function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, onSalvo, onComparar, vista, onAbrir, onExcluir }: {
   px: Px; projetos: Projeto[]; emitidas: Revisao[]; revAtual?: Revisao; podeEditar: boolean;
-  onSalvo: () => void; onComparar: (i: number) => void; onExcluir: () => void;
+  onSalvo: () => void; onComparar: (i: number) => void; vista: number | null; onAbrir: (i: number | null) => void; onExcluir: () => void;
 }) {
   const acao = useAcao();
   const [nome, setNome] = useState(px.nome);
@@ -767,11 +780,15 @@ function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, onSalvo, onComp
           <div className="row" key={r.id}>
             <span className="mono">Rev {r.numero}</span>
             <span className="note">{dataHora(r.emitida_em!)} · {r.total !== null ? brlCurto(r.total) : '—'}</span>
-            <span className="spacer" /><button className="btn small" onClick={() => onComparar(r.numero)}>Comparar com a atual</button>
+            {vista === r.numero && <span className="pill p-info">aberta</span>}
+            <span className="spacer" />
+            {vista !== r.numero && <button className="btn small" onClick={() => onAbrir(r.numero)}>Abrir</button>}
+            <button className="btn small" onClick={() => onComparar(r.numero)}>Comparar com a atual</button>
           </div>
         ))}
         {!emitidas.length && <span className="note">Nenhuma revisão emitida ainda.</span>}
-        {revAtual && <div className="row"><span className="mono">Rev {revAtual.numero}</span><span className="pill p-info">em edição</span></div>}
+        {revAtual && <div className="row"><span className="mono">Rev {revAtual.numero}</span><span className="pill p-info">em edição</span>
+          {vista !== null && <><span className="spacer" /><button className="btn small" onClick={() => onAbrir(null)}>Abrir</button></>}</div>}
       </div>
       {podeEditar && (apagar
         ? <Confirmar msg={<>Excluir o Mapa <b>{px.codigo}</b> e todas as revisões dele?</>} sim="Excluir Mapa" onSim={onExcluir} onNao={() => setApagar(false)} />

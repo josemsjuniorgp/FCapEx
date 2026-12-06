@@ -754,6 +754,7 @@ table.ct-rk{border-collapse:collapse;width:100%;font-size:12.5px}
 .card a.btn{text-decoration:none}
 .card a.btn:not(.primary){color:var(--ink)}
 .card a.btn:not(.primary):hover{color:var(--accent)}
+.aviso-leitura{background:var(--accent-soft,#e6f2f3);border-radius:8px;padding:8px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .aviso-plano{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:12.5px}
 .aviso-plano a{color:inherit;font-weight:600;text-decoration:underline;margin-left:4px}
 .aviso-transicao{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:12.5px;margin:8px 0}

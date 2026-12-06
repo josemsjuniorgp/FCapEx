@@ -53,14 +53,14 @@ Na prática: o **total gravado** da Rev 0 (R$ 8.193.162,87) não muda. Mas, se v
 
 Duas regras da emissão:
 
-- **Não há como reabrir** uma revisão emitida nem editá-la. A única forma de consultá-la é a tela de comparação (seção 3). Não há botão para exportá-la em Excel.
+- Uma revisão emitida **não pode ser editada**, mas pode ser **consultada**: abra-a como o Mapa completo, em modo só leitura, ou baixe-a em Excel (seção 3).
 - A emissão **não entra no Desfazer** e **zera** o histórico de desfazer.
 
 ---
 
 ## 3. Comparar revisões
 
-Para ver o que mudou, clique em **Comparar Mapas** (barra de botões), ou em **Comparar com a atual** ao lado de uma revisão no painel **Dados do Mapa**.
+Para ver o que mudou, clique em **Comparar** no cartão do Mapa, na aba **CapEx** do projeto. O botão fica desativado enquanto o Mapa só tem uma revisão. Dentro do Mapa, o painel **Dados do Mapa** também tem **Comparar com a atual** ao lado de cada revisão emitida.
 
 No exemplo, a Rev 1 teve três mudanças: a **quantidade da escavação** subiu de 4.800 para 5.200 m³, o **preço do aço** foi de R$ 9,80 para R$ 10,40 por kg e foi **inserido um item novo**, ainda vazio.
 
@@ -100,6 +100,19 @@ Se o Mapa ainda não tem revisão emitida, a tela avisa: *"… ainda está na pr
 
 ---
 
+### Consultar uma revisão anterior
+
+As revisões emitidas ficam guardadas e podem ser consultadas a qualquer momento, sem risco de alterá-las. Há dois caminhos:
+
+- **No cartão do Mapa** (aba **CapEx** do projeto): clique em **Revisões**. A lista mostra cada revisão com data e total, e em cada uma há **Abrir** e **Baixar Excel**.
+- **Dentro do Mapa:** abra o painel **Dados do Mapa** e use **Abrir** ao lado da revisão.
+
+Ao abrir uma revisão antiga, o Mapa aparece completo, mas **somente para leitura**: uma faixa avisa *"Você está vendo a Rev 0, emitida em …"* e os botões de edição somem. Use **Voltar para a Rev N (em edição)** para retomar o trabalho.
+
+> ⚠️ **Câmbio, tributos e fretes não são congelados.** Ao abrir uma revisão antiga, os itens e os BDIs são os da emissão, mas o câmbio, as alíquotas e os fretes são os de **hoje**. Se algum deles mudou, a faixa avisa e mostra os dois totais: o recalculado hoje e o emitido na época. O total emitido é o que vale como registro.
+
+---
+
 ## 4. Voltar atrás: o que o histórico de desfazer não faz
 
 Ao clicar em **Voltar ao Mapa**, o **histórico do Desfazer volta a zero**. O botão fica desligado, mesmo que você tenha acabado de fazer alterações:
@@ -135,7 +148,7 @@ Também existe **Excluir** em cada linha (com confirmação, e desfazível) e **
 
 ## 6. Exportar para Excel
 
-Clique em **Exportar Excel** (disponível para todos os papéis). O arquivo é baixado com o nome **`CÓDIGO_RevN.xlsx`**, por exemplo `A1-1000-C-BR-0001_Rev1.xlsx`, e traz **a revisão que está em edição**, com os parâmetros de hoje.
+Clique em **Exportar Excel** (disponível para todos os papéis). O arquivo é baixado com o nome **`CÓDIGO_RevN.xlsx`**, por exemplo `A1-1000-C-BR-0001_Rev1.xlsx`, e traz **a revisão que está aberta**: a que está em edição ou, se você abriu uma revisão antiga (seção 3), essa revisão. O câmbio, os tributos e os fretes são os de hoje.
 
 O arquivo tem **três abas**:
 
@@ -157,7 +170,7 @@ No exemplo, o Resumo traz: Terraplenagem **R$ 255.191,92** (3,1%), Obras civis *
 
 ## O que observar
 
-- **Revisão emitida é definitiva.** Não há reabrir. Se emitiu cedo demais, siga editando a revisão seguinte e use a comparação.
+- **Revisão emitida é definitiva.** Ela não volta a ser editada, mas continua disponível para consulta. Se emitiu cedo demais, siga editando a revisão seguinte e use a comparação.
 - **Câmbio, alíquotas e fretes não são congelados.** Anote o câmbio nas **Observações** ao emitir.
 - **Não renumere o Nº das linhas.** É ele que casa os itens entre revisões.
 - **Linhas incompletas ficam de fora do total** que a emissão grava. A confirmação avisa quantas existem.
