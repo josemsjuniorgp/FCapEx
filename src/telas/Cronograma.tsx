@@ -465,7 +465,7 @@ function EditarLinha({ projetoId, item, itens, deps, pxs, areas, partida, onFech
       <label className="fld">Nome
         <input className="in" autoFocus value={nome} maxLength={200} aria-label="Nome da linha" onChange={e => setNome(e.target.value)} style={{ maxWidth: 'none' }} /></label>
       <div className="estudo-campos">
-        <div className="fld"><span>Dentro do pacote</span><span style={{ padding: '7px 0', color: 'var(--ink)' }}>{pai ? `${nivelDe(pai.id)} ${pai.nome}` : 'nível 1 da EAP (sem pacote)'}</span></div>
+        <div className="fld fld-texto"><span>Dentro do pacote</span><span style={{ padding: '7px 0', color: 'var(--ink)' }}>{pai ? `${nivelDe(pai.id)} ${pai.nome}` : 'nível 1 da EAP (sem pacote)'}</span></div>
         {!pac && (
           <label className="fld">Tipo
             <select value={tipo} onChange={e => setTipo(e.target.value as TipoCrono)} aria-label="Tipo da linha">

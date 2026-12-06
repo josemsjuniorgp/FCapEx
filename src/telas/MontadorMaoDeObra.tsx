@@ -88,8 +88,8 @@ export function MontadorMaoDeObra({ orc, empresaId, podeEditar, onSalvo }: {
       <section className="card estudo-bloco">
         <div className="row"><h2 style={{ margin: 0 }}>Cargos</h2><span className="spacer" />{podeEditar && <button className="btn small" onClick={novoCargo}>+ Cargo</button>}</div>
         <datalist id="areas-mo">{areas.map(a => <option key={a} value={a} />)}</datalist>
-        <table className="t" style={{ tableLayout: 'fixed' }}>
-          <colgroup>{[190, 104, 124, 96, 66, 66, 56, 66, 104, 118, ...(podeEditar ? [76] : [])].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+        <div className="scroll-x"><table className="t" style={{ tableLayout: 'fixed' }}>
+          <colgroup>{[240, 104, 124, 96, 66, 66, 56, 66, 104, 118, ...(podeEditar ? [76] : [])].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
           <thead><tr><th>Função</th><th>Vínculo</th><th>Área</th><th>Regime</th><th className="num">Pos./turno</th><th className="num">Turnos</th><th className="num">Base</th>
             <th className="num">Efetivo</th><th className="num">Salário (R$/mês)</th><th className="num">Custo anual (R$)</th>{podeEditar && <th className="acoes" />}</tr></thead>
           <tbody>
@@ -113,7 +113,7 @@ export function MontadorMaoDeObra({ orc, empresaId, podeEditar, onSalvo }: {
             {!res.cargos.length && <tr><td colSpan={podeEditar ? 11 : 10} className="note">Nenhum cargo ainda. {podeEditar ? 'Use "+ Cargo" para começar.' : ''}</td></tr>}
             {!!res.cargos.length && <tr style={{ fontWeight: 700 }}><td>Total</td><td /><td /><td /><td /><td /><td /><td className="num">{res.efetivo}</td><td /><td className="num">{nf(res.anual, 0)}</td>{podeEditar && <td />}</tr>}
           </tbody>
-        </table>
+        </table></div>
         <div style={{ background: 'var(--accent-soft)', border: '1px dashed var(--accent)', borderRadius: 10, padding: '10px 12px' }}>
           <b style={{ color: 'var(--cab-g)' }}>Linhas do orçamento</b>{' '}
           <span className="note">são geradas e atualizadas sozinhas a cada alteração: uma linha fixa por vínculo e área ("Mão de obra própria · Planta" etc.), com grupo e área
@@ -129,7 +129,7 @@ function Txt({ valor, rot, lista, editavel, onSalvar }: { valor: string; rot: st
   const [v, setV] = useState(valor);
   useEffect(() => setV(valor), [valor]);
   if (!editavel) return <span>{valor}</span>;
-  return <input className="in" style={{ width: '100%' }} list={lista} value={v} aria-label={rot} maxLength={120} onChange={e => setV(e.target.value)}
+  return <input className="in" style={{ width: '100%' }} list={lista} value={v} title={v} aria-label={rot} maxLength={120} onChange={e => setV(e.target.value)}
     onBlur={() => { if (v.trim() !== valor) onSalvar(v.trim()); }}
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); if (e.key === 'Escape') { setV(valor); (e.target as HTMLElement).blur(); } }} />;
 }

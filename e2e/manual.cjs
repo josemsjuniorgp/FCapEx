@@ -490,7 +490,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await p.locator('table.t tbody tr').first().waitFor(); await p.waitForTimeout(600);
     const kp = (await p.locator('.kpis.card').innerText()).replace(/\s+/g, ' ');
     if (!/Total Rev 0 R\$ 8\.193\.162,87/.test(kp)) throw new Error('kpis: ' + kp);
-    if (!/0 novos · 0 removidos · 2 alterados|1 novos · 0 removidos · 2 alterados/.test(kp)) throw new Error('itens: ' + kp);
+    if (!/0 novos · 0 removidos · 2 alterados|1 novo · 0 removidos · 2 alterados/.test(kp)) throw new Error('itens: ' + kp);
     await semAviso(); await p.screenshot({ path: path.join(IMG, '11-04-comparar.png'), fullPage: false });
   });
   await passo('revisões: voltar ao Mapa (o histórico de desfazer é zerado) e restaurar as mudanças à mão', async () => {

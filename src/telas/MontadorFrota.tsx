@@ -76,8 +76,8 @@ export function MontadorFrotaTela({ orc, empresaId, podeEditar, onSalvo }: {
       <section className="card estudo-bloco">
         <div className="row"><h2 style={{ margin: 0 }}>Equipamentos</h2><span className="spacer" />{podeEditar && <button className="btn small" onClick={novoEquip}>+ Equipamento</button>}</div>
         <datalist id="areas-frota">{areas.map(a => <option key={a} value={a} />)}</datalist>
-        <table className="t" style={{ tableLayout: 'fixed' }}>
-          <colgroup>{[150, 148, 50, 96, 108, 76, 72, 84, 116, 100, ...(podeEditar ? [76] : [])].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+        <div className="scroll-x"><table className="t" style={{ tableLayout: 'fixed' }}>
+          <colgroup>{[200, 148, 50, 96, 108, 76, 72, 84, 116, 100, ...(podeEditar ? [76] : [])].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
           <thead><tr style={{ whiteSpace: 'nowrap' }}><th>Equipamento</th><th>Área</th><th className="num">Qtd.</th><th>Ativo</th>
             <th className="num" title="Compra: valor do ativo por unidade. Locação: valor mensal por unidade.">Valor (R$)</th><th className="num">Horas/ano</th><th className="num">Diesel l/h</th>
             <th className="num" title="Peças e serviços de manutenção, por hora trabalhada">Manut. R$/h</th><th className="num">Locação (R$/ano)</th><th className="num">Diesel (R$/ano)</th>{podeEditar && <th className="acoes" />}</tr></thead>
@@ -101,7 +101,7 @@ export function MontadorFrotaTela({ orc, empresaId, podeEditar, onSalvo }: {
             {!res.equipamentos.length && <tr><td colSpan={podeEditar ? 11 : 10} className="note">Nenhum equipamento ainda. {podeEditar ? 'Use "+ Equipamento" para começar.' : ''}</td></tr>}
             {!!res.equipamentos.length && <tr style={{ fontWeight: 700 }}><td>Total</td><td /><td className="num">{res.unidades}</td><td /><td /><td /><td /><td /><td className="num">{nf(res.locacao, 0)}</td><td className="num">{nf(res.diesel, 0)}</td>{podeEditar && <td />}</tr>}
           </tbody>
-        </table>
+        </table></div>
         {!!res.equipamentos.some(e => e.equip.modo === 'compra' && e.equip.valor > 0) && (
           <span className="note">Parcela anual dos ativos comprados: {res.equipamentos.filter(e => e.equip.modo === 'compra' && e.equip.valor > 0)
             .map(e => `${e.equip.nome || 'equipamento'} R$ ${nf(parcelaAnual(e.equip.valor, cfg.params.taxa, cfg.params.prazoAnos), 0)} por unidade`).join(' · ')}.</span>
@@ -121,7 +121,7 @@ function Txt({ valor, rot, lista, editavel, onSalvar }: { valor: string; rot: st
   const [v, setV] = useState(valor);
   useEffect(() => setV(valor), [valor]);
   if (!editavel) return <span>{valor}</span>;
-  return <input className="in" style={{ width: '100%' }} list={lista} value={v} aria-label={rot} maxLength={120} onChange={e => setV(e.target.value)}
+  return <input className="in" style={{ width: '100%' }} list={lista} value={v} title={v} aria-label={rot} maxLength={120} onChange={e => setV(e.target.value)}
     onBlur={() => { if (v.trim() !== valor) onSalvar(v.trim()); }}
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); if (e.key === 'Escape') { setV(valor); (e.target as HTMLElement).blur(); } }} />;
 }

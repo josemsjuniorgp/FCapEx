@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
-import { AjudaLink, brl, nf, Vazio } from '../app/ui';
+import { AjudaLink, brl, nf, plural, Vazio } from '../app/ui';
 import { lerPx, listarItens, listarRevisoes, type ItemPos, type Px, type Revisao } from '../dados/api';
 import { calcular } from '../dominio/calculo';
 import type { Parametros } from '../dominio/tipos';
@@ -95,7 +95,7 @@ export function Comparar() {
             <div className="kpi"><small>Variação</small><b style={{ color: totalB - totalA > 0 ? 'var(--err)' : 'var(--ok)' }}>
               {brl(totalB - totalA)}{totalA ? ` (${nf(((totalB - totalA) / totalA) * 100, 1)}%)` : ''}</b></div>
             <div className="kpi"><small>Itens</small><b style={{ fontSize: 14 }}>
-              {linhas.filter(l => l.tipo === 'novo').length} novos · {linhas.filter(l => l.tipo === 'removido').length} removidos · {linhas.filter(l => l.tipo === 'alterado').length} alterados</b></div>
+              {plural(linhas.filter(l => l.tipo === 'novo').length, 'novo', 'novos')} · {plural(linhas.filter(l => l.tipo === 'removido').length, 'removido', 'removidos')} · {plural(linhas.filter(l => l.tipo === 'alterado').length, 'alterado', 'alterados')}</b></div>
           </div>
           {porArea.length > 0 && (
             <div className="card" style={{ padding: 14 }}>

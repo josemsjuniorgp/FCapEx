@@ -108,7 +108,7 @@ export function ImportarPq({ empresaId, revisaoId, modelo, itens, bdis, onFechar
           </div>
           {av.faltandoObrigatorias.length > 0 && (
             <div className="banner">Colunas obrigatórias que o arquivo não traz (entram em branco e aparecem como pendência):{' '}
-              {av.faltandoObrigatorias.map(k => coluna(k)!.h).join(', ')}.</div>
+              {av.faltandoObrigatorias.map(k => coluna(k)!.h).join(', ').replace(/\.$/, '')}.</div>
           )}
           {av.bloqueios.map(b => <div key={b} className="confirm">{b}</div>)}
           <div className="scroll-x">

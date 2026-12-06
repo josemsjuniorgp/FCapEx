@@ -82,8 +82,8 @@ export function MontadorEnergiaTela({ orc, empresaId, podeEditar, onSalvo }: {
       <section className="card estudo-bloco">
         <div className="row"><h2 style={{ margin: 0 }}>Cargas</h2><span className="spacer" />{podeEditar && <button className="btn small" onClick={novaCarga}>+ Carga</button>}</div>
         <datalist id="areas-energia">{areas.map(a => <option key={a} value={a} />)}</datalist>
-        <table className="t" style={{ tableLayout: 'fixed' }}>
-          <colgroup>{[146, 168, 42, 172, 78, 68, 70, 70, 62, 96, ...(podeEditar ? [66] : [])].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+        <div className="scroll-x"><table className="t" style={{ tableLayout: 'fixed' }}>
+          <colgroup>{[190, 168, 42, 172, 78, 68, 70, 70, 62, 96, ...(podeEditar ? [66] : [])].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
           <thead><tr style={{ whiteSpace: 'nowrap' }}><th>Equipamento</th><th>Área</th><th className="num">Qtd.</th><th>Tipo de carga</th>
             <th className="num" title="Potência instalada de cada unidade">kW (un.)</th><th className="num" title="Fator de demanda: parte da potência instalada que está em uso">FD</th>
             <th className="num" title="Vazio = horas gerais">Horas/ano</th><th className="num">Dem. (kW)</th><th className="num">MWh/ano</th><th className="num">Custo (R$/ano)</th>{podeEditar && <th className="acoes" />}</tr></thead>
@@ -108,7 +108,7 @@ export function MontadorEnergiaTela({ orc, empresaId, podeEditar, onSalvo }: {
             {!res.cargas.length && <tr><td colSpan={podeEditar ? 11 : 10} className="note">Nenhuma carga ainda. {podeEditar ? 'Use "+ Carga" para começar.' : ''}</td></tr>}
             {!!res.cargas.length && <tr style={{ fontWeight: 700 }}><td>Total</td><td /><td /><td /><td className="num">{nf(res.instaladaKw, 1)}</td><td /><td /><td className="num">{nf(res.demandaKw, 1)}</td><td className="num">{nf(res.mwhAno, 0)}</td><td className="num">{nf(res.custoAnual, 0)}</td>{podeEditar && <td />}</tr>}
           </tbody>
-        </table>
+        </table></div>
         <div style={{ background: 'var(--accent-soft)', border: '1px dashed var(--accent)', borderRadius: 10, padding: '10px 12px' }}>
           <b style={{ color: 'var(--cab-g)' }}>Linhas do orçamento</b>{' '}
           <span className="note">são geradas e atualizadas sozinhas a cada alteração: por área, uma linha variável de "Energia elétrica" (em MWh), com grupo e área já preenchidos.
@@ -124,7 +124,7 @@ function Txt({ valor, rot, lista, editavel, onSalvar }: { valor: string; rot: st
   const [v, setV] = useState(valor);
   useEffect(() => setV(valor), [valor]);
   if (!editavel) return <span>{valor}</span>;
-  return <input className="in" style={{ width: '100%' }} list={lista} value={v} aria-label={rot} maxLength={120} onChange={e => setV(e.target.value)}
+  return <input className="in" style={{ width: '100%' }} list={lista} value={v} title={v} aria-label={rot} maxLength={120} onChange={e => setV(e.target.value)}
     onBlur={() => { if (v.trim() !== valor) onSalvar(v.trim()); }}
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); if (e.key === 'Escape') { setV(valor); (e.target as HTMLElement).blur(); } }} />;
 }
