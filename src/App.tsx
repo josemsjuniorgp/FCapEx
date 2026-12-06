@@ -35,7 +35,7 @@ const MENU: [string, string, string][] = [
 ];
 
 function Shell() {
-  const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha, veCarteira } = useSessao();
+  const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha, veCarteira, plano } = useSessao();
   const local = useLocation();
   // documentos legais: públicos, abrem com ou sem login
   if (local.pathname === '/termos') return <Termos />;
@@ -53,7 +53,7 @@ function Shell() {
       <nav className="side" aria-label="Navegação">
         <div className="brand2"><i>FC</i><div><b>FCapEx</b><small>Mapas de Preços CapEx</small></div></div>
         <div className="nav-label">Menu</div>
-        {MENU.filter(([to]) => to !== '/negocio' || veCarteira).map(([to, nome, d]) => (
+        {MENU.filter(([to]) => (to !== '/negocio' || veCarteira) && (to !== '/plano' || plano?.plano !== 'empresa')).map(([to, nome, d]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'nav-item' + (isActive || (to === '/' && (local.pathname.startsWith('/px/') || local.pathname.startsWith('/projeto/'))) || (to === '/negocio' && local.pathname.startsWith('/estudo/')) || (to === '/ajuda' && local.pathname.startsWith('/curso')) ? ' ativo' : '')}>
             {I(d)}{nome}
           </NavLink>

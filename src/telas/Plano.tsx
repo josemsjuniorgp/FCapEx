@@ -4,7 +4,7 @@ import { useSessao } from '../app/Sessao';
 import { Dialogo, useAviso } from '../app/ui';
 import { enviarContato } from '../dados/api';
 import { fracaoDeUso, usoDoPlano } from '../dominio/planos';
-import { PLANOS } from '../landing/planos';
+import { PLANOS, textoDoItem } from '../landing/planos';
 
 const ASSUNTOS: [string, string][] = [['individual', 'Plano Individual'], ['empresa', 'Plano Empresa'], ['outro', 'Outro assunto']];
 
@@ -63,7 +63,7 @@ export function Plano() {
             <div className="row"><h3>{p.nome}</h3>{plano?.plano === p.id && <span className="pill p-ok"><i />Seu plano</span>}</div>
             <div><b style={{ fontSize: 20 }}>{p.preco}</b> <span className="note">{p.periodo}</span></div>
             {p.destaque && <span className="pill p-info">{p.destaque}</span>}
-            <ul className="plano-itens">{p.itens.map(i => <li key={i}>{i}</li>)}</ul>
+            <ul className="plano-itens">{p.itens.map(i => <li key={textoDoItem(i)}>{typeof i === 'string' ? i : <strong>{i.negrito}</strong>}</li>)}</ul>
             {p.detalhe && <span className="note">{p.detalhe}</span>}
           </div>
         ))}

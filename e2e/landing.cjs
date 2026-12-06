@@ -24,6 +24,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   });
   await passo('seções: planos conforme os Termos, perguntas e rodapé legal', async () => {
     for (const n of ['Grátis', 'Individual', 'Empresa']) await p.locator('#planos').getByRole('heading', { name: n, exact: true }).waitFor();
+    for (const t of ['Uma pessoa em cada papel: Administrador, Orçamentista, Gerência e Somente leitura', 'Projetos e acessos ilimitados'])
+      await p.locator('#planos strong', { hasText: t }).waitFor();                                    // itens em negrito
+    if (await p.locator('#planos .lp-checks').nth(2).locator('li').first().innerText() !== 'Projetos e acessos ilimitados') throw new Error('o plano Empresa deveria começar por "Projetos e acessos ilimitados"');
     for (const t of ['R$ 1.490', '1 usuário = 4 pessoas', 'R$ 400', 'R$ 350 por usuário/mês']) await p.locator('#planos').getByText(t).first().waitFor();
     const d = p.locator('#perguntas details').first(); await d.locator('summary').click();
     if (!(await d.evaluate(e => e.open))) throw new Error('a pergunta não abriu');

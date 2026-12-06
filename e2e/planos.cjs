@@ -136,6 +136,14 @@ const sql = q => execSync(`docker exec supabase_db_FCapEx psql -U postgres -tA -
     const l = sql(`select nome || '|' || email || '|' || empresa || '|' || interesse || '|' || usuarios || '|' || (mensagem like '[Pedido feito dentro do sistema]%') from public.contatos_comerciais where email = '${email}'`);
     if (l !== `Alice Teste|${email}|${nomeEmpresa}|empresa|4|true`) throw new Error('pedido gravado: ' + l);
   });
+  await passo('quem assina o plano Empresa não vê "Plano" no menu lateral (e o plano Grátis vê)', async () => {
+    await menu('Plano').waitFor();
+    sql(`update public.empresas set plano = 'empresa' where nome = '${nomeEmpresa}'`);
+    await p.reload(); await p.getByRole('heading', { name: /^Plano · / }).waitFor();
+    await menu('Equipe').waitFor();
+    await p.waitForTimeout(800);
+    if (await menu('Plano').count()) throw new Error('o menu não deveria mostrar "Plano" no plano Empresa');
+  });
   await passo('ao mudar para "Sem limites", a mesma PQ de 45 linhas passa', async () => {
     sql(`update public.empresas set plano = 'ilimitado' where nome = '${nomeEmpresa}'`);
     await p.reload();

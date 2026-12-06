@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Contato } from './Contato';
+import { textoDoItem } from './planos';
 import { DESTAQUES, DIFERENCIAIS, ETAPAS, IMG, NAV, PASSOS, PERFIS, PERGUNTAS, PLANOS } from './conteudo';
 import './landing.css';
 
@@ -128,7 +129,7 @@ export function Landing() {
                   <p className="lp-preco">{pl.preco}{pl.periodo && <small>{pl.periodo}</small>}</p>
                   {pl.detalhe && <p className="lp-plano-det">{pl.detalhe}</p>}
                   {pl.destaque && <p className="lp-plano-sel">{pl.destaque}</p>}
-                  <ul className="lp-checks">{pl.itens.map(t => <li key={t}>{t}</li>)}</ul>
+                  <ul className="lp-checks">{pl.itens.map(t => <li key={textoDoItem(t)}>{typeof t === 'string' ? t : <strong>{t.negrito}</strong>}</li>)}</ul>
                   {pl.id === 'gratis'
                     ? <a className="lp-btn lp-btn-p" href={CRIAR}>Criar conta</a>
                     : <a className="lp-btn lp-btn-s" href="#contato" onClick={() => setInteresse(pl.id)}>Pedir demonstração</a>}
