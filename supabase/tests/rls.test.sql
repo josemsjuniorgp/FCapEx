@@ -55,6 +55,8 @@ select pg_temp.confere((select nome from public.empresas where id = (select v fr
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-00000000000c', 'leitura' from ids where k='A';
 insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-00000000000d', 'orcamentista' from ids where k='A';
+-- (os blocos 1 a 30 testam os papéis da empresa toda: estas pessoas têm acesso total, como quem já estava na equipe; o acesso por projeto tem o bloco 31)
+update public.membros set acesso_total = true where usuario_id in ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000d');
 with x as (insert into public.clientes (empresa_id, nome) select v, 'Cliente A1' from ids where k='A' returning id) insert into ids select 'cliA', id from x;
 reset role;
 
@@ -142,6 +144,9 @@ select pg_temp.confere((select count(*) from public.listar_membros((select v fro
 select pg_temp.deve_falhar(format($q$select public.adicionar_membro(%L, 'ninguem@x', 'leitura')$q$, (select v from ids where k='A')), 'e-mail inexistente');
 select pg_temp.deve_falhar(format($q$delete from public.membros where empresa_id = %L and usuario_id = '00000000-0000-0000-0000-00000000000a'$q$, (select v from ids where k='A')), 'remover o único admin');
 reset role;
+-- (migração 25) convidado em empresa 'ilimitado' começa SEM projetos; os blocos antigos assumem acesso total
+select pg_temp.confere((select not acesso_total from public.membros where usuario_id = '00000000-0000-0000-0000-0000000000ee'), 'convidado novo começa sem acesso total');
+update public.membros set acesso_total = true where usuario_id = '00000000-0000-0000-0000-0000000000ee';
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
 select pg_temp.deve_falhar(format($q$select public.adicionar_membro(%L, 'eve@x', 'admin')$q$, (select v from ids where k='A')), 'orçamentista adicionar membro');
 reset role;
@@ -617,4 +622,182 @@ select pg_temp.confere(public.verifica_vaga_equipe((select v from ids where k='G
 reset role;
 select pg_temp.como('00000000-0000-0000-0000-00000000000e');
 select pg_temp.deve_falhar(format($q$select public.verifica_vaga_equipe(%L, 'x@g', 'leitura')$q$, (select v from ids where k='G')), 'usuário logado chama a verificação interna');
+reset role;
+
+-- 31) Acesso por projeto (plano Empresa): cada pessoa só vê/edita os projetos que o administrador liberou
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000020', 'hugo@h'),    -- administrador da empresa H
+  ('00000000-0000-0000-0000-000000000021', 'rita@h'),    -- orçamentista (empresa), acesso por projeto
+  ('00000000-0000-0000-0000-000000000022', 'tiago@h'),   -- leitura (empresa), acesso por projeto
+  ('00000000-0000-0000-0000-000000000023', 'gabi@h'),    -- gerência (empresa), acesso por projeto
+  ('00000000-0000-0000-0000-000000000024', 'otto@h');    -- orçamentista (empresa) com acesso total
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+insert into ids values ('H', public.criar_empresa('Empresa H'));
+reset role;
+update public.empresas set plano = 'empresa', usuarios_contratados = 10 where id = (select v from ids where k='H');
+
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select pg_temp.confere((select acesso_total from public.membros where usuario_id = '00000000-0000-0000-0000-000000000020'), 'administrador tem acesso total');
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000021', 'orcamentista' from ids where k='H';
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000022', 'leitura' from ids where k='H';
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000023', 'gerencia' from ids where k='H';
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000024', 'orcamentista' from ids where k='H';
+select pg_temp.confere((select count(*) from public.membros where empresa_id = (select v from ids where k='H') and not acesso_total) = 4, 'convidados no plano Empresa começam sem acesso a nenhum projeto');
+-- dois clientes, dois projetos, um Mapa em cada, com itens, estudo, OpEx e cronograma no primeiro
+with c as (insert into public.clientes (empresa_id, nome) select v, 'Cliente H1' from ids where k='H' returning id) insert into ids select 'cH1', id from c;
+with c as (insert into public.clientes (empresa_id, nome) select v, 'Cliente H2' from ids where k='H' returning id) insert into ids select 'cH2', id from c;
+with p as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='H'), (select v from ids where k='cH1'), 'Projeto H1' returning id) insert into ids select 'pH1', id from p;
+with p as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='H'), (select v from ids where k='cH2'), 'Projeto H2' returning id) insert into ids select 'pH2', id from p;
+insert into ids values ('xH1', public.criar_px((select v from ids where k='pH1'), 'Mapa H1', 'PX Padrão v1', array['seq','desc','qtd','preco']));
+insert into ids values ('xH2', public.criar_px((select v from ids where k='pH2'), 'Mapa H2', 'PX Padrão v1', array['seq','desc','qtd','preco']));
+insert into ids select 'rH1', id from public.revisoes where px_id = (select v from ids where k='xH1');
+insert into ids select 'rH2', id from public.revisoes where px_id = (select v from ids where k='xH2');
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, quantidade, preco, pacote, tipo, natureza, moeda)
+  select (select v from ids where k='H'), (select v from ids where k='rH1'), 1, 1, 'Item do H1', 1, 100, 'P1', 'C', 'N', 'BRL';
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, quantidade, preco, pacote, tipo, natureza, moeda)
+  select (select v from ids where k='H'), (select v from ids where k='rH2'), 1, 1, 'Item do H2', 1, 200, 'P1', 'C', 'N', 'BRL';
+with e as (insert into public.estudos (empresa_id, projeto_id, nome, tipo) values ((select v from ids where k='H'), (select v from ids where k='pH1'), 'Estudo H1', 'receita') returning id) insert into ids select 'eH1', id from e;
+insert into public.estudo_linhas (empresa_id, estudo_id, secao, descricao, quantidade, preco) values ((select v from ids where k='H'), (select v from ids where k='eH1'), 'opex', 'Energia', 1, 10);
+with o as (insert into public.opex_orcamentos (empresa_id, projeto_id, nome) values ((select v from ids where k='H'), (select v from ids where k='pH1'), 'OpEx H1') returning id) insert into ids select 'oH1', id from o;
+insert into public.cronograma_itens (empresa_id, projeto_id, nome) values ((select v from ids where k='H'), (select v from ids where k='pH1'), 'Atividade H1');
+insert into public.cronograma_itens (empresa_id, projeto_id, nome) values ((select v from ids where k='H'), (select v from ids where k='pH2'), 'Atividade H2');
+insert into public.carteiras (empresa_id, orcamento) select v, '{"2027": 1}' from ids where k='H';
+select pg_temp.confere((select count(*) from public.projetos) = 2 and (select count(*) from public.clientes) = 2, 'administrador vê todos os projetos e clientes');
+-- só o administrador mexe no acesso; a tabela de acesso não aceita escrita direta
+select pg_temp.deve_falhar(format($q$insert into public.membros_projetos (empresa_id, usuario_id, projeto_id, papel) values (%L, '00000000-0000-0000-0000-000000000021', %L, 'leitura')$q$, (select v from ids where k='H'), (select v from ids where k='pH1')), 'escrever o acesso direto na tabela');
+reset role;
+
+-- Rita (orçamentista, sem projetos liberados): não enxerga nada da empresa, a não ser o que é compartilhado
+select pg_temp.como('00000000-0000-0000-0000-000000000021');
+select pg_temp.confere((select count(*) from public.projetos) = 0, 'sem acesso: não vê projetos');
+select pg_temp.confere((select count(*) from public.clientes) = 0, 'sem acesso: não vê clientes');
+select pg_temp.confere((select count(*) from public.pxs) + (select count(*) from public.revisoes) + (select count(*) from public.itens) = 0, 'sem acesso: não vê Mapas, revisões nem itens');
+select pg_temp.confere((select count(*) from public.estudos) + (select count(*) from public.estudo_linhas) + (select count(*) from public.opex_orcamentos) + (select count(*) from public.cronograma_itens) = 0, 'sem acesso: não vê estudos, OpEx nem cronograma');
+select pg_temp.confere((select count(*) from public.carteiras) = 0, 'sem acesso: não vê a carteira');
+select pg_temp.confere((select count(*) from public.moedas where projeto_id is null) = 3 and (select count(*) from public.modelos) >= 1, 'sem acesso: vê os padrões da empresa (moedas, modelos)');
+select pg_temp.deve_falhar(format($q$select public.criar_px(%L, 'x', 'PX Padrão v1', array['seq'])$q$, (select v from ids where k='pH1')), 'sem acesso: criar Mapa em projeto alheio');
+select pg_temp.deve_falhar(format($q$select public.emitir_revisao(%L, 100)$q$, (select v from ids where k='xH1')), 'sem acesso: emitir revisão de projeto alheio');
+select pg_temp.deve_falhar(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000021', true, '[]')$q$, (select v from ids where k='H')), 'não-administrador define acesso (a si mesma)');
+reset role;
+
+-- Hugo libera P1 como Leitura e P2 como Orçamentista para Rita
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000021', false,
+  format('[{"projeto_id":"%s","papel":"leitura"},{"projeto_id":"%s","papel":"orcamentista"}]', (select v from ids where k='pH1'), (select v from ids where k='pH2'))::jsonb);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000021');
+select pg_temp.confere((select count(*) from public.projetos) = 2 and (select count(*) from public.clientes) = 2, 'com os dois projetos: vê os dois e seus clientes');
+select pg_temp.confere((select count(*) from public.carteiras) = 0, 'restrita não vê a carteira (nem como orçamentista)');
+-- P1 é Leitura: lê, mas não escreve; P2 é Orçamentista: edita
+select pg_temp.confere((select count(*) from public.itens where revisao_id = (select v from ids where k='rH1')) = 1, 'lê itens do projeto de leitura');
+select pg_temp.deve_falhar(format($q$insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao) values (%L, %L, 2, 2, 'x')$q$, (select v from ids where k='H'), (select v from ids where k='rH1')), 'leitura no projeto: inserir item');
+update public.itens set descricao = 'hack' where revisao_id = (select v from ids where k='rH1');
+select pg_temp.confere((select descricao from public.itens where revisao_id = (select v from ids where k='rH1')) = 'Item do H1', 'leitura no projeto: não altera item');
+select pg_temp.deve_falhar(format($q$select public.criar_px(%L, 'x', 'PX Padrão v1', array['seq'])$q$, (select v from ids where k='pH1')), 'leitura no projeto: criar Mapa');
+select pg_temp.deve_falhar(format($q$select public.emitir_revisao(%L, 100)$q$, (select v from ids where k='xH1')), 'leitura no projeto: emitir revisão');
+select pg_temp.deve_falhar(format($q$insert into public.estudos (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='H'), (select v from ids where k='pH1')), 'leitura no projeto: criar estudo');
+select pg_temp.deve_falhar(format($q$insert into public.cronograma_itens (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='H'), (select v from ids where k='pH1')), 'leitura no projeto: criar atividade');
+select pg_temp.deve_falhar(format($q$insert into public.opex_orcamentos (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='H'), (select v from ids where k='pH1')), 'leitura no projeto: criar OpEx');
+select pg_temp.deve_falhar(format($q$insert into public.bdis (empresa_id, projeto_id, nome) values (%L, %L, 'x')$q$, (select v from ids where k='H'), (select v from ids where k='pH1')), 'leitura no projeto: criar BDI do projeto');
+insert into ids values ('xH2b', public.criar_px((select v from ids where k='pH2'), 'Outro Mapa H2', 'PX Padrão v1', array['seq','desc']));
+select pg_temp.confere((select count(*) from public.pxs where projeto_id = (select v from ids where k='pH2')) = 2, 'orçamentista no projeto: cria Mapa');
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao) select (select v from ids where k='H'), (select v from ids where k='rH2'), 2, 2, 'Novo item';
+update public.itens set descricao = 'Alterado' where revisao_id = (select v from ids where k='rH2') and seq = 2;
+select pg_temp.confere((select descricao from public.itens where revisao_id = (select v from ids where k='rH2') and seq = 2) = 'Alterado', 'orçamentista no projeto: edita item');
+select public.emitir_revisao((select v from ids where k='xH2'), 200);
+select pg_temp.confere((select count(*) from public.revisoes where px_id = (select v from ids where k='xH2') and emitida_em is not null) = 1, 'orçamentista no projeto: emite revisão');
+-- copiar parâmetros: lê a origem (P1, só leitura) e grava no destino (P2); o inverso não pode
+select public.copiar_parametros((select v from ids where k='pH2'), (select v from ids where k='pH1'), array['moedas','bdis']);
+select pg_temp.confere(pg_temp.erro_de(format($q$select public.copiar_parametros(%L, %L, array['moedas'])$q$, (select v from ids where k='pH1'), (select v from ids where k='pH2'))) like '%Sem permiss%', 'copiar parâmetros para projeto só de leitura');
+reset role;
+
+-- papel do projeto vale dentro do projeto: Tiago é Leitura na empresa, mas Orçamentista no P1
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000022', false,
+  format('[{"projeto_id":"%s","papel":"orcamentista"}]', (select v from ids where k='pH1'))::jsonb);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000022');
+select pg_temp.confere((select count(*) from public.projetos) = 1 and (select nome from public.projetos) = 'Projeto H1', 'liberado só no P1: não vê o P2');
+select pg_temp.confere((select count(*) from public.clientes) = 1 and (select nome from public.clientes) = 'Cliente H1', 'liberado só no P1: vê só o cliente dele');
+select pg_temp.confere((select count(*) from public.pxs) = 1 and (select count(*) from public.itens) = 1 and (select count(*) from public.estudos) = 1
+  and (select count(*) from public.opex_orcamentos) = 1 and (select count(*) from public.cronograma_itens) = 1, 'liberado só no P1: vê só o conteúdo do P1');
+update public.itens set descricao = 'Tiago editou';
+select pg_temp.confere((select descricao from public.itens) = 'Tiago editou', 'papel do projeto (orçamentista) vale no projeto');
+select pg_temp.deve_falhar(format($q$select public.criar_px(%L, 'x', 'PX Padrão v1', array['seq'])$q$, (select v from ids where k='pH2')), 'sem acesso ao P2: criar Mapa');
+select pg_temp.deve_falhar(format($q$insert into public.clientes (empresa_id, nome) values (%L, 'x')$q$, (select v from ids where k='H')), 'o papel da empresa (leitura) continua valendo para criar cliente');
+select pg_temp.deve_falhar(format($q$insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao) values (%L, %L, 9, 9, 'x')$q$, (select v from ids where k='H'), (select v from ids where k='rH2')), 'sem acesso ao P2: inserir item (mesmo com empresa_id certo)');
+reset role;
+
+-- Gerência restrita: não vê a Carteira; com acesso total passa a ver
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000023', false,
+  format('[{"projeto_id":"%s","papel":"gerencia"}]', (select v from ids where k='pH2'))::jsonb);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000023');
+select pg_temp.confere((select count(*) from public.projetos) = 1, 'gerência restrita vê só o projeto dela');
+select pg_temp.confere((select count(*) from public.carteiras) = 0, 'gerência restrita não vê a carteira');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000023', true, '[]');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000023');
+select pg_temp.confere((select count(*) from public.projetos) = 2 and (select count(*) from public.carteiras) = 1, 'gerência com acesso total vê tudo, inclusive a carteira');
+reset role;
+
+-- Quem cria um projeto ganha acesso a ele (como Orçamentista), mesmo restrito
+select pg_temp.como('00000000-0000-0000-0000-000000000021');
+insert into public.projetos (empresa_id, cliente_id, nome) values ((select v from ids where k='H'), (select v from ids where k='cH2'), 'Projeto da Rita');
+select pg_temp.confere((select count(*) from public.projetos) = 3, 'quem cria o projeto passa a enxergá-lo');
+select pg_temp.confere((select papel::text from public.membros_projetos where projeto_id = (select id from public.projetos where nome = 'Projeto da Rita')) = 'orcamentista', 'criador entra como orçamentista no projeto');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000022');
+select pg_temp.confere((select count(*) from public.projetos where nome = 'Projeto da Rita') = 0, 'o projeto novo não aparece para quem não tem acesso');
+reset role;
+
+-- Retirar o acesso esconde o projeto, mas nada é apagado
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000021', false, '[]');
+select pg_temp.confere((select count(*) from public.projetos) = 3 and (select count(*) from public.itens) >= 2, 'administrador continua vendo tudo');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000021');
+select pg_temp.confere((select count(*) from public.projetos) + (select count(*) from public.pxs) + (select count(*) from public.itens) + (select count(*) from public.clientes) = 0, 'sem projetos de novo: não vê nada');
+reset role;
+
+-- Acesso total (como era antes desta regra)
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000024', true, '[]');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000024');
+select pg_temp.confere((select count(*) from public.projetos) = 3 and (select count(*) from public.clientes) = 2, 'acesso total: vê todos os projetos');
+select pg_temp.confere((select count(*) from public.carteiras) = 0, 'orçamentista com acesso total continua sem a carteira');
+reset role;
+
+-- Validações da função de administração
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select pg_temp.deve_falhar(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000020', false, '[]')$q$, (select v from ids where k='H')), 'definir acesso do administrador');
+select pg_temp.deve_falhar(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-00000000000c', false, '[]')$q$, (select v from ids where k='H')), 'definir acesso de quem não é da empresa');
+select pg_temp.deve_falhar(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000021', false, '[{"projeto_id":"%s","papel":"leitura"}]')$q$, (select v from ids where k='H'), (select v from ids where k='projA')), 'liberar projeto de outra empresa');
+select pg_temp.deve_falhar(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000021', false, '[{"projeto_id":"%s","papel":"admin"}]')$q$, (select v from ids where k='H'), (select v from ids where k='pH1')), 'papel Administrador dentro do projeto');
+reset role;
+-- amarração entre empresas no próprio banco: projeto de outra empresa não entra na lista
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros_projetos (empresa_id, usuario_id, projeto_id, papel) values (%L, '00000000-0000-0000-0000-000000000021', %L, 'leitura')$q$, (select v from ids where k='H'), (select v from ids where k='projA'))) is not null, 'amarração: projeto de outra empresa');
+-- virar administrador libera tudo; mudar para outro papel não tira o acesso
+update public.membros set papel = 'admin' where usuario_id = '00000000-0000-0000-0000-000000000021';
+select pg_temp.confere((select acesso_total from public.membros where usuario_id = '00000000-0000-0000-0000-000000000021'), 'promovido a administrador: acesso total');
+update public.membros set papel = 'orcamentista', acesso_total = false where usuario_id = '00000000-0000-0000-0000-000000000021';
+-- listar_membros informa o acesso
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select pg_temp.confere((select acesso_total from public.listar_membros((select v from ids where k='H')) where email = 'otto@h'), 'listar_membros informa o acesso total');
+select pg_temp.confere((select not acesso_total from public.listar_membros((select v from ids where k='H')) where email = 'rita@h'), 'listar_membros informa o acesso restrito');
+reset role;
+
+-- Planos sem acesso por projeto (Grátis/Individual): a equipe toda vê tudo e restringir é barrado
+update public.empresas set plano = 'individual' where id = (select v from ids where k='H');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000025', 'ivo@h');
+delete from public.membros where usuario_id in ('00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024', '00000000-0000-0000-0000-000000000021');
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000025', 'leitura' from ids where k='H';
+select pg_temp.confere((select acesso_total from public.membros where usuario_id = '00000000-0000-0000-0000-000000000025'), 'Individual: convidado entra com acesso total');
+select pg_temp.como('00000000-0000-0000-0000-000000000020');
+select pg_temp.confere(pg_temp.erro_de(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000025', false, '[]')$q$, (select v from ids where k='H'))) like 'LIMITE_PLANO:%', 'Individual: restringir por projeto é barrado');
+select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000025', true, '[]');
 reset role;

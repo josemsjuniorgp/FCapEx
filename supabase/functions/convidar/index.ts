@@ -85,5 +85,6 @@ Deno.serve(async req => {
     if (msg.includes('LIMITE_PLANO:')) return resposta(403, { erro: msg.replace(/^.*?LIMITE_PLANO:\s*/s, '') });
     return resposta(500, { erro: `Não foi possível adicionar à equipe: ${JSON.stringify(ins.corpo)}` });
   }
-  return resposta(200, { situacao });
+  // devolve quem entrou: a tela usa para definir em seguida o acesso por projeto (quem entra começa sem projetos no plano Empresa)
+  return resposta(200, { situacao, usuario_id: usuarioId });
 });
