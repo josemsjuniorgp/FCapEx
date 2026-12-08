@@ -9,7 +9,7 @@ import {
 } from '../dados/api';
 
 export function Projetos() {
-  const { empresa, podeEditar, ehAdmin, recarregarParametros, plano, recarregarPlano } = useSessao();
+  const { empresa, podeEditar, podeEditarProjeto, ehAdmin, recarregarEmpresas, recarregarParametros, plano, recarregarPlano } = useSessao();
   const semProjeto = motivoSemProjeto(plano);
   const acao = useAcao();
   const ir = useNavigate();
@@ -45,6 +45,7 @@ export function Projetos() {
     if (!empresa || !cliente || !novoProjeto?.trim()) return;
     if (await acao(() => criarProjeto(empresa.id, cliente, novoProjeto, novaFase, novaClasse), 'Projeto criado.')) {
       setNovoProjeto(null); setNovaFase(''); setNovaClasse(null); carregar();
+      await recarregarEmpresas();     // quem tem acesso restrito ganha acesso ao projeto que criou
       await recarregarParametros();   // o projeto novo já nasce com a cópia dos padrões da empresa
       recarregarPlano();
     }
@@ -131,7 +132,7 @@ export function Projetos() {
                   ? <Confirmar msg={<>Excluir o projeto <b>{p.nome}</b>, os {plural(nMapas, 'Mapa', 'Mapas')} e os {plural(nEst, 'estudo', 'estudos')} dele?</>} sim="Excluir projeto"
                       onNao={() => setPerguntar(null)} onSim={() => apagar(() => excluirProjeto(p.id), 'Projeto excluído.')} />
                   : <div className="row"><span className="spacer" />
-                      {podeEditar && <button className="btn small danger" onClick={() => setPerguntar('p:' + p.id)}>Excluir projeto</button>}
+                      {podeEditarProjeto(p.id) && <button className="btn small danger" onClick={() => setPerguntar('p:' + p.id)}>Excluir projeto</button>}
                       <button className="btn small primary" onClick={() => ir(`/projeto/${p.id}`)}>Abrir projeto</button></div>}
               </article>
             );

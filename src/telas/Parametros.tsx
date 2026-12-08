@@ -8,9 +8,9 @@ import { Confirmar } from '../app/ui';
 
 /** Parâmetros de cálculo da empresa: câmbio, tributos e fretes. */
 export function Parametros({ projetoId = null }: { projetoId?: string | null }) {
-  const { empresa, parametrosDe, podeEditar, ehAdmin: admin, recarregarParametros } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, ehAdmin: admin, recarregarParametros } = useSessao();
   const par = parametrosDe(projetoId), parametros = par?.p ?? null, moedas = par?.moedas ?? [];
-  const ehAdmin = projetoId ? podeEditar : admin;
+  const ehAdmin = projetoId ? podeEditarProjeto(projetoId) : admin;
   const acao = useAcao();
   const [nova, setNova] = useState({ codigo: '', nome: '', simbolo: '', cambio: '' });
   if (!empresa || !parametros) return <p className="note">Carregando…</p>;
@@ -77,9 +77,9 @@ const novoTributo = (): Omit<Tributo, 'id'> => ({ nome: '', aliquota: 0, forneci
 
 /** Tributos da empresa: nome, alíquota e onde se aplicam. Personalizados entram no cálculo igual aos padrões. */
 function Tributos({ projetoId }: { projetoId: string | null }) {
-  const { empresa, parametrosDe, podeEditar, ehAdmin: admin, recarregarParametros } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, ehAdmin: admin, recarregarParametros } = useSessao();
   const parametros = parametrosDe(projetoId)?.p ?? null;
-  const ehAdmin = projetoId ? podeEditar : admin;
+  const ehAdmin = projetoId ? podeEditarProjeto(projetoId) : admin;
   const acao = useAcao();
   const [novo, setNovo] = useState(novoTributo());
   const [aliqNovo, setAliqNovo] = useState('');
@@ -146,9 +146,9 @@ const CRITERIOS: [Frete['criterio'], string][] = [['valor', 'Valor por linha'], 
 
 /** Fretes nacionais ou internacionais: nome, UF/país, critério (valor por linha ou % do líquido) e moeda. */
 function Fretes({ tipo, projetoId }: { tipo: Frete['tipo']; projetoId: string | null }) {
-  const { empresa, parametrosDe, podeEditar, ehAdmin: admin, recarregarParametros } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, ehAdmin: admin, recarregarParametros } = useSessao();
   const par = parametrosDe(projetoId), parametros = par?.p ?? null, moedas = par?.moedas ?? [];
-  const ehAdmin = projetoId ? podeEditar : admin;
+  const ehAdmin = projetoId ? podeEditarProjeto(projetoId) : admin;
   const acao = useAcao();
   const nac = tipo === 'nacional';
   const vazio = { nome: '', local: nac ? 'SP' : '', criterio: 'valor' as Frete['criterio'], valor: '', moeda: nac ? 'BRL' : 'USD' };

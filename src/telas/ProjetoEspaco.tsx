@@ -35,7 +35,8 @@ const ABAS: [AbaProjeto, string][] = [['visao', 'Visão geral'], ['capex', 'CapE
 export function ProjetoEspaco() {
   const { id = '', aba: abaUrl } = useParams();
   const aba = (ABAS.some(([k]) => k === abaUrl) ? abaUrl : 'visao') as AbaProjeto;
-  const { empresa, podeEditar, parametrosDe, recarregarParametros } = useSessao();
+  const { empresa, podeEditarProjeto, parametrosDe, recarregarParametros } = useSessao();
+  const podeEditar = podeEditarProjeto(id);   // papel DESTE projeto (quem tem acesso restrito pode ser leitura num e orçamentista noutro)
   const ir = useNavigate();
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [projetos, setProjetos] = useState<Projeto[]>([]);

@@ -14,7 +14,7 @@ const GRUPOS = [...new Set(COLUNAS.map(c => c.g))];
 export function NovaPx({ projetos, pxs, projetoInicial, onFechar, onCriada }: {
   projetos: Projeto[]; pxs: Px[]; projetoInicial?: string; onFechar: () => void; onCriada: (id: string) => void;
 }) {
-  const { empresa, podeEditar } = useSessao();
+  const { empresa, podeEditarProjeto } = useSessao();
   const acao = useAcao();
   const avisar = useAviso();
   const [modelos, setModelos] = useState<Modelo[]>([]);
@@ -67,7 +67,7 @@ export function NovaPx({ projetos, pxs, projetoInicial, onFechar, onCriada }: {
     if (okk) onCriada(id);
   }
 
-  if (!podeEditar) return null;
+  if (!projetos.some(p => podeEditarProjeto(p.id))) return null;
   const opt = (chave: string, ativo: boolean, onEscolher: () => void, titulo: string, desc: ReactNode) => (
     <label className="mopt" key={chave}>
       <input type="radio" name="modelo" checked={ativo} onChange={onEscolher} />

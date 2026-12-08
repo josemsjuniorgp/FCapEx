@@ -48,7 +48,8 @@ Em uma frase:
 
    ![Formulário de convite](img/03-02-convidar.png)
 
-4. Clique em **Convidar**.
+4. Nos planos **Empresa** e **Sem limites**, aparece abaixo o quadro **Projetos que esta pessoa poderá acessar**: escolha agora os projetos dela, como na seção 3 (ou marque **Todos os projetos**). Se não marcar nenhum, a pessoa entra na empresa mas **não vê projeto algum** até você liberar.
+5. Clique em **Convidar**.
 
 O que acontece depende de a pessoa já ter conta no FCapEx:
 
@@ -76,14 +77,39 @@ Enquanto a pessoa convidada **não entra pela primeira vez**, ela aparece na lis
 
 ---
 
-## 3. Mudar o papel de alguém
+## 3. Acesso por projeto (planos Empresa e Sem limites)
+
+Nestes planos você decide **quais projetos** cada pessoa enxerga e **com qual papel em cada um**. Isso serve para equipes ou parceiros que **não podem ver os outros projetos** da empresa. Exemplo: a Rita é **Orçamentista** no Projeto Um e não vê o Projeto Dois; o Tiago é **Somente leitura** no Projeto Um e **Orçamentista** no Projeto Dois.
+
+**Como funciona**
+
+- O **papel da empresa** (seção 1) continua valendo para o que é da empresa toda: Biblioteca, modelos e criar projetos. Dentro de cada projeto vale o **papel que você definiu para aquele projeto**.
+- O **Administrador** sempre vê tudo.
+- Quem **já estava na equipe** antes desta regra continua com **Todos os projetos**: nada mudou para essas pessoas.
+- Quem entra **agora** começa **sem nenhum projeto**, até você liberar. É o jeito seguro: ninguém vê dados por esquecimento.
+- Quem tem acesso restrito vê **só os clientes dos seus projetos** e **não vê a Carteira de Investimentos** (ela reúne todos os projetos). A **Biblioteca** e os **Padrões da empresa** são de toda a equipe.
+- Quando alguém com acesso restrito **cria um projeto**, ele já entra no acesso dela como Orçamentista.
+- **Tirar o acesso não apaga nada**: o projeto só deixa de aparecer para aquela pessoa.
+
+**Como liberar ou mudar**
+
+1. Em **Equipe**, na linha da pessoa, a coluna **Projetos** mostra *Todos os projetos*, *Nenhum projeto* ou *N projetos*.
+2. Clique em **Gerenciar acesso**.
+3. Escolha **Todos os projetos** ou **Só os projetos escolhidos**. Nesta segunda opção, defina o papel em cada projeto: **Orçamentista (edita)**, **Gerência (consulta)**, **Somente leitura** ou **Sem acesso**.
+4. Clique em **Salvar acesso**. A pessoa vê a mudança ao recarregar a página.
+
+Nos planos **Grátis** e **Individual** não há acesso por projeto: toda a equipe vê todos os projetos.
+
+---
+
+## 4. Mudar o papel de alguém
 
 1. Na lista da **Equipe**, na linha da pessoa, abra a lista da coluna **Papel**.
 2. Escolha o novo papel. O sistema grava na hora e avisa *"Papel alterado."*
 
 A mudança vale na hora para os dados. A tela da pessoa se ajusta quando ela **recarregar a página** ou entrar de novo.
 
-## 4. Remover alguém
+## 5. Remover alguém
 
 1. Na linha da pessoa, clique em **Remover**.
 2. Confirme em **Remover**. O sistema avisa *"Membro removido."*
@@ -94,7 +120,7 @@ A pessoa **perde o acesso à empresa** na hora. A **conta dela continua existind
 
 ---
 
-## 5. Pessoas que participam de mais de uma empresa
+## 6. Pessoas que participam de mais de uma empresa
 
 A mesma conta pode estar em várias empresas, **com papel diferente em cada uma** (por exemplo, Administrador na sua empresa e Somente leitura na de um cliente). Depois de entrar, use **Trocar empresa** no cartão da conta para alternar. O papel mostrado no cartão é o da empresa em que você está.
 
@@ -127,6 +153,7 @@ Quando a empresa chega ao limite, o botão **Convidar** fica desabilitado e um a
 | *"Limite de e-mails por hora atingido…"* | Muitos convites em pouco tempo | Espere e tente de novo mais tarde |
 | *"A empresa precisa ter pelo menos um administrador"* | Você tentou remover ou rebaixar o último Administrador | Torne outra pessoa Administradora antes |
 | A pessoa não vê o item **Carteira de Investimentos** | O papel dela é Orçamentista ou Somente leitura | É o esperado. Para dar acesso, troque para **Gerência** (só consulta) ou **Administrador** |
+| A pessoa entrou mas **não vê projeto nenhum** | No plano Empresa, quem entra começa sem projetos | Em **Equipe → Gerenciar acesso**, libere os projetos dela |
 | A pessoa mudou de papel mas a tela não mudou | A tela ainda está com o papel antigo | Peça para ela recarregar a página (F5) |
 
 ## Veja também

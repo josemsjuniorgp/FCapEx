@@ -52,9 +52,9 @@ function paraBdi(r: Rascunho): { bdi?: Omit<Bdi, 'id'>; erro?: string } {
 
 /** Página BDI: cadastro dos BDIs da empresa (composição e BDI final). */
 export function PaginaBdi({ projetoId = null }: { projetoId?: string | null }) {
-  const { empresa, parametrosDe, podeEditar: pode, ehAdmin, recarregarParametros } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, ehAdmin, recarregarParametros } = useSessao();
   const parametros = parametrosDe(projetoId)?.p ?? null;
-  const podeEditar = projetoId ? pode : ehAdmin;
+  const podeEditar = projetoId ? podeEditarProjeto(projetoId) : ehAdmin;
   const acao = useAcao();
   const [novo, setNovo] = useState<Rascunho | null>(null);
   const [uso, setUso] = useState<Record<string, number>>({});

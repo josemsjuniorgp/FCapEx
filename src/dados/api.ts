@@ -13,7 +13,13 @@ export const NOME_PAPEL: Record<Papel, string> = {
   admin: 'Administrador', orcamentista: 'Orçamentista', gerencia: 'Gerência', leitura: 'Somente leitura',
 };
 
-export interface Empresa { id: string; nome: string; papel: Papel }
+export interface Empresa {
+  id: string; nome: string; papel: Papel;
+  /** vê todos os projetos com o papel da empresa (sempre verdadeiro para o administrador) */
+  acessoTotal: boolean;
+  /** projeto → papel nele (vale quando o acesso não é total) */
+  projetos: Record<string, Papel>;
+}
 export interface Cliente { id: string; nome: string }
 export interface Projeto { id: string; cliente_id: string; nome: string; fase: string; classe: number | null; data_partida: string }
 export interface Modelo { id: string; empresa_id: string | null; nome: string; colunas: string[] }
@@ -54,21 +60,34 @@ export function traduzErro(msg: string): string {
 // ------------------------------------------------------------------ empresas e equipe
 export async function minhasEmpresas(): Promise<Empresa[]> {
   const { data: u } = await supabase.auth.getUser();
-  const rows = ok(await supabase.from('membros').select('papel, empresas(id, nome)').eq('usuario_id', u.user?.id ?? ''));
-  return (rows as unknown as { papel: Papel; empresas: { id: string; nome: string } }[])
-    .map(r => ({ id: r.empresas.id, nome: r.empresas.nome, papel: r.papel }))
+  const uid = u.user?.id ?? '';
+  const rows = ok(await supabase.from('membros').select('papel, acesso_total, empresas(id, nome)').eq('usuario_id', uid));
+  const meus = ok(await supabase.from('membros_projetos').select('empresa_id, projeto_id, papel').eq('usuario_id', uid)) as
+    { empresa_id: string; projeto_id: string; papel: Papel }[];
+  return (rows as unknown as { papel: Papel; acesso_total: boolean; empresas: { id: string; nome: string } }[])
+    .map(r => ({
+      id: r.empresas.id, nome: r.empresas.nome, papel: r.papel, acessoTotal: r.papel === 'admin' || r.acesso_total,
+      projetos: Object.fromEntries(meus.filter(m => m.empresa_id === r.empresas.id).map(m => [m.projeto_id, m.papel])) as Record<string, Papel>,
+    }))
     .sort((a, b) => a.nome.localeCompare(b.nome));
 }
 /** Plano atual da empresa e o que já foi usado (para avisar antes de bater no limite). */
 export const lerPlano = async (emp: string) => ok(await supabase.rpc('situacao_plano', { emp })) as SituacaoPlano;
 export const criarEmpresa = async (nome: string) => ok(await supabase.rpc('criar_empresa', { nome })) as string;
 
-export interface Membro { usuario_id: string; email: string; papel: Papel; pendente: boolean }
+export interface Membro { usuario_id: string; email: string; papel: Papel; pendente: boolean; acesso_total: boolean }
+/** Projetos liberados por pessoa (só o administrador enxerga a lista toda). */
+export interface AcessoProjeto { usuario_id: string; projeto_id: string; papel: Papel }
+export const listarAcessos = async (emp: string) =>
+  ok(await supabase.from('membros_projetos').select('usuario_id, projeto_id, papel').eq('empresa_id', emp)) as AcessoProjeto[];
+/** Define se a pessoa vê todos os projetos ou só os da lista (e o papel em cada um). Só o administrador. */
+export const definirAcessoEquipe = async (emp: string, usuario: string, total: boolean, projetos: { projeto_id: string; papel: Papel }[]) =>
+  ok(await supabase.rpc('definir_acesso_equipe', { emp, usuario, total, projetos }));
 export const listarMembros = async (emp: string) => ok(await supabase.rpc('listar_membros', { emp })) as Membro[];
 export const adicionarMembro = async (emp: string, email: string, papel: Papel) =>
   ok(await supabase.rpc('adicionar_membro', { emp, email_usuario: email, novo_papel: papel }));
 /** Convida por e-mail (função de servidor). Conta ativa entra direto; nova recebe o e-mail de convite. */
-export async function convidarMembro(emp: string, email: string, papel: Papel): Promise<'adicionado' | 'convidado'> {
+export async function convidarMembro(emp: string, email: string, papel: Papel): Promise<{ situacao: 'adicionado' | 'convidado'; usuario_id: string }> {
   const { data, error } = await supabase.functions.invoke('convidar', {
     body: { empresa_id: emp, email, papel, redirect: window.location.origin },
   });
@@ -77,7 +96,7 @@ export async function convidarMembro(emp: string, email: string, papel: Papel): 
     try { const corpo = await (error as { context?: Response }).context?.json(); if (corpo?.erro) msg = corpo.erro; } catch { /* sem corpo */ }
     throw new Error(traduzErro(msg));
   }
-  return (data as { situacao: 'adicionado' | 'convidado' }).situacao;
+  return data as { situacao: 'adicionado' | 'convidado'; usuario_id: string };
 }
 export interface PedidoContato { nome: string; email: string; empresa: string; telefone: string; interesse: string; usuarios: string; mensagem: string; privacidade: boolean; site: string }
 /** Pedido de contato/demonstração da página inicial (visitante sem login). Quem recebe é definido no servidor. */

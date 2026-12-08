@@ -27,13 +27,14 @@ const ROT_CHECK = { OK: 'OK', INCOMPLETO: 'Incompleto', ERRO: 'Erro de classific
 
 export function EditorPx() {
   const { id = '' } = useParams();
-  const { empresa, parametrosDe, podeEditar, plano } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, plano } = useSessao();
   const acao = useAcao();
   const avisar = useAviso();
   const ir = useNavigate();
   const [sp, setSp] = useSearchParams();
   const revN = revisaoDaUrl(sp.get('rev'));                  // ?rev=N abre a revisão emitida N, somente leitura
   const [px, setPx] = useState<Px | null>(null);
+  const podeEditar = podeEditarProjeto(px?.projeto_id);   // papel no projeto deste Mapa
   // parâmetros (moedas, tributos, fretes, BDIs) do PROJETO desta PX
   const par = px ? parametrosDe(px.projeto_id) : null;
   const parametrosBase = par?.p ?? null;
@@ -752,6 +753,7 @@ function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, onSalvo, onComp
   onSalvo: () => void; onComparar: (i: number) => void; vista: number | null; onAbrir: (i: number | null) => void; onExcluir: () => void;
 }) {
   const acao = useAcao();
+  const { podeEditarProjeto } = useSessao();
   const [nome, setNome] = useState(px.nome);
   const [codigo, setCodigo] = useState(px.codigo);
   const [obs, setObs] = useState(px.observacoes);
@@ -767,7 +769,7 @@ function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, onSalvo, onComp
       <label className="fld">Nome<input className="in" value={nome} disabled={!podeEditar} onChange={e => setNome(e.target.value)} /></label>
       <label className="fld">Projeto
         <select value={proj} disabled={!podeEditar} onChange={e => setProj(e.target.value)}>
-          {projetos.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          {projetos.filter(p => p.id === px.projeto_id || podeEditarProjeto(p.id)).map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
       </label>
       <label className="fld">Modelo<input className="in" value={`${px.modelo_nome} (${px.colunas.length} colunas)`} disabled /></label>

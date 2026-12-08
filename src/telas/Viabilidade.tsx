@@ -11,7 +11,8 @@ import { entradaCompleta, resumoDoCronograma, totaisDosMapas } from './estudoDad
 
 /** Página Viabilidade: estudos de todos os projetos (VPL, TIR, payback) e criação de um estudo novo. */
 export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
-  const { empresa, parametrosDe, podeEditar } = useSessao();
+  const { empresa, parametrosDe, podeEditarAlgum, podeEditarProjeto } = useSessao();
+  const podeCriar = projetoId ? podeEditarProjeto(projetoId) : podeEditarAlgum;
   const ir = useNavigate();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
@@ -19,6 +20,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
   const [estudos, setEstudos] = useState<Estudo[]>([]);
   const [res, setRes] = useState<Record<string, ResultadoEstudo>>({});
   const [novo, setNovo] = useState(false);
+  const projetosEditaveis = useMemo(() => projetos.filter(p => podeEditarProjeto(p.id)), [projetos, podeEditarProjeto]);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
@@ -53,15 +55,15 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
   return (
     <div className="stack pag-padrao" style={{ maxWidth: 1180 }}>
       <div className="row">{projetoId ? <h2 style={{ margin: 0 }}>Estudos de Modelo de Negócio deste projeto</h2> : <h1>Modelo de Negócio</h1>}<span className="spacer" />
-        {podeEditar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!projetos.length}
-          title={projetos.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}</div>
+        {podeCriar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!projetosEditaveis.length}
+          title={projetosEditaveis.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}</div>
       <p className="note" style={{ maxWidth: 860 }}>
         Do orçamento à decisão de investimento: cada estudo junta o <b>CapEx</b> (dos Mapas de Preços do projeto), o <b>OpEx</b> detalhado e as
         <b> receitas</b> ou <b>economias</b>, e calcula o fluxo de caixa, <b>VPL</b>, <b>TIR</b>, <b>payback</b> e o custo do ciclo de vida. Crie mais de um estudo
         por projeto para comparar alternativas.
       </p>
       {carregando && <p className="note">Carregando…</p>}
-      {!carregando && !grupos.length && <Vazio>Nenhum estudo ainda. {podeEditar ? 'Use "Novo estudo" para começar.' : ''}</Vazio>}
+      {!carregando && !grupos.length && <Vazio>Nenhum estudo ainda. {podeCriar ? 'Use "Novo estudo" para começar.' : ''}</Vazio>}
       {grupos.map(({ c, projs }) => (
         <section key={c.id} className="card estudo-bloco">
           <h3>{c.nome}</h3>
@@ -91,7 +93,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
           ))}
         </section>
       ))}
-      {novo && <NovoEstudo clientes={clientes} projetos={projetos} pxs={pxs} projetoInicial={projetoId} onFechar={() => setNovo(false)} onCriado={id => ir(`/estudo/${id}`)} />}
+      {novo && <NovoEstudo clientes={clientes} projetos={projetosEditaveis} pxs={pxs} projetoInicial={projetoId} onFechar={() => setNovo(false)} onCriado={id => ir(`/estudo/${id}`)} />}
     </div>
   );
 }

@@ -30,7 +30,7 @@ const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefi
 /** Tela de um Estudo de Viabilidade: premissas, CapEx, OpEx, Receitas/Economias, Resultados, Risco e Relatório. */
 export function Estudo() {
   const { id = '' } = useParams();
-  const { empresa, parametrosDe, podeEditar, veCarteira } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, veCarteira } = useSessao();
   const acao = useAcao();
   const ir = useNavigate();
   const [estudo, setEstudo] = useState<EstudoDb | null>(null);
@@ -108,7 +108,7 @@ export function Estudo() {
 
   if (erro) return <div className="banner">Não foi possível abrir o estudo: {erro}</div>;
   if (!estudo || !entrada || !r || !parametros) return <p className="note">Carregando…</p>;
-  const editavel = podeEditar;
+  const editavel = podeEditarProjeto(estudo.projeto_id);
   const secaoReceita: Secao = estudo.tipo === 'economia' ? 'economia' : 'receita';
 
   // --------------------------------------------------------------- gravação

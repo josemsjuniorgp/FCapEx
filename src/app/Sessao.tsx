@@ -4,6 +4,7 @@ import { supabase, tipoLinkInicial } from '../dados/supabase';
 import { carregarTodosParametros, ESCOPO_MODELO, lerPlano, minhasEmpresas, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
 import type { SituacaoPlano } from '../dominio/planos';
 import type { Parametros } from '../dominio/tipos';
+import { ehRestrito, papelNoProjeto as papelDe, podeEditarAlgumProjeto, podeEditarNoProjeto, veCarteira as veCarteiraDe, type AcessoMembro, type PapelAcesso } from '../dominio/acesso';
 
 interface Ctx {
   sessao: Session | null;
@@ -21,9 +22,18 @@ interface Ctx {
   /** plano da empresa e o uso (null enquanto carrega); recarregue depois de criar projeto, convidar ou importar linhas */
   plano: SituacaoPlano | null;
   recarregarPlano: () => Promise<void>;
+  /** papel DA EMPRESA: biblioteca, modelos, criar projetos. Dentro de um projeto use podeEditarProjeto. */
   podeEditar: boolean;
   ehAdmin: boolean;
-  /** vê o painel Carteira de Investimentos: Administrador e Gerência (os outros papéis nem o enxergam) */
+  /** tem acesso só a alguns projetos (plano Empresa)? */
+  restrito: boolean;
+  /** papel da pessoa dentro do projeto; nulo = sem acesso */
+  papelNoProjeto: (projetoId: string | null | undefined) => PapelAcesso | null;
+  /** edita ESTE projeto (Mapas, estudos, OpEx, cronograma, parâmetros do projeto) */
+  podeEditarProjeto: (projetoId: string | null | undefined) => boolean;
+  /** edita ao menos um projeto (para oferecer "Novo estudo" etc.) */
+  podeEditarAlgum: boolean;
+  /** vê o painel Carteira de Investimentos: Administrador e Gerência com acesso a todos os projetos */
   veCarteira: boolean;
   sair: () => Promise<void>;
   /** chegou por link de convite ou de recuperação: precisa escolher a senha */
@@ -80,6 +90,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, [empresa?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setPlano(null); recarregarPlano(); }, [recarregarPlano]);
 
+  const acesso: AcessoMembro | null = empresa ? { papel: empresa.papel, acessoTotal: empresa.acessoTotal, projetos: empresa.projetos } : null;
+  const papelNoProjeto = useCallback((id: string | null | undefined) => (acesso && id ? papelDe(acesso, id) : null),
+    [empresa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const podeEditarProjeto = useCallback((id: string | null | undefined) => !!acesso && !!id && podeEditarNoProjeto(acesso, id),
+    [empresa]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const parametrosDe = useCallback((id: string | null | undefined) => (todos ? todos[id ?? ESCOPO_MODELO] ?? null : null), [todos]);
 
   const escolherEmpresa = (id: string | null) => {
@@ -98,7 +114,10 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       plano, recarregarPlano,
       podeEditar: empresa?.papel === 'admin' || empresa?.papel === 'orcamentista',
       ehAdmin: empresa?.papel === 'admin',
-      veCarteira: empresa?.papel === 'admin' || empresa?.papel === 'gerencia',
+      restrito: !!acesso && ehRestrito(acesso),
+      papelNoProjeto, podeEditarProjeto,
+      podeEditarAlgum: !!acesso && podeEditarAlgumProjeto(acesso),
+      veCarteira: !!acesso && veCarteiraDe(acesso),
       sair,
       definirSenha,
       senhaDefinida: () => setDefinirSenha(null),

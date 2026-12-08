@@ -45,6 +45,7 @@ const SENHA = 'senha-papeis-1';
     await passo(`administrador adiciona ${n} como ${rotulo}`, async () => {
       await p.getByPlaceholder('e-mail da pessoa').fill(email(n));
       await p.locator('.card.row select').selectOption({ label: rotulo });
+      await p.getByRole('radio', { name: /Todos os projetos/ }).check();   // este roteiro testa os papéis da empresa; o acesso por projeto tem o roteiro "acesso"
       await p.getByRole('button', { name: 'Convidar' }).click();
       await p.getByText(`${email(n)} já tinha conta e entrou na equipe.`).waitFor();
     });
