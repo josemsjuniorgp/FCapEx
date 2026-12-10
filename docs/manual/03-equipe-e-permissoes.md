@@ -49,6 +49,9 @@ Em uma frase:
    ![Formulário de convite](img/03-02-convidar.png)
 
 4. Nos planos **Empresa** e **Sem limites**, aparece abaixo o quadro **Projetos que esta pessoa poderá acessar**: escolha agora os projetos dela, como na seção 3 (ou marque **Todos os projetos**). Se não marcar nenhum, a pessoa entra na empresa mas **não vê projeto algum** até você liberar.
+
+   ![Quadro de projetos no convite](img/03-04-acesso-no-convite.png)
+
 5. Clique em **Convidar**.
 
 O que acontece depende de a pessoa já ter conta no FCapEx:
@@ -94,8 +97,14 @@ Nestes planos você decide **quais projetos** cada pessoa enxerga e **com qual p
 **Como liberar ou mudar**
 
 1. Em **Equipe**, na linha da pessoa, a coluna **Projetos** mostra *Todos os projetos*, *Nenhum projeto* ou *N projetos*.
+
+   ![Equipe com a coluna Projetos](img/03-05-equipe-com-acesso.png)
+
 2. Clique em **Gerenciar acesso**.
 3. Escolha **Todos os projetos** ou **Só os projetos escolhidos**. Nesta segunda opção, defina o papel em cada projeto: **Orçamentista (edita)**, **Gerência (consulta)**, **Somente leitura** ou **Sem acesso**.
+
+   ![Janela Gerenciar acesso](img/03-06-gerenciar-acesso.png)
+
 4. Clique em **Salvar acesso**. A pessoa vê a mudança ao recarregar a página.
 
 Nos planos **Grátis** e **Individual** não há acesso por projeto: toda a equipe vê todos os projetos.

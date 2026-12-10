@@ -1027,6 +1027,38 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     if (abas !== 'Resumo|Premissas|CapEx|OpEx|Receitas|Fluxo de caixa|Sensibilidade') throw new Error('abas do estudo: ' + abas);
   });
 
+  // ---- Capítulo 3 (complemento) — Acesso por projeto: precisa de dois projetos, por isso vem depois dos capítulos que os criam
+  const convidada = `ana.${Date.now()}@exemplo.com.br`, EX3 = 'ana.lima@exemplo.com.br';
+  const limpa3 = () => limpa2().then(() => p.evaluate(([r, ex]) => {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) if (n.nodeValue.includes(r)) n.nodeValue = n.nodeValue.split(r).join(ex);
+    document.querySelectorAll('input').forEach(i => { if (i.value === r) i.value = ex; });
+  }, [convidada, EX3]));
+  await passo('acesso por projeto (cap. 3): um segundo projeto para escolher', async () => {
+    await irMenu('Projetos');
+    await p.getByRole('button', { name: /Siderúrgica Exemplo/ }).first().click();
+    await p.getByRole('button', { name: 'Novo projeto' }).click();
+    await p.getByPlaceholder('Nome do projeto').fill('Moinho de Bolas');
+    await p.getByRole('button', { name: 'Criar projeto' }).click();
+    await p.getByRole('heading', { name: 'Moinho de Bolas' }).waitFor();
+  });
+  await passo('acesso por projeto (cap. 3): convite escolhendo o projeto e o papel', async () => {
+    await irMenu('Equipe'); await p.getByText('Projetos que esta pessoa poderá acessar').waitFor();
+    await p.getByPlaceholder('e-mail da pessoa').fill(convidada);
+    await p.locator('.card.row select').selectOption({ label: 'Somente leitura' });
+    await p.getByLabel('Papel em Planta de Britagem').selectOption('orcamentista');
+    await limpa3(); await p.waitForTimeout(300);
+    await foto(p.locator('div.card', { has: p.getByText('Projetos que esta pessoa poderá acessar', { exact: true }) }).first(), '03-04-acesso-no-convite.png');
+    await p.getByRole('button', { name: 'Convidar' }).click();
+    await p.getByText('convite pendente').nth(1).waitFor(); await p.waitForTimeout(600);
+    await limpa3(); await foto(p.locator('div.card', { has: p.locator('table.t') }).last(), '03-05-equipe-com-acesso.png');
+  });
+  await passo('acesso por projeto (cap. 3): Gerenciar acesso', async () => {
+    await p.locator('tr', { hasText: EX3 }).getByRole('button', { name: 'Gerenciar acesso' }).click();
+    await p.getByRole('dialog').waitFor(); await p.waitForTimeout(400);
+    await limpa3(); await foto(p.getByRole('dialog'), '03-06-gerenciar-acesso.png');
+  });
+
   await p.setViewportSize({ width: 1280, height: 800 });
   await b.close();
   console.log('Imagens em', IMG);
