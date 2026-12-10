@@ -6,6 +6,7 @@ import { bdiFinal, calcular, detalheCheck } from '../dominio/calculo';
 import { campoEditavel, itemComRascunho, mudancas, rascunhoDoItem } from '../dominio/ficha';
 import { idDoTributo, OPCOES, PADROES, type Coluna } from '../dominio/colunas';
 import { ORIGENS } from '../dominio/maturidade';
+import { calcularCpu, precoNaMoeda, ROTULO_SITUACAO_CPU, statusCpuDoItem } from '../dominio/cpu';
 import type { Bdi, Frete, Parametros } from '../dominio/tipos';
 
 const ROTULO_CHK = { OK: ['p-ok', 'OK'], INCOMPLETO: ['p-warn', 'Incompleto'], ERRO: ['p-err', 'Erro de classificação'], TITULO: ['p-mut', 'Título'] } as const;
@@ -31,17 +32,39 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, ed
   const [salvando, setSalvando] = useState(false);
   const [descartar, setDescartar] = useState(false);
 
-  const mud = useMemo(() => mudancas(it, colunas, r), [it, colunas, r]);
+  // CPU escolhida no rascunho: o preço, a origem ("CPU") e a moeda vêm dela
+  const cpus = parametros.cpus ?? [];
+  const cpuSel = r.campos.cpu ? cpus.find(c => c.id === r.campos.cpu) : undefined;
+  const cpuDer = useMemo(() => {
+    if (!cpuSel) return null;
+    const moeda = r.campos.moeda || 'BRL';
+    const calc = calcularCpu(cpuSel, parametros.cambio);
+    const preco = precoNaMoeda(calc.total, moeda, parametros.cambio);
+    const problema = preco !== null ? '' : calc.total === null ? `A CPU "${cpuSel.nome}" está incompleta: ${calc.problemas[0] ?? 'revise os insumos'}.` : `A moeda ${moeda} não tem câmbio cadastrado.`;
+    return { moeda, preco, problema };
+  }, [cpuSel, r.campos.moeda, parametros.cambio]);
+  const mud = useMemo(() => {
+    const m = mudancas(it, colunas, r) as Record<string, unknown>;
+    if (cpuDer && cpuDer.preco !== null) {
+      const alvo: Record<string, unknown> = { preco: cpuDer.preco, origem: 'cpu', moeda: cpuDer.moeda };
+      for (const k of Object.keys(alvo)) {
+        if ((it as unknown as Record<string, unknown>)[k] !== alvo[k]) m[k] = alvo[k]; else delete m[k];
+      }
+    }
+    return m as Partial<ItemPos>;
+  }, [it, colunas, r, cpuDer]);
   const qtdMud = Object.keys(mud).length;
   const mudou = qtdMud > 0;
+  const bloqueio = cpuDer?.problema ?? '';
   // totais recalculados com o que está sendo digitado (nada é gravado até clicar em Salvar)
-  const vivo = useMemo(() => itemComRascunho(it, colunas, r), [it, colunas, r]);
+  const vivo = useMemo(() => ({ ...itemComRascunho(it, colunas, r), ...mud }), [it, colunas, r, mud]);
   const res = useMemo(() => calcular(vivo, parametros, modelo), [vivo, parametros, modelo]);
+  const statusCpu = it.cpu ? statusCpuDoItem({ id: it.id, cpu: it.cpu, preco: it.preco, moeda: it.moeda }, cpus, parametros.cambio) : null;
 
   const set = (k: string, v: string) => setR(x => ({ ...x, campos: { ...x.campos, [k]: v } }));
   const tentarFechar = () => { if (mudou && editavel) setDescartar(true); else onFechar(); };
   async function salvar() {
-    if (!mudou || salvando) return;
+    if (!mudou || salvando || bloqueio) return;
     setSalvando(true);
     const ok = await onSalvar(mud);
     setSalvando(false);
@@ -50,7 +73,7 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, ed
 
   const visiveis = colunas.filter(c => c.k !== 'seq' && (!it.titulo || c.k === 'item' || c.k === 'desc'));
   const grupos = [...new Set(visiveis.map(c => c.g))];
-  const simbolo = moedas.find(m => m.codigo === (r.campos.moeda ?? it.moeda))?.simbolo ?? '';
+  const simbolo = moedas.find(m => m.codigo === (r.campos.moeda || (cpuSel ? 'BRL' : '')))?.simbolo ?? '';
 
   /** Etiquetas que explicam por que o campo não aparece na grade. */
   const etiquetas = (c: Coluna) => (
@@ -81,6 +104,25 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, ed
       return escolha(parametros.fretes.filter(f => f.tipo === tipo).map(f => [f.id, rotuloFrete(f)] as const), 'sem frete');
     }
     if (c.k === 'bdi') return escolha(parametros.bdis.map(b => [b.id, rotuloBdi(b)] as const), '-');
+    if (c.k === 'cpu') {
+      return (
+        <>
+          <select className="in" value={cpuSel ? cpuSel.id : ''} disabled={dis} onChange={e => set('cpu', e.target.value)}>
+            <option value="">sem CPU</option>
+            {cpus.map(x => <option key={x.id} value={x.id}>{x.nome}{x.unidade ? ` (${x.unidade})` : ''}</option>)}
+          </select>
+          {bloqueio && <span className="note erro-txt" role="alert">{bloqueio}</span>}
+          {!bloqueio && cpuSel && <span className="note">O preço vem desta CPU; a origem fica como CPU. Para digitar o preço, escolha “sem CPU”.</span>}
+          {!cpuSel && it.cpu && statusCpu && <span className="note">{ROTULO_SITUACAO_CPU[statusCpu.situacao]}</span>}
+          {cpuSel && statusCpu && statusCpu.situacao !== 'atual' && cpuSel.id === it.cpu && <span className="note">{ROTULO_SITUACAO_CPU[statusCpu.situacao]}</span>}
+        </>
+      );
+    }
+    if (cpuSel && c.k === 'origem') return <select className="in" value="cpu" disabled><option value="cpu">{ORIGENS.find(o => o.k === 'cpu')?.nome ?? 'CPU'}</option></select>;
+    if (cpuSel && c.k === 'preco') {
+      const campo = <input className="in numi" value={cpuDer?.preco == null ? '' : nf(cpuDer.preco, 2)} disabled readOnly aria-label="Preço vindo da CPU" />;
+      return simbolo ? <div className="cur"><span>{simbolo}</span>{campo}</div> : campo;
+    }
     if (c.k === 'origem') return escolha(ORIGENS.map(o => [o.k, o.nome] as const), 'escolher');
     if (c.k === 'moeda') return escolha(moedas.map(m => [m.codigo, `${m.nome} (${m.simbolo})`] as const), 'escolher');
     if (c.k === 'tipo' || c.k === 'orig') return escolha(OPCOES[c.k].map(([v, n]) => [v, `(${v}) ${n}`] as const), 'escolher');
@@ -158,7 +200,7 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, ed
             {editavel && <span className="note" aria-live="polite">{mudou ? plural(qtdMud, 'campo alterado', 'campos alterados') : 'Nenhuma alteração'}</span>}
             <span className="spacer" />
             <button className="btn" onClick={tentarFechar}>{editavel ? 'Cancelar' : 'Fechar'}</button>
-            {editavel && <button className="btn primary" disabled={!mudou || salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar'}</button>}
+            {editavel && <button className="btn primary" disabled={!mudou || salvando || !!bloqueio} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar'}</button>}
           </>
         )}
       </div>

@@ -2,6 +2,7 @@
  * Largura automática das colunas da grade da PX, medida pelo texto real (cabeçalho e células).
  * Números nunca são cortados; textos curtos ficam justos; a Descrição tem largura máxima e quebra linha.
  */
+import type { Cpu } from '../dominio/cpu';
 import { idDoTributo, OPCOES, type Coluna } from '../dominio/colunas';
 import type { Bdi, Frete, Item, Resultado } from '../dominio/tipos';
 import { bdiFinal } from '../dominio/calculo';
@@ -34,6 +35,7 @@ export interface ContextoLargura {
   moedas: { codigo: string; nome: string; simbolo: string }[];
   fretes: Frete[];
   bdis?: Bdi[];
+  cpus?: Cpu[];
 }
 
 /** Texto que a célula mostra (para medir). */
@@ -53,6 +55,7 @@ function textoDaCelula(c: Coluna, it: Item, r: Resultado | undefined, cx: Contex
   }
   if (c.k === 'moeda') { const m = cx.moedas.find(x => x.codigo === v); return m ? `${m.nome} (${m.simbolo})` : 'escolher'; }
   if (c.k === 'origem') return nomeOrigem(String(v ?? '')) || 'escolher';
+  if (c.k === 'cpu') return cx.cpus?.find(x => x.id === v)?.nome ?? 'sem CPU';
   if (c.k === 'bdi') { const b = cx.bdis?.find(x => x.id === v); return b ? `${b.nome} (${nf(bdiFinal(b) * 100, 2)}%)` : '-'; }
   if (c.k === 'fnac' || c.k === 'fint') { const f = cx.fretes.find(x => x.id === v); return f ? `${f.nome}${f.local ? ` · ${f.local}` : ''}` : 'sem frete'; }
   if (c.num) {
@@ -79,7 +82,7 @@ export function largurasAutomaticas(colunas: Coluna[], cx: ContextoLargura): Rec
       const w = medir(t, it.titulo ? `600 ${FONTE}` : FONTE);
       if (w > maior) maior = w;
     }
-    const escolha = ['tipo', 'orig', 'moeda', 'fnac', 'fint', 'bdi', 'origem'].includes(c.k);
+    const escolha = ['tipo', 'orig', 'moeda', 'fnac', 'fint', 'bdi', 'origem', 'cpu'].includes(c.k);
     const numerica = c.num || c.t === 'calc' || c.t === 'tax';
     // números usam dígitos de largura igual (tabular), um pouco mais largos que os medidos: folga proporcional
     if (numerica) maior = maior * 1.1 + 6;

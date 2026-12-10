@@ -8,6 +8,7 @@ const ROTULO: Record<ParteParametros, [string, string]> = {
   tributos: ['Tributos', 'alíquotas e onde se aplicam'],
   fretes: ['Fretes', 'fretes nacionais e internacionais'],
   bdis: ['BDIs', 'composições de BDI'],
+  cpus: ['CPUs', 'composições de preços unitários, com os insumos'],
   maturidade: ['Fase e classe AACE', 'fase e classe do projeto (maturidade)'],
 };
 

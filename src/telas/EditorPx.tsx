@@ -3,14 +3,16 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useSessao } from '../app/Sessao';
 import { AjudaLink, brl, brlCurto, Confirmar, dataHora, nf, plural, usdCurto, useAcao, useAviso } from '../app/ui';
 import {
-  atualizarItem, atualizarPx, emitirRevisao, excluirItem, excluirItens, excluirPx, inserirItens, lerPx, listarItens,
+  atualizarItem, atualizarPx, emitirRevisao, gravarPrecosDeCpu, excluirItem, excluirItens, excluirPx, inserirItens, lerPx, listarItens,
   listarClientes, listarProjetos, listarRevisoes, type Cliente, type ItemPos, type Projeto, type Px, type Revisao,
 } from '../dados/api';
 import { bdiFinal, calcular, detalheCheck, gruposPorTitulo, niveisTitulos, totais } from '../dominio/calculo';
 import { CENTRALIZADAS, colunasCompletas, idDoTributo, OBRIGATORIAS, OPCOES, type Coluna } from '../dominio/colunas';
 import { parseNum } from '../dominio/normalizacao';
+import { calcularCpu, precoNaMoeda, precosDesatualizados, ROTULO_SITUACAO_CPU, statusCpuDoItem } from '../dominio/cpu';
 import { itemVazio } from '../dominio/pq';
 import type { Bdi, Frete, Resultado } from '../dominio/tipos';
+import type { Cpu } from '../dominio/cpu';
 import { ImportarPq } from './ImportarPq';
 import { ExcluirPq } from './ExcluirPq';
 import { FichaItem } from './FichaItem';
@@ -102,7 +104,7 @@ export function EditorPx() {
 
   // --------------------------------------------------------------- filtros
   const colsModelo = useMemo(() => todas.filter(c => c.k === 'seq' || modelo.has(c.k)), [todas, modelo]);
-  const ctxFiltro = useMemo(() => ({ res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [] }), [res, moedas, parametros]);
+  const ctxFiltro = useMemo(() => ({ res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [], cpus: parametros?.cpus ?? [] }), [res, moedas, parametros]);
   const passa = useMemo(() => aplicarFiltros(itens, filtros, colsModelo, ctxFiltro), [itens, filtros, colsModelo, ctxFiltro]);
   const visiveis = passa ? itens.filter(i => passa.has(i.id)) : itens;
   const itensVis = visiveis.filter(i => !i.titulo);
@@ -164,7 +166,7 @@ export function EditorPx() {
   }, []);
 
   const valorTxt = (k: string, v: unknown) => {
-    if (['bdi', 'fnac', 'fint', 'tribLigados', 'origem', 'tipo', 'orig', 'moeda'].includes(k)) return '';
+    if (['bdi', 'fnac', 'fint', 'tribLigados', 'origem', 'tipo', 'orig', 'moeda', 'cpu'].includes(k)) return '';
     if (v === null || v === undefined || v === '') return 'vazio';
     if (typeof v === 'number') return nf(v, Number.isInteger(v) ? 0 : 2);
     const t = String(v); return t.length > 24 ? t.slice(0, 24) + '…' : t;
@@ -196,21 +198,50 @@ export function EditorPx() {
     await atualizarItem(itemId, campos);
   }
   /** Salva as mudanças da ficha da linha numa só gravação; uma ação no desfazer. */
-  async function salvarFicha(itemId: string, campos: Partial<ItemPos>): Promise<boolean> {
+  async function salvarFicha(itemId: string, campos: Partial<ItemPos>, rotulo?: string, aviso?: string): Promise<boolean> {
     const antes = itens.find(i => i.id === itemId);
     const chaves = Object.keys(campos);
     if (!antes || !chaves.length) return false;
     const velho: Record<string, unknown> = {};
     for (const k of chaves) velho[k] = (antes as unknown as Record<string, unknown>)[k];
     setItens(l => l.map(i => (i.id === itemId ? { ...i, ...campos } : i)));
-    const okk = await acao(() => atualizarItem(itemId, campos), `Linha ${antes.seq} salva.`);
+    const okk = await acao(() => atualizarItem(itemId, campos), aviso ?? `Linha ${antes.seq} salva.`);
     if (!okk) { setItens(l => l.map(i => (i.id === itemId ? antes : i))); return false; }
     if (px) atualizarPx(px.id, {}).catch(() => {});
     registrar({
-      rotulo: `Editar a linha ${antes.seq} na ficha (${plural(chaves.length, 'campo', 'campos')})`,
+      rotulo: rotulo ?? `Editar a linha ${antes.seq} na ficha (${plural(chaves.length, 'campo', 'campos')})`,
       desfazer: () => gravarCampos(itemId, velho as Partial<ItemPos>), refazer: () => gravarCampos(itemId, campos),
     });
     return true;
+  }
+
+  /** Liga a linha a uma CPU (preço, origem "CPU" e moeda numa só gravação) ou tira o vínculo (o preço fica como está). */
+  async function vincularCpu(itemId: string, cpuId: string | null) {
+    const it = itens.find(i => i.id === itemId);
+    if (!it || !parametros) return;
+    if (!cpuId) { await salvarFicha(itemId, { cpu: null }, `Tirar a CPU da linha ${it.seq}`, `CPU tirada da linha ${it.seq}: o preço ficou como estava.`); return; }
+    const cpu = (parametros.cpus ?? []).find(c => c.id === cpuId);
+    if (!cpu) return;
+    const moeda = it.moeda || 'BRL';
+    const res = calcularCpu(cpu, parametros.cambio);
+    const preco = precoNaMoeda(res.total, moeda, parametros.cambio);
+    if (preco === null) { avisar(res.total === null ? `A CPU "${cpu.nome}" está incompleta: ${res.problemas[0] ?? 'revise os insumos'}.` : `A moeda ${moeda} não tem câmbio cadastrado.`); return; }
+    await salvarFicha(itemId, { cpu: cpuId, preco, origem: 'cpu', moeda }, `Usar a CPU "${cpu.nome}" na linha ${it.seq}`, `Linha ${it.seq}: preço vindo da CPU "${cpu.nome}".`);
+  }
+  /** Atualiza o preço das linhas ligadas a CPU que mudou (uma ação no desfazer). */
+  async function atualizarPrecosCpu(lista: { id: string; de: number | null; para: number }[]) {
+    setPerguntar(null);
+    if (!lista.length) return;
+    const okk = await acao(() => gravarPrecosDeCpu(lista), `${plural(lista.length, 'preço atualizado', 'preços atualizados')} pelas CPUs.`);
+    if (!okk) return;
+    const novo = new Map(lista.map(m => [m.id, m.para]));
+    setItens(l => l.map(i => (novo.has(i.id) ? { ...i, preco: novo.get(i.id)! } : i)));
+    if (px) atualizarPx(px.id, {}).catch(() => {});
+    registrar({
+      rotulo: `Atualizar preços das CPUs (${plural(lista.length, 'linha', 'linhas')})`,
+      desfazer: async () => { await Promise.all(lista.map(m => gravarCampos(m.id, { preco: m.de }))); },
+      refazer: async () => { await Promise.all(lista.map(m => gravarCampos(m.id, { preco: m.para }))); },
+    });
   }
 
   const porPosicao = (l: ItemPos[]) => [...l].sort((a, b) => a.posicao - b.posicao);
@@ -312,7 +343,7 @@ export function EditorPx() {
   }
 
   const chaveColunas = colunas.map(c => c.k).join('|');
-  const larguraAuto = useMemo(() => largurasAutomaticas(colunas, { itens, res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [] }),
+  const larguraAuto = useMemo(() => largurasAutomaticas(colunas, { itens, res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [], cpus: parametros?.cpus ?? [] }),
     [chaveColunas, itens, res, moedas, parametros]); // eslint-disable-line react-hooks/exhaustive-deps
   const largura = (k: string) => largMan[k] ?? larguraAuto[k] ?? 120;
   function redimensionar(e: React.PointerEvent, k: string) {
@@ -332,6 +363,8 @@ export function EditorPx() {
   if (erro) return <div className="banner">Não foi possível abrir o Mapa: {erro}</div>;
   if (!px || !parametros || !t) return <p className="note">Carregando…</p>;
   const editavel = podeEditar && !!revAtual && !revVista;
+  const cpus = parametros.cpus ?? [];
+  const cpusDesatualizadas = editavel && cpus.length ? precosDesatualizados(itens.filter(i => !i.titulo), cpus, parametros.cambio) : [];
   const divergente = !!revVista && totalDivergente(revVista.total, t.ger);
   const usd = parametros.cambio.USD;
   const projeto = projetos.find(p => p.id === px.projeto_id);
@@ -449,6 +482,10 @@ export function EditorPx() {
       <div className="tools">
         {editavel && <button className="btn" onClick={inserirItem}>Inserir item</button>}
         {editavel && <button className="btn" onClick={() => setImportar(true)}>Importar PQ</button>}
+        {editavel && cpusDesatualizadas.length > 0 && (
+          <button className="btn cpu-atualizar" onClick={() => setPerguntar('cpus')} title="O preço de algumas linhas não bate mais com a CPU ligada a elas">
+            Atualizar preços das CPUs <span className="cpu-qtd">{cpusDesatualizadas.length}</span></button>
+        )}
         {editavel && <button className="btn" onClick={() => setExcluirPq(true)} title="Excluir de uma vez as linhas de uma ou mais PQs importadas">Excluir PQ</button>}
         {editavel && (
           <span className="desfazer-grupo">
@@ -484,6 +521,19 @@ export function EditorPx() {
             );
           })}
           <button className="linkbtn" onClick={() => setFiltros({})}>Limpar todos os filtros</button>
+        </div>
+      )}
+      {perguntar === 'cpus' && cpusDesatualizadas.length > 0 && (
+        <div style={{ padding: '0 20px' }}>
+          <Confirmar sim="Atualizar preços" onNao={() => setPerguntar(null)} onSim={() => atualizarPrecosCpu(cpusDesatualizadas)}
+            msg={<>{plural(cpusDesatualizadas.length, 'linha tem', 'linhas têm')} a CPU desatualizada. Atualizar o preço delas?
+              <ul className="cpu-mudancas">
+                {cpusDesatualizadas.slice(0, 6).map(m => {
+                  const li = itens.find(i => i.id === m.id)!;
+                  return <li key={m.id}>Linha {li.seq}: {m.de === null ? 'sem preço' : nf(m.de, 2)} → <b>{nf(m.para, 2)}</b></li>;
+                })}
+                {cpusDesatualizadas.length > 6 && <li>… e mais {cpusDesatualizadas.length - 6}</li>}
+              </ul></>} />
         </div>
       )}
       {perguntar === 'emitir' && revAtual && (
@@ -527,7 +577,7 @@ export function EditorPx() {
                   <tr key={it.id} className={(it.titulo ? `title nv${niveis.get(it.id) ?? 1} ` : '') + (sel === it.id ? 'sel' : '')} onClick={() => setSel(it.id)}
                     onDoubleClick={e => { if (!(e.target as HTMLElement).closest('input, textarea, select, button, a, label')) setFicha(it.id); }}>
                     {colunas.map(c => (
-                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} onAbrir={() => setFicha(it.id)} fretes={parametros.fretes} bdis={parametros.bdis}
+                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} onAbrir={() => setFicha(it.id)} fretes={parametros.fretes} bdis={parametros.bdis} cpus={cpus} cambio={parametros.cambio} onCpu={v => vincularCpu(it.id, v)}
                         moedas={moedas.map(m => [m.codigo, `${m.nome} (${m.simbolo})`] as [string, string])}
                         simbolo={moedas.find(m => m.codigo === it.moeda)?.simbolo ?? ''}
                         dica={c.k === 'chk' ? detalheCheck(it, r, parametros, modelo) : undefined}
@@ -628,8 +678,9 @@ function agruparCabecalho(cols: Coluna[], extra: boolean): ReactNode[] {
 }
 
 // ------------------------------------------------------------------ célula da grade
-function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, fretes, bdis, subtotal }: {
+function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, fretes, bdis, cpus, cambio, onCpu, subtotal }: {
   c: Coluna; it: ItemPos; r: Resultado; editavel: boolean; moedas: [string, string][]; simbolo: string; fretes: Frete[]; bdis: Bdi[]; subtotal?: number;
+  cpus: Cpu[]; cambio: Record<string, number | null>; onCpu: (id: string | null) => void;
   dica?: string; onSalvar: (v: unknown) => void; onAbrir: () => void;
 }) {
   if (c.k === 'seq') {
@@ -710,8 +761,25 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
       </td>
     );
   }
+  const cpuLigada = it.cpu ? cpus.find(x => x.id === it.cpu) : undefined;
+  if (c.k === 'cpu') {
+    const st = statusCpuDoItem({ id: it.id, cpu: it.cpu, preco: it.preco, moeda: it.moeda }, cpus, cambio);
+    const alerta = st && st.situacao !== 'atual' ? ROTULO_SITUACAO_CPU[st.situacao] : '';
+    if (!editavel) return <td className="txt" title={alerta}>{cpuLigada?.nome ?? ''}{alerta && <span className="cpu-alerta" aria-hidden="true"> ⚠</span>}</td>;
+    return (
+      <td className="in-c cpu-cel">
+        <select value={cpuLigada ? cpuLigada.id : ''} onChange={e => onCpu(e.target.value || null)} aria-label="CPU da linha"
+          title={alerta || (cpuLigada ? `${cpuLigada.nome}: o preço da linha vem desta CPU` : 'Sem CPU: o preço é digitado')}>
+          <option value="">sem CPU</option>
+          {cpus.map(x => <option key={x.id} value={x.id}>{x.nome}{x.unidade ? ` (${x.unidade})` : ''}</option>)}
+        </select>
+        {alerta && <span className={'cpu-alerta' + (st?.situacao === 'desatualizada' ? '' : ' grave')} title={alerta} role="img" aria-label={alerta}>⚠</span>}
+      </td>
+    );
+  }
   if (c.k === 'origem') {
     const o = ORIGENS.find(x => x.k === it.origem);
+    if (cpuLigada) return <td className="txt" title="A origem é CPU enquanto a linha estiver ligada a uma CPU">{o?.nome ?? 'CPU'}</td>;
     if (!editavel) return <td className="txt">{o?.nome ?? ''}</td>;
     return (
       <td className="in-c">
@@ -742,6 +810,7 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
     const n = valor as number | null;
     const mostra = n === null ? '' : c.pct ? nf(n * 100, 1) : nf(n, c.dec ?? 2);
     if (!editavel) return <td className="calc" style={{ background: 'transparent' }}>{mostra}{c.pct && n !== null ? '%' : ''}</td>;
+    if (c.k === 'preco' && cpuLigada) return <td className="calc cpu-preco" title={`Preço vindo da CPU "${cpuLigada.nome}". Para digitar o preço, tire a CPU da linha.`}>{simbolo && <span>{simbolo} </span>}{mostra}</td>;
     const salvarNum = (s: string) => {
       const x = parseNum(s.replace('%', ''));
       onSalvar(Number.isNaN(x) ? null : c.pct ? x / 100 : x);

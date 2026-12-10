@@ -76,13 +76,13 @@ describe('manual — capítulo 6 (biblioteca e importação da PQ)', () => {
     expect(p.linhas.filter(l => !l.titulo)).toHaveLength(7);
   });
 
-  it('colunas: 5 pertinentes, "Observação" sem correspondência, compatibilidade de 26%', async () => {
+  it('colunas: 5 pertinentes, "Observação" sem correspondência, compatibilidade de 25%', async () => {
     const p = await ler();
     const d = destinosIniciais(p);
     const av = avaliar(p, d, modelo);
     expect(p.colunas.map(c => c.h)).toEqual(['ITEM', 'ÁREA', 'DESCRIÇÃO', 'UNID', 'QUANTIDADE', 'OBSERVAÇÃO']);
     expect(av.situacao).toEqual(['pertinente', 'pertinente', 'pertinente', 'pertinente', 'pertinente', 'sem_correspondencia']);
-    expect(av.compatibilidade).toBe(26);                  // 5 de 19 colunas de entrada do modelo
+    expect(av.compatibilidade).toBe(25);                  // 5 de 20 colunas de entrada do modelo
     expect(av.faltandoObrigatorias).toEqual(['tipo', 'orig', 'moeda', 'preco']);   // a PQ traz descrição e quantidade, mas não a parte comercial
     expect(av.bloqueios).toEqual([]);
   });
@@ -117,10 +117,10 @@ describe('manual — capítulo 6 (biblioteca e importação da PQ)', () => {
 });
 
 describe('manual — capítulo 7 (criar um Mapa de Preços)', () => {
-  it('Mapa Padrão: 28 colunas = Nº + 19 de entrada + 8 calculadas; 6 são obrigatórias', () => {
-    expect(COLUNAS).toHaveLength(28);
+  it('Mapa Padrão: 29 colunas = Nº + 20 de entrada + 8 calculadas; 6 são obrigatórias', () => {
+    expect(COLUNAS).toHaveLength(29);
     expect(COLUNAS.filter(c => c.t === 'seq')).toHaveLength(1);
-    expect(COLUNAS.filter(c => c.t === 'in')).toHaveLength(19);
+    expect(COLUNAS.filter(c => c.t === 'in')).toHaveLength(20);
     expect(COLUNAS.filter(c => c.t === 'calc')).toHaveLength(8);
     expect(OBRIGATORIAS).toEqual(['seq', 'desc', 'qtd', 'preco', 'ger', 'chk']);
   });

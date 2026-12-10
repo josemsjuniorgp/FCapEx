@@ -1,3 +1,5 @@
+import type { Cpu } from './cpu';
+
 /** Item da grade da PX. As chaves seguem as colunas do modelo (ver colunas.ts). */
 export interface Item {
   id: string;
@@ -24,6 +26,7 @@ export interface Item {
   fnac: string | null;  // id do frete nacional escolhido
   fint: string | null;  // id do frete internacional escolhido
   origem: string;       // origem do preço (ver maturidade.ts); '' = não informada
+  cpu: string | null;   // id da CPU (composição de preços unitários) que deu o preço; null = preço digitado
 }
 
 /** Tributo da empresa: alíquota e onde se aplica. */
@@ -71,6 +74,8 @@ export interface Parametros {
   tributos: Tributo[];
   fretes: Frete[];
   bdis: Bdi[];
+  /** composições de preços unitários (CPU); ausente = nenhuma */
+  cpus?: Cpu[];
 }
 
 export type Check = 'OK' | 'INCOMPLETO' | 'ERRO' | 'TITULO';

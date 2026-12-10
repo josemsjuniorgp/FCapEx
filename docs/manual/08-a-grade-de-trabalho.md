@@ -44,10 +44,12 @@ Cada linha da grade é um item da PQ (ou um título de grupo). As colunas aparec
 |---|---|
 | **Texto** (Descrição, Unid, Área, Pacote…) | Clique, digite e **saia do campo** ou aperte **Enter**. A célula cresce para mostrar todo o texto; Enter não quebra linha |
 | **Número** (Quantidade, Preço unit., HH, Provisão) | Digite no formato brasileiro (`1.234,56`) ou simples (`1234.56`). Em **Provisão eng.** digite a porcentagem: `5` vira 5% |
-| **Lista** (Tipo de Trabalho, Natureza, Moeda, Frete, BDI, Origem do preço) | Escolha na caixa. As opções de Moeda vêm das moedas do projeto; as de Frete e BDI, dos cadastros do projeto |
+| **Lista** (Tipo de Trabalho, Natureza, Moeda, Frete, BDI, Origem do preço, CPU) | Escolha na caixa. As opções de Moeda vêm das moedas do projeto; as de Frete, BDI e CPU, dos cadastros do projeto |
 | **Caixinha de tributo** | Liga ou desliga aquele tributo só nesta linha ([capítulo 9](09-do-preco-ao-total-geral.md)) |
 
 **Esc** cancela a edição da célula e restaura o valor anterior.
+
+> **Linha com CPU.** Quando você escolhe uma CPU na coluna **CPU**, o **Preço unit.** e a **Origem do preço** daquela linha vêm da composição e ficam travados (escolha *sem CPU* para voltar a digitar). Se a CPU mudar depois, a célula mostra **⚠** e aparece o botão **Atualizar preços das CPUs** ([capítulo 5, seção 7](05-padroes-e-parametros.md#7-cpu-composição-de-preços-unitários)).
 
 Se não for possível gravar (por exemplo, a conexão caiu), o valor volta ao que estava e o sistema mostra o motivo.
 
@@ -66,7 +68,7 @@ Quando a grade tem muitas colunas, a linha não cabe na tela. A **ficha da linha
 
 - Os campos ficam **agrupados como na grade** (Identificação, Código EAP, Item, Quantidades, Contratação, Frete, Cotação, Preço, Tributos, Totais).
 - Os campos **calculados** (frete em R$, BDI em R$, tributos, totais, Check) aparecem só para leitura e **se recalculam enquanto você digita**: dá para ver o efeito no Total geral antes de salvar.
-- A etiqueta **oculta na sua tela** marca os campos de colunas que você escondeu em *Gerenciar colunas*. A etiqueta **fora do Mapa** marca os de colunas que o Mapa não usa; o valor continua guardado. Nas colunas Unid, Provisão eng., HH, Pacote, Tipo de Trabalho, Natureza, Moeda, BDI, Frete e Origem do preço, o cálculo ignora o valor guardado enquanto a coluna não fizer parte do Mapa.
+- A etiqueta **oculta na sua tela** marca os campos de colunas que você escondeu em *Gerenciar colunas*. A etiqueta **fora do Mapa** marca os de colunas que o Mapa não usa; o valor continua guardado. Nas colunas Unid, Provisão eng., HH, Pacote, Tipo de Trabalho, Natureza, Moeda, BDI, Frete, Origem do preço e CPU, o cálculo ignora o valor guardado enquanto a coluna não fizer parte do Mapa.
 - Nas linhas de **título**, só **Item PQ** e **Descrição** podem ser preenchidos.
 
 **Como editar**

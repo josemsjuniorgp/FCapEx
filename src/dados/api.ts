@@ -1,6 +1,7 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
+import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DepCrono, ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
@@ -51,6 +52,7 @@ export function traduzErro(msg: string): string {
   if (/pxs_codigo_tamanho/i.test(msg)) return 'O código do Mapa precisa ter entre 1 e 250 caracteres.';
   if (/fretes_empresa_id_tipo_nome_key/i.test(msg)) return 'Já existe um frete com esse nome.';
   if (/bdis_empresa_id_nome_key/i.test(msg)) return 'Já existe um BDI com esse nome.';
+  if (/cpus_empresa_id_projeto_id_nome_key/i.test(msg)) return 'Já existe uma CPU com esse nome.';
   if (/tributos_empresa_id_nome_key/i.test(msg)) return 'Já existe um tributo com esse nome.';
   if (/duplicate key|unique/i.test(msg)) return 'Já existe um registro com esse nome.';
   if (/Invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.';
@@ -144,8 +146,9 @@ export async function carregarTodosParametros(emp: string): Promise<Record<strin
     supabase.from('bdis').select(`projeto_id, ${CAMPOS_BDI}`).eq('empresa_id', emp).order('nome'),
   ]);
   const chave = (x: { projeto_id: string | null }) => x.projeto_id ?? ESCOPO_MODELO;
+  const cpus = await carregarCpus(emp);
   const out: Record<string, ParametrosEscopo> = {};
-  const get = (k: string) => (out[k] ??= { p: { cambio: {}, tributos: [], fretes: [], bdis: [] }, moedas: [] });
+  const get = (k: string) => (out[k] ??= { p: { cambio: {}, tributos: [], fretes: [], bdis: [], cpus: [] }, moedas: [] });
   get(ESCOPO_MODELO);
   for (const x of ok(m) as (Moeda & { projeto_id: string | null })[]) {
     const e = get(chave(x)); const cambio = x.cambio_brl === null ? null : Number(x.cambio_brl);
@@ -154,7 +157,71 @@ export async function carregarTodosParametros(emp: string): Promise<Record<strin
   for (const x of ok(tr) as (TributoDb & { projeto_id: string | null })[]) get(chave(x)).p.tributos.push(tributoDoBanco(x));
   for (const x of ok(fr) as (Frete & { projeto_id: string | null })[]) get(chave(x)).p.fretes.push({ id: x.id, tipo: x.tipo, nome: x.nome, local: x.local, criterio: x.criterio, valor: Number(x.valor), moeda: x.moeda });
   for (const x of ok(bd) as (Bdi & { projeto_id: string | null })[]) get(chave(x)).p.bdis.push(bdiDoBanco(x));
+  for (const x of cpus) get(chave(x)).p.cpus!.push(x.cpu);
   return out;
+}
+
+// ------------------------------------------------------------------ CPU (composição de preços unitários)
+interface InsumoDb {
+  id: string; ordem: number; tipo: TipoInsumo; descricao: string; unidade: string;
+  coeficiente: number | string | null; preco: number | string | null; moeda: string; perda: number | string; fonte: string;
+}
+interface CpuDb { projeto_id: string | null; id: string; nome: string; unidade: string; observacao: string; cpu_insumos: InsumoDb[] }
+const numOuNulo = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+const insumoDoBanco = (i: InsumoDb): CpuInsumo => ({
+  id: i.id, ordem: i.ordem, tipo: i.tipo, descricao: i.descricao, unidade: i.unidade,
+  coef: numOuNulo(i.coeficiente), preco: numOuNulo(i.preco), moeda: i.moeda, perda: Number(i.perda) || 0, fonte: i.fonte,
+});
+/** Todas as CPUs da empresa (padrão e de cada projeto) com os insumos, de mil em mil. */
+async function carregarCpus(emp: string): Promise<{ projeto_id: string | null; cpu: Cpu }[]> {
+  const out: { projeto_id: string | null; cpu: Cpu }[] = [];
+  for (let de = 0; ; de += 1000) {
+    const lote = ok(await supabase.from('cpus')
+      .select('projeto_id, id, nome, unidade, observacao, cpu_insumos(id, ordem, tipo, descricao, unidade, coeficiente, preco, moeda, perda, fonte)')
+      .eq('empresa_id', emp).order('ordem').order('nome').order('id').range(de, de + 999)) as unknown as CpuDb[];
+    for (const c of lote) out.push({
+      projeto_id: c.projeto_id,
+      cpu: { id: c.id, nome: c.nome, unidade: c.unidade, observacao: c.observacao,
+        insumos: [...(c.cpu_insumos ?? [])].sort((a, b) => a.ordem - b.ordem).map(insumoDoBanco) },
+    });
+    if (lote.length < 1000) return out;
+  }
+}
+export const excluirCpu = async (id: string) => ok(await supabase.from('cpus').delete().eq('id', id));
+const insumoParaBanco = (i: CpuInsumo, ordem: number) => ({
+  id: i.id, ordem, tipo: i.tipo, descricao: i.descricao.trim(), unidade: i.unidade.trim(),
+  coeficiente: i.coef, preco: i.preco, moeda: (i.moeda || 'BRL').toUpperCase(), perda: i.perda || 0, fonte: i.fonte.trim(),
+});
+/**
+ * Grava a CPU inteira (nome, unidade, observação e insumos) no escopo dado: projeto, ou null = padrão da empresa.
+ * CPU nova: id vazio. Os insumos são gravados na ordem recebida; os que sumiram da lista são excluídos. Devolve o id.
+ */
+export async function gravarCpu(emp: string, projeto: Escopo, c: Omit<Cpu, 'id'> & { id?: string }): Promise<string> {
+  const campos = { nome: c.nome.trim(), unidade: c.unidade.trim(), observacao: c.observacao.trim() };
+  let id = c.id;
+  if (id) ok(await supabase.from('cpus').update(campos).eq('id', id));
+  else id = (ok(await supabase.from('cpus').insert({ empresa_id: emp, projeto_id: projeto, ...campos }).select('id').single()) as { id: string }).id;
+  const atuais = (ok(await supabase.from('cpu_insumos').select('id').eq('cpu_id', id)) as { id: string }[]).map(x => x.id);
+  const ficam = new Set(c.insumos.map(i => i.id));
+  const sobrando = atuais.filter(x => !ficam.has(x));
+  if (sobrando.length) ok(await supabase.from('cpu_insumos').delete().in('id', sobrando));
+  if (c.insumos.length) ok(await supabase.from('cpu_insumos').upsert(c.insumos.map((i, n) => ({ cpu_id: id, ...insumoParaBanco(i, n) }))));
+  return id;
+}
+/** Quantas linhas (de revisões em edição) usam cada CPU. */
+export async function usoDasCpus(emp: string): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (let de = 0; ; de += 1000) {
+    const lote = ok(await supabase.from('itens').select('cpu_id, revisoes!inner(emitida_em)').eq('empresa_id', emp)
+      .not('cpu_id', 'is', null).is('revisoes.emitida_em', null).range(de, de + 999)) as unknown as { cpu_id: string }[];
+    for (const r of lote) out[r.cpu_id] = (out[r.cpu_id] || 0) + 1;
+    if (lote.length < 1000) return out;
+  }
+}
+/** Grava o preço novo (vindo da CPU) em várias linhas, algumas por vez. */
+export async function gravarPrecosDeCpu(mudancas: PrecoDesatualizado[]) {
+  for (let i = 0; i < mudancas.length; i += 20)
+    await Promise.all(mudancas.slice(i, i + 20).map(async m => ok(await supabase.from('itens').update({ preco: m.para }).eq('id', m.id))));
 }
 
 /** Escopo dos parâmetros: id do projeto, ou null = padrão da empresa (modelo). */
@@ -205,7 +272,7 @@ export async function usoDosBdis(emp: string): Promise<Record<string, number>> {
     if (lote.length < 1000) return out;
   }
 }
-export type ParteParametros = 'moedas' | 'tributos' | 'fretes' | 'bdis' | 'maturidade';
+export type ParteParametros = 'moedas' | 'tributos' | 'fretes' | 'bdis' | 'cpus' | 'maturidade';
 /** Copia VALORES de outro projeto (ou do padrão da empresa, origem = null) para este projeto. Sem vínculo. */
 export const copiarParametros = async (destino: string, origem: string | null, partes: ParteParametros[]) =>
   ok(await supabase.rpc('copiar_parametros', { destino, origem, partes }));
@@ -261,7 +328,7 @@ interface ItemDb {
   quantidade: number | null; provisao: number | null; hh: number | null; pacote: string;
   tipo: string; natureza: string; moeda: string; preco: number | null; bdi_id: string | null;
   tributos_ligados: Record<string, boolean> | null;
-  frete_nacional: string | null; frete_internacional: string | null; origem: string | null;
+  frete_nacional: string | null; frete_internacional: string | null; origem: string | null; cpu_id: string | null;
 }
 export interface ItemPos extends Item { posicao: number }
 
@@ -271,13 +338,13 @@ const doBanco = (r: ItemDb): ItemPos => ({
   area: r.area, subarea: r.subarea, ativo: r.ativo, desc: r.descricao, un: r.unidade,
   qtd: num(r.quantidade), prov: num(r.provisao), hh: num(r.hh), pacote: r.pacote, tipo: r.tipo,
   orig: r.natureza, moeda: r.moeda, preco: num(r.preco), bdi: r.bdi_id ?? null, tribLigados: r.tributos_ligados ?? {},
-  fnac: r.frete_nacional, fint: r.frete_internacional, origem: r.origem ?? '',
+  fnac: r.frete_nacional, fint: r.frete_internacional, origem: r.origem ?? '', cpu: r.cpu_id ?? null,
 });
 const MAPA_DB: Record<string, keyof ItemDb> = {
   seq: 'seq', titulo: 'titulo', pqdoc: 'pq_doc', item: 'pq_item', area: 'area', subarea: 'subarea', ativo: 'ativo',
   desc: 'descricao', un: 'unidade', qtd: 'quantidade', prov: 'provisao', hh: 'hh', pacote: 'pacote', tipo: 'tipo',
   orig: 'natureza', moeda: 'moeda', preco: 'preco', bdi: 'bdi_id', posicao: 'posicao', tribLigados: 'tributos_ligados',
-  fnac: 'frete_nacional', fint: 'frete_internacional', origem: 'origem',
+  fnac: 'frete_nacional', fint: 'frete_internacional', origem: 'origem', cpu: 'cpu_id',
 };
 export function paraBanco(campos: Partial<ItemPos>): Record<string, unknown> {
   const o: Record<string, unknown> = {};
@@ -285,7 +352,7 @@ export function paraBanco(campos: Partial<ItemPos>): Record<string, unknown> {
   for (const k of ['pq_doc', 'pq_item', 'area', 'subarea', 'ativo', 'descricao', 'unidade', 'pacote', 'tipo', 'natureza', 'moeda', 'origem'])
     if (k in o && (o[k] === null || o[k] === undefined)) o[k] = '';
   if ('tributos_ligados' in o && !o.tributos_ligados) o.tributos_ligados = {};
-  for (const k of ['frete_nacional', 'frete_internacional', 'bdi_id']) if (k in o && !o[k]) o[k] = null;
+  for (const k of ['frete_nacional', 'frete_internacional', 'bdi_id', 'cpu_id']) if (k in o && !o[k]) o[k] = null;
   return o;
 }
 

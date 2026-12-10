@@ -241,6 +241,7 @@ function abaPx(
       if (c.k === 'seq') cel.value = it.seq;
       else if (c.k === 'tipo' || c.k === 'orig') cel.value = v ? rotuloOpcao(c.k, String(v)) : null;
       else if (c.k === 'origem') cel.value = nomeOrigem(String(v ?? '')) || null;
+      else if (c.k === 'cpu') cel.value = d.parametros.cpus?.find(x => x.id === v)?.nome ?? null;
       else if (c.k === 'bdi') { const b = bdiDe(d.parametros, it.bdi); cel.value = b ? `${b.nome} (${pctBr(bdiFinal(b))})` : '-'; }
       else if (c.k === 'fnac' || c.k === 'fint') { const f = d.parametros.fretes.find(x => x.id === v); cel.value = f ? `${f.nome}${f.local ? ` · ${f.local}` : ''}` : null; }
       else if (c.num) {

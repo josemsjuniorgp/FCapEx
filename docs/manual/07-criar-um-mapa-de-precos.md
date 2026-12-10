@@ -55,7 +55,7 @@ O **modelo** define **quais colunas** o Mapa terá. Há três caminhos:
 
 | Modelo | Quando usar |
 |---|---|
-| **Mapa Padrão** (28 colunas) | O caso normal. Traz tudo o que o FCapEx calcula. Também aparecem aqui os **modelos da empresa** que alguém tenha salvo |
+| **Mapa Padrão** (29 colunas) | O caso normal. Traz tudo o que o FCapEx calcula. Também aparecem aqui os **modelos da empresa** que alguém tenha salvo |
 | **Importar modelo** | O cliente exige um formato próprio. Você escolhe um Excel e o sistema lê o **cabeçalho** dele; o Mapa ganha as colunas reconhecidas, mais as obrigatórias. Se nada for reconhecido, o aviso é *"Não encontrei cabeçalhos reconhecíveis no arquivo."* |
 | **Montar no sistema** | Você marca, uma a uma, as colunas que quer |
 
@@ -67,7 +67,7 @@ Seis colunas são **sempre** incluídas (aparecem marcadas e travadas): **Nº**,
 
 Em **Importar modelo** e **Montar no sistema**, a opção **Salvar como modelo da empresa** guarda essa combinação de colunas com o nome que você der, e ela passa a aparecer como modelo para os próximos Mapas.
 
-### As 28 colunas do Mapa Padrão
+### As 29 colunas do Mapa Padrão
 
 | Grupo | Colunas | O que são |
 |---|---|---|
@@ -77,12 +77,12 @@ Em **Importar modelo** e **Montar no sistema**, a opção **Salvar como modelo d
 | Quantidades | **Quantidade**, **Provisão eng.**, **HH** | Quanto; o acréscimo de engenharia (em %); as horas-homem, quando existirem |
 | Contratação | **Pacote**, **Tipo de Trabalho**, **Natureza**, **Moeda** | Como será contratado: fornecimento ou serviço, nacional ou importado, em que moeda |
 | Frete | **Frete nacional**, **Frete internacional** (e os dois **(R$)**) | A regra de frete da linha e o valor calculado |
-| Cotação | **Origem do preço** | De onde vem o preço (contrato, cotação firme, histórico…). Alimenta a **maturidade** ([capítulo 10](10-maturidade-e-classe-aace.md)) |
+| Cotação | **Origem do preço**, **CPU** | De onde vem o preço (contrato, cotação firme, histórico…), que alimenta a **maturidade** ([capítulo 10](10-maturidade-e-classe-aace.md)); e a **CPU** (composição de preços unitários) que, se escolhida, fornece o preço ([capítulo 5](05-padroes-e-parametros.md#7-cpu-composição-de-preços-unitários)) |
 | Preço | **Preço unit.**, **BDI**, **BDI (R$)**, **Preço total s/ trib. (R$)** | O preço digitado, o BDI escolhido e o valor calculado sem tributos |
 | Tributos | **Tributos (R$)** | A soma dos tributos da linha |
 | Totais | **Total parcial (R$)**, **Total geral (R$)**, **Check** | O total com tributos, o total com a provisão e o semáforo da linha |
 
-Dessas 28 colunas, **19 são de entrada** (você ou a importação preenchem), **8 são calculadas** (o sistema preenche; não se digita nelas) e **1** é o Nº. O significado de cada uma e a ordem dos cálculos estão no [capítulo 9](09-do-preco-ao-total-geral.md).
+Dessas 29 colunas, **20 são de entrada** (você ou a importação preenchem), **8 são calculadas** (o sistema preenche; não se digita nelas) e **1** é o Nº. O significado de cada uma e a ordem dos cálculos estão no [capítulo 9](09-do-preco-ao-total-geral.md).
 
 > **As colunas ficam "congeladas" no Mapa.** O Mapa guarda uma **cópia** das colunas do modelo no momento em que é criado. Se depois alguém alterar o modelo da empresa, os Mapas que já existem **não** mudam. Para mudar as colunas de um Mapa que já existe, use **Gerenciar colunas** na grade ([capítulo 8](08-a-grade-de-trabalho.md)).
 

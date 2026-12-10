@@ -40,7 +40,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     if (!(await cartao().innerText()).includes('Projeto Básico · Classe 3')) throw new Error('cartão sem fase: ' + await cartao().innerText());
     for (let i = 0; i < 2; i++) { await p.getByRole('button', { name: 'Inserir item' }).click(); await p.locator('table.grid tbody tr').nth(i).waitFor(); }
     await lerCab();
-    if (cab.indexOf('Origem do preço') !== cab.indexOf('Preço unit.') - 1) throw new Error('coluna fora do lugar: ' + cab.join('|'));
+    if (cab.indexOf('Origem do preço') !== cab.indexOf('Preço unit.') - 2) throw new Error('coluna fora do lugar: ' + cab.join('|'));
     const grupos = await p.locator('table.grid thead tr.g th').allInnerTexts();
     if (!grupos.includes('Cotação')) throw new Error('grupo Cotação não existe: ' + grupos.join('|'));
     linhas = p.locator('table.grid tbody tr');

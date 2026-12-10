@@ -37,7 +37,7 @@ A coluna **Origem do preço** fica no bloco **Cotação** do Mapa ([capítulo 7]
 | **Contrato ou pedido de compra emitido** | ✅ Sim | O fornecedor já está contratado e o valor está fechado |
 | **Cotação firme de fornecedor** | ✅ Sim | Proposta formal, com validade e escopo definidos |
 | **Cotação orçamentária** | Não | O fornecedor deu um valor indicativo, sem compromisso |
-| **Composição de preços unitários** (CPU) | Não | Preço montado pela equipe (insumos × coeficientes) |
+| **Composição de preços unitários** (CPU) | Não | Preço montado pela equipe (insumos × coeficientes). Ao escolher uma CPU na linha, esta origem é marcada **automaticamente** ([capítulo 5](05-padroes-e-parametros.md#7-cpu-composição-de-preços-unitários)) |
 | **Histórico de projetos anteriores** | Não | Valor de obra semelhante, atualizado |
 | **Benchmark de mercado** | Não | Referência de publicação ou base de preços |
 | **Estimativa paramétrica** | Não | Relação simples (R$/m², R$/kW, % do total) |

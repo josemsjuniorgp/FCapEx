@@ -31,7 +31,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     }
     await abrir('Projeto Alfa');
     const abas = (await p.locator('.estudo-abas button').allInnerTexts()).join('|');
-    if (abas !== 'Visão geral|CapEx|OpEx|Cronograma|BDI|Parâmetros|Maturidade|Modelo de Negócio') throw new Error('abas: ' + abas);
+    if (abas !== 'Visão geral|CapEx|OpEx|Cronograma|BDI|CPU|Parâmetros|Maturidade|Modelo de Negócio') throw new Error('abas: ' + abas);
     await p.getByRole('tab', { name: 'BDI' }).click();
     await p.locator('section.bdi-card input[aria-label="Nome do BDI"][value="BDI Padrão"]').waitFor();
     await p.getByRole('tab', { name: 'Parâmetros' }).click();

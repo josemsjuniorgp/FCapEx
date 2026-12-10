@@ -162,6 +162,25 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await p.waitForTimeout(300); await foto(p.locator('section.bdi-card').first(), '05-05-bdi.png');
     await p.getByRole('button', { name: 'Criar BDI' }).click(); await p.getByRole('button', { name: 'Novo BDI' }).waitFor(); await p.getByLabel('Nome do BDI').first().waitFor();
   });
+  await passo('padrões da empresa: CPU', async () => {
+    await p.getByRole('tab', { name: 'CPU', exact: true }).click();
+    await p.getByRole('button', { name: 'Nova CPU' }).click();
+    const nova = p.getByRole('region', { name: 'Nova CPU' });
+    await nova.getByLabel('Nome da CPU').fill('Concreto fck 30'); await nova.getByLabel('Unidade da CPU').fill('m³');
+    await nova.getByLabel('Descrição do insumo 1').fill('Cimento CP-II'); await nova.getByLabel('Unidade do insumo 1').fill('sc');
+    await nova.getByLabel('Coeficiente do insumo 1').fill('7'); await nova.getByLabel('Preço do insumo 1', { exact: true }).fill('40'); await nova.getByLabel('Perda do insumo 1 (%)').fill('5');
+    await nova.getByRole('button', { name: '+ insumo' }).click();
+    await nova.getByLabel('Descrição do insumo 2').fill('Aço CA-50 importado'); await nova.getByLabel('Unidade do insumo 2').fill('kg');
+    await nova.getByLabel('Coeficiente do insumo 2').fill('1'); await nova.getByLabel('Preço do insumo 2', { exact: true }).fill('100'); await nova.getByLabel('Moeda do insumo 2').selectOption('USD');
+    await nova.getByRole('button', { name: '+ insumo' }).click();
+    await nova.getByLabel('Tipo do insumo 3').selectOption('mao_de_obra');
+    await nova.getByLabel('Descrição do insumo 3').fill('Pedreiro'); await nova.getByLabel('Unidade do insumo 3').fill('h');
+    await nova.getByLabel('Coeficiente do insumo 3').fill('8'); await nova.getByLabel('Preço do insumo 3', { exact: true }).fill('25');
+    await nova.getByRole('button', { name: 'Criar CPU' }).click();
+    await p.getByRole('button', { name: 'Duplicar' }).waitFor(); await p.waitForTimeout(400);
+    await foto(p.locator('section.cpu-card').first(), '05-08-cpu.png');
+    await p.getByRole('tab', { name: 'Parâmetros', exact: true }).click();
+  });
   await passo('parâmetros do projeto e copiar de outro projeto', async () => {
     await irMenu('Projetos'); await p.getByRole('button', { name: 'Abrir projeto' }).first().click();
     await p.getByRole('tab', { name: 'Visão geral' }).waitFor();
@@ -367,7 +386,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     };
     const cab = async () => (await p.locator('table.grid thead tr.h th').allInnerTexts()).map(x => x.replace(/fx$/, '').trim());
     // selects de cada linha: 0 tipo, 1 natureza, 2 moeda, 3 frete nacional, 4 frete internacional, 5 origem do preço, 6 BDI
-    for (const i of [1, 2, 4]) { await escolher(linhas.nth(i).locator('select').nth(6), 'BDI Obras Civis'); await p.waitForTimeout(250); }
+    for (const i of [1, 2, 4]) { await escolher(linhas.nth(i).locator('select').nth(7), 'BDI Obras Civis'); await p.waitForTimeout(250); }
     await escolher(linhas.nth(5).locator('select').nth(3), 'Rodoviário');
     await escolher(linhas.nth(9 - 1).locator('select').nth(3), 'Rodoviário'); await p.waitForTimeout(250);   // correia (linha 8 da grade)
     await escolher(linhas.nth(7).locator('select').nth(3), 'Santos'); await p.waitForTimeout(250);

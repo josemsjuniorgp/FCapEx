@@ -35,6 +35,7 @@ export const COLUNAS: Coluna[] = [
   { k: 'fint', h: 'Frete internacional', g: 'Frete', t: 'in', w: 190 },
   { k: 'fintv', h: 'Frete internacional (R$)', g: 'Frete', t: 'calc', f: 'valor do frete × câmbio da moeda do frete, ou % do valor líquido' },
   { k: 'origem', h: 'Origem do preço', g: 'Cotação', t: 'in', w: 230 },
+  { k: 'cpu', h: 'CPU', g: 'Cotação', t: 'in', w: 220 },
   { k: 'preco', h: 'Preço unit.', g: 'Preço', t: 'in', num: true, req: true, dec: 2 },
   { k: 'bdi', h: 'BDI', g: 'Preço', t: 'in', w: 190 },
   { k: 'bdiv', h: 'BDI (R$)', g: 'Preço', t: 'calc', f: 'valor líquido (qtd × preço × câmbio) × BDI da linha' },
@@ -59,7 +60,7 @@ export const OPCOES = {
 } as const;
 
 /** Valor usado no cálculo quando a coluna não faz parte do modelo da PX. */
-export const PADROES = { un: '', prov: 0, hh: 0, pacote: 'N/A', tipo: 'F', orig: 'N', moeda: 'BRL', bdi: null, fnac: null, fint: null, origem: '' } as const;
+export const PADROES = { un: '', prov: 0, hh: 0, pacote: 'N/A', tipo: 'F', orig: 'N', moeda: 'BRL', bdi: null, fnac: null, fint: null, origem: '', cpu: null } as const;
 
 /** Chave da coluna de um tributo da empresa. */
 export const chaveTributo = (id: string) => 'tx:' + id;

@@ -21,17 +21,18 @@ import { NovaPx } from './NovaPx';
 import { AbaCronograma } from './Cronograma';
 import { AbaOpex } from './Opex';
 import { Parametros } from './Parametros';
+import { PaginaCpu } from './Cpu';
 import { SeletorClasse } from './Projetos';
 import { RenomearPx } from './RenomearPx';
 import { Viabilidade } from './Viabilidade';
 
-export type AbaProjeto = 'visao' | 'capex' | 'opex' | 'cronograma' | 'bdi' | 'parametros' | 'maturidade' | 'negocio';
+export type AbaProjeto = 'visao' | 'capex' | 'opex' | 'cronograma' | 'bdi' | 'cpu' | 'parametros' | 'maturidade' | 'negocio';
 const AJUDA_ABA: Record<AbaProjeto, ChaveAjuda> = { visao: 'projetoVisao', capex: 'projetoCapex', opex: 'projetoOpex', cronograma: 'projetoCronograma',
-  bdi: 'projetoBdi', parametros: 'projetoParametros', maturidade: 'projetoMaturidade', negocio: 'projetoNegocio' };
+  bdi: 'projetoBdi', cpu: 'projetoCpu', parametros: 'projetoParametros', maturidade: 'projetoMaturidade', negocio: 'projetoNegocio' };
 const ABAS: [AbaProjeto, string][] = [['visao', 'Visão geral'], ['capex', 'CapEx'], ['opex', 'OpEx'], ['cronograma', 'Cronograma'],
-  ['bdi', 'BDI'], ['parametros', 'Parâmetros'], ['maturidade', 'Maturidade'], ['negocio', 'Modelo de Negócio']];
+  ['bdi', 'BDI'], ['cpu', 'CPU'], ['parametros', 'Parâmetros'], ['maturidade', 'Maturidade'], ['negocio', 'Modelo de Negócio']];
 
-/** Espaço de trabalho de um projeto: abas com CapEx, OpEx, Cronograma, BDI, Parâmetros, Maturidade e Modelo de Negócio. */
+/** Espaço de trabalho de um projeto: abas com CapEx, OpEx, Cronograma, BDI, CPU, Parâmetros, Maturidade e Modelo de Negócio. */
 export function ProjetoEspaco() {
   const { id = '', aba: abaUrl } = useParams();
   const aba = (ABAS.some(([k]) => k === abaUrl) ? abaUrl : 'visao') as AbaProjeto;
@@ -126,6 +127,7 @@ export function ProjetoEspaco() {
             {aba === 'opex' && <AbaOpex projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'cronograma' && <AbaCronograma projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'bdi' && <Cadastro projeto={projeto} projetos={projetos} partes={['bdis']} podeEditar={podeEditar}><PaginaBdi projetoId={id} /></Cadastro>}
+            {aba === 'cpu' && <Cadastro projeto={projeto} projetos={projetos} partes={['cpus']} podeEditar={podeEditar}><PaginaCpu projetoId={id} /></Cadastro>}
             {aba === 'parametros' && <Cadastro projeto={projeto} projetos={projetos} partes={['moedas', 'tributos', 'fretes']} podeEditar={podeEditar}><Parametros projetoId={id} /></Cadastro>}
             {aba === 'maturidade' && (
               <Cadastro projeto={projeto} projetos={projetos} partes={['maturidade']} podeEditar={podeEditar}>

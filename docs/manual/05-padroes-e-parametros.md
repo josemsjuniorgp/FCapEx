@@ -1,6 +1,6 @@
 # 5. Padrões da empresa e parâmetros do projeto
 
-**Para que serve:** cadastrar as "regras de cálculo" que o orçamento usa: **câmbio** das moedas, **tributos**, **fretes** e **BDI**. É o que transforma o preço de tabela de cada item no custo total.
+**Para que serve:** cadastrar as "regras de cálculo" que o orçamento usa: **câmbio** das moedas, **tributos**, **fretes**, **BDI** e **CPU** (composições de preços unitários). É o que transforma o preço de tabela de cada item no custo total.
 **Quem faz:** o **Administrador** cuida dos **Padrões da empresa**. O **Administrador** e o **Orçamentista** ajustam os parâmetros **de cada projeto**.
 **Quanto tempo leva:** 15 a 30 minutos na primeira vez; depois, só atualizações.
 **Antes de começar:** ter a empresa criada. Ter à mão as alíquotas de tributos que a empresa usa, o câmbio do dia e a composição do BDI. Se tiver dúvida sobre o que é cada um, veja o [Módulo 3 do curso](../curso/03-do-preco-ao-custo-total.md).
@@ -15,7 +15,7 @@ Os parâmetros existem em **dois lugares**, e entender a diferença evita confus
 | | **Padrão da empresa** | **Parâmetros do projeto** |
 |---|---|---|
 | **É o quê** | O **modelo**: o ponto de partida | Os valores que **de fato** calculam os Mapas daquele projeto |
-| **Onde fica** | No menu lateral, em **Padrões da empresa** | Dentro do projeto, abas **BDI** e **Parâmetros** |
+| **Onde fica** | No menu lateral, em **Padrões da empresa** | Dentro do projeto, abas **BDI**, **CPU** e **Parâmetros** |
 | **Quem altera** | Só o **Administrador** | **Administrador** e **Orçamentista** |
 | **Quando é usado** | **Todo projeto novo** nasce com uma **cópia** destes valores | Em todos os cálculos dos Mapas, OpEx e estudos do projeto |
 | **Mudou aqui, e agora?** | **Não altera** projetos que já existem | Vale só para **este projeto** |
@@ -32,7 +32,7 @@ Por que assim? Porque um orçamento precisa ser **reprodutível**: se o dólar d
 
    ![Padrões da empresa](img/05-01-padroes.png)
 
-2. A tela tem duas abas: **Parâmetros** (moedas, tributos e fretes) e **BDI**.
+2. A tela tem três abas: **Parâmetros** (moedas, tributos e fretes), **BDI** e **CPU**.
 
 Quem não é Administrador pode **consultar** os parâmetros do projeto, mas vê o aviso de que só o Administrador altera os padrões.
 
@@ -173,14 +173,49 @@ Cada percentual deve estar **entre 0 e 99,99%**. Você pode **Duplicar** um BDI 
 
 ---
 
-## 7. Copiar de outro projeto
+## 7. CPU: composição de preços unitários
 
-Para não redigitar tudo a cada projeto novo, use **Copiar de outro projeto…**. O botão fica no topo das abas **BDI**, **Parâmetros** e **Maturidade** do projeto.
+A **CPU** é um preço que **você mesmo compõe**, com a sua experiência e as suas cotações, para as linhas em que **não existe um preço confiável**. Em vez de digitar um número solto, você lista os **insumos** (material, mão de obra, equipamento, serviço…) que formam **uma unidade** do item, e o sistema calcula o preço.
+
+![Cartão de CPU](img/05-08-cpu.png)
+
+### Como criar
+
+1. Na aba **CPU** (do projeto ou dos Padrões), clique em **Nova CPU**.
+2. Dê um **nome** (ex.: *Concreto fck 30*) e a **unidade** da CPU (ex.: *m³*).
+3. Para cada insumo, preencha: **tipo**, **descrição**, **unidade**, **coeficiente** (quanto do insumo entra em **uma** unidade da CPU), **preço unitário**, **moeda**, **perda** (em %) e, se quiser, a **fonte do preço** (cotação, histórico…). Use **+ insumo** para acrescentar linhas.
+4. O cartão mostra o **custo de cada insumo** e o **Preço da CPU** em tempo real. Quando estiver certo, clique em **Criar CPU**.
+
+A conta de cada insumo é:
+
+> **Custo do insumo = coeficiente × preço × câmbio da moeda × (1 + perda)**  ·  **Preço da CPU = soma dos custos dos insumos**
+
+No exemplo da imagem: cimento (7 sc × R$ 40,00 × 1,05 de perda = R$ 294,00) + aço importado (1 kg × US$ 100,00 × 5,20 = R$ 520,00) + pedreiro (8 h × R$ 25,00 = R$ 200,00) = **R$ 1.014,00 por m³**.
+
+Cada insumo tem a **sua moeda**; o total é sempre calculado em **R$**, pelo câmbio do projeto (ou dos Padrões). Se faltar coeficiente, preço ou câmbio, o cartão diz o que falta e o botão **Criar CPU** fica desabilitado. Dois recursos ajudam na rotina: **Duplicar** (cria uma variação) e **Excluir** (as linhas que usavam a CPU **ficam com o preço que já tinham**, sem o vínculo; revisões emitidas não mudam).
+
+### Como usar numa linha do Mapa
+
+Na grade do Mapa, a coluna **CPU** (bloco **Cotação**) traz a lista das CPUs do projeto. A escolha é **sua**, linha a linha: nada é ligado automaticamente.
+
+- Ao escolher a CPU, o **Preço unit.** da linha passa a vir dela (convertido para a moeda da linha) e a **Origem do preço** vira **Composição de preços unitários**. Os dois campos ficam **travados** enquanto a linha estiver ligada à CPU.
+- Escolhendo **sem CPU**, o vínculo é desfeito e o preço **continua o último valor**, agora editável de novo.
+- A origem *CPU* conta como **preço não firme** na [maturidade](10-maturidade-e-classe-aace.md).
+
+O preço fica **gravado na linha**. Se você mudar a CPU depois, a linha **não muda sozinha**: aparece um aviso **⚠** na célula da CPU e, na barra de ferramentas, o botão **Atualizar preços das CPUs** (com o número de linhas desatualizadas). Ao clicar, o sistema mostra o preço **de → para** de cada linha e só atualiza depois da sua confirmação; dá para **Desfazer**. Revisões já **emitidas** nunca mudam.
+
+> **Quem altera as CPUs:** nos **Padrões da empresa**, só o **Administrador**; no projeto, quem edita o projeto (como nos fretes e no BDI). Projetos novos recebem **uma cópia** das CPUs dos Padrões.
+
+---
+
+## 8. Copiar de outro projeto
+
+Para não redigitar tudo a cada projeto novo, use **Copiar de outro projeto…**. O botão fica no topo das abas **BDI**, **CPU**, **Parâmetros** e **Maturidade** do projeto.
 
 ![Copiar de outro projeto](img/05-07-copiar.png)
 
 1. Em **Copiar de**, escolha a origem: **outro projeto** da empresa ou o **Padrão da empresa**.
-2. Em **O que copiar**, marque as partes: **Moedas e câmbio**, **Tributos**, **Fretes**, **BDIs** e/ou **Fase e classe AACE** (esta última só vem de outro projeto).
+2. Em **O que copiar**, marque as partes: **Moedas e câmbio**, **Tributos**, **Fretes**, **BDIs**, **CPUs** e/ou **Fase e classe AACE** (esta última só vem de outro projeto).
 3. Clique em **Copiar**. O sistema avisa *"Dados copiados. Agora são só deste projeto: edite o que quiser."*
 
 Regras da cópia:
@@ -209,6 +244,8 @@ Regras da cópia:
 | Mudei o Padrão da empresa e o projeto não mudou | É assim: o padrão só vale para projetos **novos** | Use **Copiar de outro projeto… → Padrão da empresa** no projeto |
 | *"Dê um nome ao BDI."* ou *"percentual inválido"* | Falta nome ou há percentual fora de 0 a 99,99% | Preencha o nome e corrija o percentual |
 | *"A moeda XYZ já está cadastrada"* | Código repetido | Altere o câmbio na tabela, em vez de adicionar |
+| *"Já existe uma CPU com esse nome."* | Dois cadastros de CPU com o mesmo nome no projeto | Escolha outro nome ou edite a CPU que já existe |
+| Não consigo escolher a CPU na linha / o preço está travado | A linha está ligada a uma CPU (ou você não pode editar o Mapa) | Para digitar o preço, escolha **sem CPU** na coluna CPU |
 
 ## Veja também
 
