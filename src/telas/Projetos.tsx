@@ -103,7 +103,6 @@ export function Projetos() {
       <section className="stack">
         <div className="row">
           <h1>{clientes.find(c => c.id === cliente)?.nome ?? 'Projetos'}</h1><AjudaLink de="projetos" /><span className="spacer" />
-          {ehAdmin && <button className="btn" onClick={() => ir('/padroes')} title="BDIs, moedas, tributos e fretes que cada projeto novo recebe de cópia">Padrões da empresa</button>}
           {podeEditar && cliente && <button className="btn" disabled={!!semProjeto} title={semProjeto ?? undefined} onClick={() => setNovoProjeto('')}>Novo projeto</button>}
         </div>
         {podeEditar && cliente && semProjeto && <AvisoPlano>{semProjeto}</AvisoPlano>}

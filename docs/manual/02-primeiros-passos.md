@@ -110,6 +110,7 @@ Depois de criar a empresa você chega à tela de **Projetos**, ainda vazia.
 |---|---|---|
 | **Projetos** | Clientes e projetos. É a tela de trabalho: cada projeto tem o seu CapEx, OpEx, cronograma e estudos. | 4 a 21 |
 | **Biblioteca** | Guarda os arquivos de PQ (planilhas de quantidades) que você envia para importar nos Mapas de Preços. | 6 |
+| **Padrões da empresa** | O modelo de BDIs, moedas, tributos e fretes que cada projeto novo recebe de cópia. Só o Administrador vê este item. | 5 |
 | **Carteira de Investimentos** | Compara os estudos de todos os projetos e mostra o que cabe no orçamento de investimento. | 20 |
 | **Equipe** | Quem faz parte da empresa e o papel de cada um. | 3 |
 

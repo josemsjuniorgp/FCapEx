@@ -15,7 +15,7 @@ Os parâmetros existem em **dois lugares**, e entender a diferença evita confus
 | | **Padrão da empresa** | **Parâmetros do projeto** |
 |---|---|---|
 | **É o quê** | O **modelo**: o ponto de partida | Os valores que **de fato** calculam os Mapas daquele projeto |
-| **Onde fica** | Em **Projetos**, botão **Padrões da empresa** | Dentro do projeto, abas **BDI** e **Parâmetros** |
+| **Onde fica** | No menu lateral, em **Padrões da empresa** | Dentro do projeto, abas **BDI** e **Parâmetros** |
 | **Quem altera** | Só o **Administrador** | **Administrador** e **Orçamentista** |
 | **Quando é usado** | **Todo projeto novo** nasce com uma **cópia** destes valores | Em todos os cálculos dos Mapas, OpEx e estudos do projeto |
 | **Mudou aqui, e agora?** | **Não altera** projetos que já existem | Vale só para **este projeto** |
@@ -28,7 +28,7 @@ Por que assim? Porque um orçamento precisa ser **reprodutível**: se o dólar d
 
 ## 2. Os Padrões da empresa
 
-1. Em **Projetos**, clique em **Padrões da empresa** (só aparece para o Administrador).
+1. No menu lateral, clique em **Padrões da empresa** (o item só aparece para o Administrador).
 
    ![Padrões da empresa](img/05-01-padroes.png)
 

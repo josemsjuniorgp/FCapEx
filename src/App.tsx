@@ -28,6 +28,7 @@ const I = (d: string) => <svg viewBox="0 0 24 24"><path d={d} /></svg>;
 const MENU: [string, string, string][] = [
   ['/', 'Projetos', 'M3 7h18M3 12h18M3 17h12'],
   ['/biblioteca', 'Biblioteca', 'M4 4h6l2 2h8v14H4z'],
+  ['/padroes', 'Padrões da empresa', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4'],
   ['/negocio', 'Carteira de Investimentos', 'M3 17l6-6 4 4 8-8M15 7h6v6'],
   ['/equipe', 'Equipe', 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-5-5'],
   ['/plano', 'Plano', 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'],
@@ -35,7 +36,7 @@ const MENU: [string, string, string][] = [
 ];
 
 function Shell() {
-  const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha, veCarteira, plano } = useSessao();
+  const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha, veCarteira, plano, ehAdmin } = useSessao();
   const local = useLocation();
   // documentos legais: públicos, abrem com ou sem login
   if (local.pathname === '/termos') return <Termos />;
@@ -53,7 +54,7 @@ function Shell() {
       <nav className="side" aria-label="Navegação">
         <div className="brand2"><i>FC</i><div><b>FCapEx</b><small>Mapas de Preços CapEx</small></div></div>
         <div className="nav-label">Menu</div>
-        {MENU.filter(([to]) => (to !== '/negocio' || veCarteira) && (to !== '/plano' || plano?.plano !== 'empresa')).map(([to, nome, d]) => (
+        {MENU.filter(([to]) => (to !== '/negocio' || veCarteira) && (to !== '/plano' || plano?.plano !== 'empresa') && (to !== '/padroes' || ehAdmin)).map(([to, nome, d]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'nav-item' + (isActive || (to === '/' && (local.pathname.startsWith('/px/') || local.pathname.startsWith('/projeto/'))) || (to === '/negocio' && local.pathname.startsWith('/estudo/')) || (to === '/ajuda' && local.pathname.startsWith('/curso')) ? ' ativo' : '')}>
             {I(d)}{nome}
           </NavLink>

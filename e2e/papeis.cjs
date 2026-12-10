@@ -38,6 +38,7 @@ const SENHA = 'senha-papeis-1';
   });
   await passo('a lista de papéis mostra Gerência e não mostra Revisor', async () => {
     await nav().getByRole('link', { name: 'Equipe' }).click();
+    await p.locator('.card.row select option').first().waitFor({ state: 'attached' });   // espera a tela carregar antes de ler a lista
     const ops = await p.locator('.card.row select option').allTextContents();
     if (ops.join('|') !== 'Administrador|Orçamentista|Gerência|Somente leitura') throw new Error('opções: ' + ops.join('|'));
   });
@@ -54,6 +55,7 @@ const SENHA = 'senha-papeis-1';
     await nav().getByRole('link', { name: 'Carteira de Investimentos' }).click();
     await p.getByRole('heading', { name: 'Carteira de Investimentos' }).waitFor();
     await p.getByRole('button', { name: 'Novo estudo' }).waitFor();
+    await nav().getByRole('link', { name: 'Padrões da empresa' }).waitFor();   // só o administrador tem o item no menu
   });
   // cria um projeto, para o Orçamentista/Gerência/Leitura terem o que abrir
   await passo('administrador cria um cliente e um projeto', async () => {
@@ -74,6 +76,7 @@ const SENHA = 'senha-papeis-1';
   await passo('orçamentista: o menu não tem Carteira de Investimentos', async () => {
     await nav().getByRole('link', { name: 'Equipe' }).waitFor();
     if (await nav().getByRole('link', { name: 'Carteira de Investimentos' }).count()) throw new Error('o menu mostra a Carteira');
+    if (await nav().getByRole('link', { name: 'Padrões da empresa' }).count()) throw new Error('o menu mostra os Padrões da empresa');
   });
   await passo('orçamentista: abrir /negocio volta para Projetos', async () => {
     await p.goto(SITE + '/negocio');
@@ -109,6 +112,7 @@ const SENHA = 'senha-papeis-1';
   await passo('somente leitura entra', () => entrar(email('leit'), 'Somente leitura'));
   await passo('somente leitura: o menu não tem Carteira e /negocio volta para Projetos', async () => {
     if (await nav().getByRole('link', { name: 'Carteira de Investimentos' }).count()) throw new Error('o menu mostra a Carteira');
+    if (await nav().getByRole('link', { name: 'Padrões da empresa' }).count()) throw new Error('o menu mostra os Padrões da empresa');
     await p.goto(SITE + '/negocio');
     await p.waitForURL(u => new URL(u).pathname === '/');
     await nav().getByRole('link', { name: 'Equipe' }).waitFor();

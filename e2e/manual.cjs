@@ -146,7 +146,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
 
   // ------------------------------------------------------------ Capítulo 5 — Padrões da empresa e parâmetros do projeto
   await passo('padrões da empresa: parâmetros (moedas, tributos, fretes)', async () => {
-    await p.getByRole('button', { name: 'Padrões da empresa' }).click();
+    await irMenu('Padrões da empresa');
     await p.getByRole('heading', { name: 'Padrões da empresa' }).waitFor(); await p.waitForTimeout(500);
     await semAviso(); await p.screenshot({ path: path.join(IMG, '05-01-padroes.png') });
     await foto(p.locator('section.card').filter({ has: p.getByRole('heading', { name: 'Moedas e câmbio' }) }), '05-02-moedas.png');

@@ -59,6 +59,7 @@ Detalhes no [capítulo 4](04-clientes-e-projetos.md).
 |---|---|---|
 | **Projetos** | Clientes e projetos. É a tela de trabalho | todos |
 | **Biblioteca** | Arquivos de PQ (planilhas de quantidades) enviados para importar | todos |
+| **Padrões da empresa** | BDIs, moedas, tributos e fretes que cada projeto novo recebe de cópia | Administrador |
 | **Carteira de Investimentos** | Compara os estudos e mostra o que cabe no orçamento de investimento | Administrador e Gerência |
 | **Equipe** | Quem faz parte da empresa e o papel de cada um | todos |
 
