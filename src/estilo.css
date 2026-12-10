@@ -353,7 +353,7 @@ nav.side .avatar{color:var(--accent-ink);background:var(--accent);border-color:t
 table.grid td.trib-cel{white-space:nowrap}
 table.grid td.trib-cel{display:table-cell}
 .trib-lig{display:inline-flex;align-items:center;gap:2px;float:left;margin-right:6px;cursor:pointer}
-.trib-lig input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.trib-lig input{cursor:pointer}
 .trib-manual{color:var(--accent);font-weight:700;font-size:14px;line-height:1}
 table.grid td.trib-cel.off span:last-child{color:var(--muted)}
 
@@ -866,19 +866,9 @@ table.grid.estudo-tab thead tr.h th{white-space:nowrap}
 .pag-padrao table.t tbody tr.sel td{background:var(--accent-soft)}
 .pag-padrao table.t:not(.bdi-tab) th:first-child,.pag-padrao table.t:not(.bdi-tab) td:first-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) th:first-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) td:first-child{padding-left:14px}
 .pag-padrao table.t:not(.bdi-tab) th:last-child,.pag-padrao table.t:not(.bdi-tab) td:last-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) th:last-child,.projeto-espaco .estudo-corpo .pag-padrao table.t:not(.bdi-tab) td:last-child{padding-right:14px}
-/* caixas de seleção: botões com moldura (marcado = petróleo cheio com o visto em branco) */
-.pag-padrao input[type=checkbox]{appearance:none;-webkit-appearance:none;width:28px;height:22px;margin:0;border:1.5px solid var(--line);border-radius:6px;background:var(--surface);display:inline-grid;place-items:center;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s}
-.pag-padrao input[type=checkbox]::after{content:"";width:10px;height:5px;border:2px solid transparent;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
-.pag-padrao input[type=checkbox]:hover:not(:disabled){border-color:var(--accent)}
-.pag-padrao input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
-.pag-padrao input[type=checkbox]:checked::after{border-color:var(--accent-ink)}
-.pag-padrao input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.pag-padrao input[type=checkbox]:disabled{opacity:.55;cursor:default}
-/* Parâmetros e BDI: caixas de seleção iguais às dos tributos do CapEx (nativas, 14 px, petróleo) */
-.pag-padrao.pag-ck input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;display:inline-block;width:14px;height:14px;border:0;border-radius:0;background:none;accent-color:var(--accent);cursor:pointer;transition:none}
-.pag-padrao.pag-ck input[type=checkbox]::after{content:none}
-.pag-padrao.pag-ck input[type=checkbox]:hover:not(:disabled){border-color:transparent}
-.pag-padrao.pag-ck input[type=checkbox]:disabled{opacity:.55;cursor:default}
+/* caixas de seleção: um só estilo no app inteiro, o mesmo dos tributos do CapEx (nativa, 14 px, petróleo) */
+input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer;vertical-align:middle}
+input[type=checkbox]:disabled{cursor:default}
 /* campos: mesma altura e moldura */
 .pag-padrao .in:not(.bdi-nome):not(.estudo-tab *),.pag-padrao select:not(.estudo-tab select){height:36px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .pag-padrao .group-box .btn.primary{height:36px}
