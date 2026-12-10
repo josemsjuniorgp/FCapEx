@@ -847,9 +847,11 @@ table.t th.acoes,table.t td.acoes{text-align:right;width:1%;white-space:nowrap} 
 table.grid.estudo-tab thead tr.h th{white-space:nowrap}
 @media (max-width:1100px){.kpis.kpi-grade-7{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-grade-7 > .kpi,.kpi-grade-7 > .kpi:nth-child(n+6){grid-column:auto}}
 /* Carteira: tabela de ranking cabe na largura do card */
-.ct-rk thead th{padding:0 6px}
-.ct-rk tbody td{padding:7px 6px}
+.ct-rk thead th{padding:0 5px}
+.ct-rk tbody td{padding:7px 5px}
 .ct-rk tbody td .note{white-space:normal;display:inline-block;max-width:210px;vertical-align:top}
+/* o resumo da linha "Carteira financiada" lista os estudos e pode ser longo: quebra em vez de alargar a tabela */
+.ct-rk tbody tr.total td.note{white-space:normal;min-width:0;line-height:1.35}
 /* Resultados do estudo: cada card (e cada gráfico) em sua própria linha, na largura toda */
 .resultados-coluna{grid-template-columns:minmax(0,1fr)}
 /* Gráficos do estudo: lado a lado quando cabem (cada um com ao menos 560px); senão, um embaixo do outro */
