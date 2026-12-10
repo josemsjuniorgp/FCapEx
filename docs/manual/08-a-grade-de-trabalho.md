@@ -38,7 +38,7 @@ Cada linha da grade é um item da PQ (ou um título de grupo). As colunas aparec
 
 ## 2. Editar células
 
-**As alterações são salvas na hora**, uma a uma, no banco de dados. Não existe botão Salvar na grade.
+**As alterações são salvas na hora**, uma a uma, no banco de dados. Não existe botão Salvar na grade (só na ficha da linha, descrita na [seção 2.1](#21-a-ficha-da-linha-todos-os-campos-numa-janela)).
 
 | Tipo de célula | Como editar |
 |---|---|
@@ -50,6 +50,35 @@ Cada linha da grade é um item da PQ (ou um título de grupo). As colunas aparec
 **Esc** cancela a edição da célula e restaura o valor anterior.
 
 Se não for possível gravar (por exemplo, a conexão caiu), o valor volta ao que estava e o sistema mostra o motivo.
+
+### 2.1 A ficha da linha: todos os campos numa janela
+
+Quando a grade tem muitas colunas, a linha não cabe na tela. A **ficha da linha** reúne **todos os campos daquela linha numa janela só**, inclusive os de colunas que você ocultou ou que não fazem parte do Mapa.
+
+**Como abrir**
+
+- Dê **dois cliques** na linha, em qualquer parte que não seja um campo de digitação (por exemplo, no Check ou no Total geral); ou
+- clique no **número da linha** (coluna **Nº**), que funciona como um link.
+
+![Ficha da linha, com um campo alterado](img/08-08-ficha-da-linha.png)
+
+**O que aparece**
+
+- Os campos ficam **agrupados como na grade** (Identificação, Código EAP, Item, Quantidades, Contratação, Frete, Cotação, Preço, Tributos, Totais).
+- Os campos **calculados** (frete em R$, BDI em R$, tributos, totais, Check) aparecem só para leitura e **se recalculam enquanto você digita**: dá para ver o efeito no Total geral antes de salvar.
+- A etiqueta **oculta na sua tela** marca os campos de colunas que você escondeu em *Gerenciar colunas*. A etiqueta **fora do Mapa** marca os de colunas que o Mapa não usa; o valor continua guardado. Nas colunas Unid, Provisão eng., HH, Pacote, Tipo de Trabalho, Natureza, Moeda, BDI, Frete e Origem do preço, o cálculo ignora o valor guardado enquanto a coluna não fizer parte do Mapa.
+- Nas linhas de **título**, só **Item PQ** e **Descrição** podem ser preenchidos.
+
+**Como editar**
+
+1. Altere os campos que quiser. Os números seguem o mesmo formato da grade (`1.234,56`; em **Provisão eng.** digite a porcentagem).
+2. O botão **Salvar** só fica habilitado **quando há alguma alteração**, e o rodapé diz quantos campos mudaram. Se você voltar um campo ao valor original, ele deixa de contar.
+3. Clique em **Salvar**: todas as alterações são gravadas de uma vez e a janela fecha.
+4. **Cancelar** (ou Esc, ou clicar fora) fecha a janela. Havendo alterações, o sistema pergunta *"Descartar as alterações desta linha?"* antes de perdê-las.
+
+Salvar pela ficha vale **uma ação** no histórico: **Desfazer** (Ctrl+Z, fora dos campos de texto) volta todos os campos da ficha de uma vez.
+
+Em **revisão emitida**, ou para quem tem permissão só de leitura, a ficha abre em **somente leitura**, sem o botão Salvar: serve para consultar a linha inteira.
 
 ### Os destaques de preenchimento
 
@@ -166,7 +195,7 @@ Na barra de botões há as setas **↶ Desfazer** e **↷ Refazer**:
 - O pequeno número no botão é a **quantidade de ações** que podem ser desfeitas (ou refeitas).
 - **O histórico guarda as últimas 3 ações.** Passe o mouse no botão para ver qual ação será desfeita (por exemplo, *"Preço unit. da linha 5 (1.150 → 1.200)"*).
 - Atalhos: **Ctrl+Z** (desfazer) e **Ctrl+Y** ou **Ctrl+Shift+Z** (refazer). Eles só funcionam **fora** dos campos de texto, que têm o desfazer próprio.
-- **Entram no histórico:** editar uma célula, inserir ou excluir item, virar título ou item, ligar ou desligar tributo, importar PQ, excluir PQ, inserir ou excluir coluna.
+- **Entram no histórico:** editar uma célula, salvar a ficha da linha (as alterações de uma vez, como uma ação), inserir ou excluir item, virar título ou item, ligar ou desligar tributo, importar PQ, excluir PQ, inserir ou excluir coluna.
 - **Não entram:** emitir revisão, renomear o Mapa e alterar os dados do Mapa. O histórico é zerado ao sair do Mapa ou emitir revisão.
 
 > Se precisa de mais de 3 passos para trás, a saída é a **comparação com a revisão anterior** ([capítulo 11](11-revisoes-comparacao-e-saidas.md)). Por isso, **emita revisões com frequência**.

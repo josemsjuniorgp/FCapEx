@@ -13,6 +13,7 @@ import { itemVazio } from '../dominio/pq';
 import type { Bdi, Frete, Resultado } from '../dominio/tipos';
 import { ImportarPq } from './ImportarPq';
 import { ExcluirPq } from './ExcluirPq';
+import { FichaItem } from './FichaItem';
 import { RenomearPx } from './RenomearPx';
 import { largurasAutomaticas } from '../app/larguras';
 import { FiltroColuna } from './FiltroColuna';
@@ -54,6 +55,7 @@ export function EditorPx() {
   const setFiltros = useCallback((f: Filtros) => { setFiltrosEstado(f); localStorage.setItem('fcapex:filtros:' + id, JSON.stringify(f)); }, [id]);
   const filtrar = (k: string, f: DefFiltro | null) => { const n = { ...filtros }; if (f) n[k] = f; else delete n[k]; setFiltros(n); };
   const [sel, setSel] = useState<string | null>(null);
+  const [ficha, setFicha] = useState<string | null>(null);      // id da linha aberta na ficha (janela com todos os campos)
   const [painel, setPainel] = useState<'dados' | 'colunas' | null>(null);
   const [importar, setImportar] = useState(false);
   const [excluirPq, setExcluirPq] = useState(false);
@@ -186,6 +188,29 @@ export function EditorPx() {
       rotulo: `${nome} da linha ${antes.seq}${k !== 'titulo' && (de || para) ? ` (${de} → ${para})` : ''}`,
       desfazer: () => gravarCampo(itemId, k, velho), refazer: () => gravarCampo(itemId, k, v),
     });
+  }
+
+  /** Grava vários campos de uma linha de uma vez (tela + banco), sem registrar no histórico. */
+  async function gravarCampos(itemId: string, campos: Partial<ItemPos>) {
+    setItens(l => l.map(i => (i.id === itemId ? { ...i, ...campos } : i)));
+    await atualizarItem(itemId, campos);
+  }
+  /** Salva as mudanças da ficha da linha numa só gravação; uma ação no desfazer. */
+  async function salvarFicha(itemId: string, campos: Partial<ItemPos>): Promise<boolean> {
+    const antes = itens.find(i => i.id === itemId);
+    const chaves = Object.keys(campos);
+    if (!antes || !chaves.length) return false;
+    const velho: Record<string, unknown> = {};
+    for (const k of chaves) velho[k] = (antes as unknown as Record<string, unknown>)[k];
+    setItens(l => l.map(i => (i.id === itemId ? { ...i, ...campos } : i)));
+    const okk = await acao(() => atualizarItem(itemId, campos), `Linha ${antes.seq} salva.`);
+    if (!okk) { setItens(l => l.map(i => (i.id === itemId ? antes : i))); return false; }
+    if (px) atualizarPx(px.id, {}).catch(() => {});
+    registrar({
+      rotulo: `Editar a linha ${antes.seq} na ficha (${plural(chaves.length, 'campo', 'campos')})`,
+      desfazer: () => gravarCampos(itemId, velho as Partial<ItemPos>), refazer: () => gravarCampos(itemId, campos),
+    });
+    return true;
   }
 
   const porPosicao = (l: ItemPos[]) => [...l].sort((a, b) => a.posicao - b.posicao);
@@ -499,9 +524,10 @@ export function EditorPx() {
               {visiveis.map(it => {
                 const r = res.get(it.id)!;
                 return (
-                  <tr key={it.id} className={(it.titulo ? `title nv${niveis.get(it.id) ?? 1} ` : '') + (sel === it.id ? 'sel' : '')} onClick={() => setSel(it.id)}>
+                  <tr key={it.id} className={(it.titulo ? `title nv${niveis.get(it.id) ?? 1} ` : '') + (sel === it.id ? 'sel' : '')} onClick={() => setSel(it.id)}
+                    onDoubleClick={e => { if (!(e.target as HTMLElement).closest('input, textarea, select, button, a, label')) setFicha(it.id); }}>
                     {colunas.map(c => (
-                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} fretes={parametros.fretes} bdis={parametros.bdis}
+                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} onAbrir={() => setFicha(it.id)} fretes={parametros.fretes} bdis={parametros.bdis}
                         moedas={moedas.map(m => [m.codigo, `${m.nome} (${m.simbolo})`] as [string, string])}
                         simbolo={moedas.find(m => m.codigo === it.moeda)?.simbolo ?? ''}
                         dica={c.k === 'chk' ? detalheCheck(it, r, parametros, modelo) : undefined}
@@ -572,6 +598,13 @@ export function EditorPx() {
         </aside>
       </div>
 
+      {ficha && (() => {
+        const itemFicha = itens.find(i => i.id === ficha);
+        return itemFicha ? (
+          <FichaItem key={itemFicha.id} it={itemFicha} colunas={todas} modelo={modelo} ocultas={ocultas} parametros={parametros} moedas={moedas}
+            editavel={editavel} onSalvar={campos => salvarFicha(itemFicha.id, campos)} onFechar={() => setFicha(null)} />
+        ) : null;
+      })()}
       {excluirPq && editavel && (
         <ExcluirPq itens={itens} res={res} onFechar={() => setExcluirPq(false)} onExcluir={excluirPqs} />
       )}
@@ -595,11 +628,18 @@ function agruparCabecalho(cols: Coluna[], extra: boolean): ReactNode[] {
 }
 
 // ------------------------------------------------------------------ célula da grade
-function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, fretes, bdis, subtotal }: {
+function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, fretes, bdis, subtotal }: {
   c: Coluna; it: ItemPos; r: Resultado; editavel: boolean; moedas: [string, string][]; simbolo: string; fretes: Frete[]; bdis: Bdi[]; subtotal?: number;
-  dica?: string; onSalvar: (v: unknown) => void;
+  dica?: string; onSalvar: (v: unknown) => void; onAbrir: () => void;
 }) {
-  if (c.k === 'seq') return <td className="sticky c1 mono centro">{it.seq}</td>;
+  if (c.k === 'seq') {
+    return (
+      <td className="sticky c1 mono centro">
+        <button className="seq-link" title="Abrir a ficha da linha, com todos os campos (ou dê dois cliques na linha)" aria-label={`Abrir a ficha da linha ${it.seq}`}
+          onClick={e => { e.stopPropagation(); onAbrir(); }}>{it.seq}</button>
+      </td>
+    );
+  }
   const centro = CENTRALIZADAS.includes(c.k) ? ' centro' : '';
   // linha de título: só Item PQ e Descrição, sem campo para preencher
   if (it.titulo) {

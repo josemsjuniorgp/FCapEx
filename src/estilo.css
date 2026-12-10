@@ -980,3 +980,24 @@ input[type=checkbox]:disabled{cursor:default}
   .md h2,.md h3,.md img,.md table,.md blockquote{break-inside:avoid}
   .md img{box-shadow:none}
 }
+
+/* Ficha da linha: janela com todos os campos do item (Mapa de Preços) */
+.seq-link{background:none;border:0;padding:2px 6px;font:inherit;color:var(--accent);cursor:pointer;border-radius:5px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.seq-link:hover,.seq-link:focus-visible{text-decoration-color:currentColor;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.ficha{columns:2 440px;column-gap:14px}
+.ficha-grupo{display:flex;flex-direction:column;gap:8px;break-inside:avoid;margin-bottom:14px}
+.ficha-grupo > strong{color:var(--cab-g)}
+.ficha-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 12px;align-items:start}
+.ficha-grade .fld{display:flex;flex-direction:column;align-items:stretch;gap:4px;font-size:12.5px;color:var(--muted);min-width:0;text-align:left}
+.ficha-grade .fld.larga{grid-column:1/-1}
+.ficha-grade .in,.ficha-grade select{width:100%;max-width:none;box-sizing:border-box;color:var(--ink)}
+.ficha-grade .cur{display:flex;align-items:center;gap:0}.ficha-grade .cur input{flex:1;min-width:0}
+.ficha-grade .numi{text-align:right;font-variant-numeric:tabular-nums}
+.ficha-rot{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
+.ficha-rot .fx{font:500 10px var(--mono);color:var(--accent)}
+.ficha-tag{font-size:10.5px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px}
+.ficha-calc{display:block;padding:6px 9px;border-radius:7px;background:color-mix(in srgb,var(--muted) 9%,transparent);color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.ficha-trib{display:flex;align-items:center;gap:8px;color:var(--ink)}
+.ficha-notas{display:flex;flex-direction:column;gap:4px}
+.ficha-rodape{position:sticky;bottom:-18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 -20px -18px;padding:12px 20px;background:var(--surface);border-top:1px solid var(--line)}
+.ficha-rodape .confirm{flex:1}

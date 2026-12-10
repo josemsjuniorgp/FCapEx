@@ -308,6 +308,22 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await p.setViewportSize({ width: 1280, height: 800 });
   });
 
+  await passo('grade: ficha da linha com todos os campos (captura com um campo alterado, sem salvar)', async () => {
+    await p.setViewportSize({ width: 1280, height: 2000 });   // a ficha é alta: aparece inteira
+    const g = p.locator('table.grid tbody tr').filter({ has: p.getByText('OK', { exact: true }) }).first();
+    await g.getByRole('button', { name: /^Abrir a ficha da linha/ }).click();
+    const d = p.getByRole('dialog', { name: /^Linha / });
+    await d.waitFor();
+    const desc = d.locator('label.fld', { hasText: /^\s*Descrição/ }).locator('textarea');
+    await desc.fill((await desc.inputValue()) + ' (exemplo de alteração)');
+    await d.getByText('1 campo alterado').waitFor(); await p.waitForTimeout(400);
+    await foto(d, '08-08-ficha-da-linha.png');
+    await d.getByRole('button', { name: 'Cancelar' }).click();
+    await d.getByRole('button', { name: 'Descartar' }).click();
+    await d.waitFor({ state: 'detached' });
+    await p.setViewportSize({ width: 1280, height: 800 });
+  });
+
   // ------------------------------------------------------------ Capítulo 9 — Do preço unitário ao total geral
   await passo('parâmetros do projeto: três fretes e o BDI Obras Civis', async () => {
     await p.getByRole('button', { name: 'Voltar ao CapEx do projeto' }).click();
