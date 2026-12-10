@@ -163,6 +163,11 @@ export function normalizarCapex(c: Partial<CapexEstudo> | null | undefined): Cap
   };
 }
 
+/** Valor anual "base" de uma linha: quantidade × preço × câmbio (− dedução nas receitas), sem rampa nem reajuste. Nulo se faltar dado ou for título. */
+export const valorBaseLinha = (l: LinhaEstudo, cambio: Record<string, number | null>) =>
+  l.titulo || l.quantidade === null || l.preco === null ? null
+    : l.quantidade * l.preco * (cambio[l.moeda] ?? (l.moeda === 'BRL' ? 1 : 0)) * (l.secao === 'receita' ? 1 - l.deducao : 1);
+
 /** OpEx de um ano cheio de uma lista de linhas (sem rampa nem reajuste): quantidade × preço × câmbio. Linhas sem valor ou título não entram. */
 export function opexAnualBase(linhas: LinhaEstudo[], cambio: Record<string, number | null>): { total: number; fixo: number; variavel: number } {
   let fixo = 0, variavel = 0;

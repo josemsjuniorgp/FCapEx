@@ -128,9 +128,10 @@ export function Estudo() {
 
   async function salvarLinha(lid: string, c: Partial<LinhaEstudo>) {
     const antes = linhas.find(l => l.id === lid);
-    if (!antes) return;
+    if (!antes) return false;
     setLinhas(ls => ls.map(l => (l.id === lid ? { ...l, ...c } : l)));
-    if (!(await acao(() => atualizarLinhaEstudo(lid, c)))) setLinhas(ls => ls.map(l => (l.id === lid ? antes : l)));
+    if (!(await acao(() => atualizarLinhaEstudo(lid, c)))) { setLinhas(ls => ls.map(l => (l.id === lid ? antes : l))); return false; }
+    return true;
   }
   async function inserirLinha(secao: Secao, depoisDe: string | null) {
     if (!empresa) return;

@@ -51,9 +51,10 @@ export function AbaOpex({ projeto, podeEditar, onMudou }: { projeto: Projeto; po
     const troca = (f: (l: LinhaEstudo[]) => LinhaEstudo[]) => setLinhas(m => ({ ...m, [aberto.id]: f(m[aberto.id] ?? []) }));
     const salvarLinha = async (lid: string, c: Partial<LinhaEstudo>) => {
       const antes = ls.find(l => l.id === lid);
-      if (!antes) return;
+      if (!antes) return false;
       troca(x => x.map(l => (l.id === lid ? { ...l, ...c } : l)));
-      if (!(await acao(() => atualizarLinhaOpex(lid, c)))) troca(x => x.map(l => (l.id === lid ? antes : l)));
+      if (!(await acao(() => atualizarLinhaOpex(lid, c)))) { troca(x => x.map(l => (l.id === lid ? antes : l))); return false; }
+      return true;
     };
     const inserirLinha = async (depoisDe: string | null) => {
       const idx = depoisDe ? ls.findIndex(l => l.id === depoisDe) : ls.length - 1;

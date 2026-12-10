@@ -86,6 +86,8 @@ O OpEx de ano cheio passa a **R$ 18.197.480** (17.856.232 − 3.858.752 + 4.200.
 
 O **OpEx adicional deste estudo** é uma grade igual à do orçamento livre ([capítulo 12](12-opex-do-projeto.md)): serve para custos que só existem nesta alternativa. O que for **comum a todas as alternativas** deve ficar no orçamento do projeto, para ser lançado uma vez só.
 
+As linhas de OpEx adicional, de Receitas e de Economias também têm a **ficha da linha**: dois cliques na linha, ou um clique no número dela, abrem uma janela com todos os campos, onde você edita vários de uma vez e só grava ao clicar em **Salvar** (descrita no [capítulo 12](12-opex-do-projeto.md)).
+
 ---
 
 ## 4. Receitas (ou economias)

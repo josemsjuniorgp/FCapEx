@@ -101,6 +101,34 @@ A linha de rodapé resume: *Fixo R$ 3.000.000,00 · Variável R$ 7.272.000,00*.
 - **Títulos:** com uma linha escolhida, **Virar título** a transforma em um cabeçalho de grupo (por exemplo, *PESSOAL*, *ENERGIA*). Títulos não têm valor. **Virar linha** desfaz.
 - **Excluir:** o botão **Excluir** de cada linha pede confirmação (*Excluir esta linha?*). Aqui **não há desfazer**.
 
+### A ficha da linha: todos os campos numa janela
+
+A grade de OpEx é larga e rola para o lado. A **ficha da linha** reúne **todos os campos daquela linha numa janela só**.
+
+**Como abrir**
+
+- Dê **dois cliques** na linha, em qualquer parte que não seja um campo de digitação; ou
+- clique no **número da linha** (coluna **Nº**), que funciona como um link.
+
+![Ficha da linha de OpEx, com um campo alterado](img/12-09-ficha-da-linha-opex.png)
+
+**O que aparece**
+
+- Os campos ficam em quatro grupos: **Identificação** (item, descrição, grupo de custo e área), **Valor** (fixo ou variável, unidade, quantidade, preço e moeda), **Período e reajuste** e **Cotação** (origem do preço).
+- O grupo **Resultado** mostra o **custo anual base** e se recalcula **enquanto você digita**, sem gravar nada ainda. O aviso de problema da linha, se houver, aparece ali também.
+- Em **Ano inicial** e **Ano final**, o texto cinza mostra o que vale quando o campo fica vazio (início e fim do estudo).
+- Numa **linha de título**, só **Item** e **Descrição** podem ser preenchidos.
+
+**Como salvar**
+
+- O botão **Salvar** só habilita quando há mudança. Perto dele, o contador mostra quantos campos foram alterados (*1 campo alterado*, *4 campos alterados*). Se você voltar o campo ao valor original, ele volta a dizer *Nenhuma alteração*.
+- **Salvar** grava todas as mudanças de uma vez e fecha a janela.
+- **Cancelar** com mudanças pergunta *Descartar as alterações desta linha?*; sem mudanças, apenas fecha.
+- Se você só pode ver o orçamento (sem permissão de edição), a ficha abre **somente para leitura**, com o botão **Fechar**.
+- Nas linhas geradas por um montador, o grupo de custo e a área vêm dele e aparecem bloqueados.
+
+A mesma ficha vale para as linhas de **OpEx adicional**, **Receitas** e **Economias** dos estudos.
+
 ### Quando a linha tem problema
 
 Uma linha com problema **não conta no total** e mostra um aviso amarelo na última coluna:

@@ -8,7 +8,7 @@ import type { Item } from './tipos';
 
 type Reg = Record<string, unknown>;
 
-const fmt = (n: number, d: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+export const fmt = (n: number, d: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** Campos de escolha (lista) guardados como id/código; vazio = nenhum. */
 export const CAMPOS_ESCOLHA = ['fnac', 'fint', 'bdi', 'tipo', 'orig', 'moeda', 'origem'];

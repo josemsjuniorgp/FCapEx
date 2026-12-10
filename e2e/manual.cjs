@@ -620,6 +620,22 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await p.waitForTimeout(500);
     await comTela(2100, 900, () => foto(corpo(), '12-04-grade-opex.png'));
   });
+  await passo('opex: ficha da linha com todos os campos (captura com um campo alterado, sem salvar)', async () => {
+    const tela = p.viewportSize();
+    await p.setViewportSize({ width: 1280, height: 1400 });
+    const lin = p.locator('.estudo-tab tbody tr:not(.estudo-total)').first();
+    await lin.getByRole('button', { name: /^Abrir a ficha da linha/ }).click();
+    const d = p.getByRole('dialog', { name: /^Linha / });
+    await d.waitFor();
+    const q = d.locator('label.fld', { hasText: /^\s*Quantidade/ }).locator('input');
+    await q.fill('42');
+    await d.getByText('1 campo alterado').waitFor(); await p.waitForTimeout(400);
+    await foto(d, '12-09-ficha-da-linha-opex.png');
+    await d.getByRole('button', { name: 'Cancelar' }).click();
+    await d.getByRole('button', { name: 'Descartar' }).click();
+    await d.waitFor({ state: 'detached' });
+    await p.setViewportSize(tela);
+  });
   await passo('opex: cartão do orçamento na lista', async () => {
     await p.getByRole('button', { name: /Orçamentos de OpEx/ }).first().click();
     const card = p.locator('.px-card', { hasText: 'OpEx base da planta' });
