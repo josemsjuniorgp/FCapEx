@@ -452,6 +452,7 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
           <span className="note">{ligacao ? 'Exato: vem das atividades do cronograma, na escala do CapEx do estudo.' : 'Proporcional aos dias: o desembolso de cada ano de obra é espalhado pelo calendário a partir da data de partida do projeto.'}</span>
         </section>
       )}
+      <div className="graficos-par">
       <section className="card estudo-bloco">
         <h2>Fluxo de caixa do projeto</h2>
         <p className="note">Barras = caixa de cada ano (vermelho = investimento) · linha = caixa acumulado. Valores reais, R$ milhões.</p>
@@ -462,6 +463,7 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
         <p className="note">Cada premissa variando sozinha (gráfico tornado). VPL em R$ milhões.</p>
         <GraficoTornado base={torn.base} itens={torn.itens} />
       </section>
+      </div>
       <section className="card estudo-bloco estudo-largo">
         <h2>Fluxo ano a ano</h2>
         <p className="note">R$ milhões. VPL {brlCurto(r.vpl)} · payback descontado {r.paybackDescontado ? `ano ${r.paybackDescontado}` : 'fora do horizonte'}.</p>

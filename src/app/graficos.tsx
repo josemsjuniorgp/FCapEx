@@ -1,4 +1,5 @@
 /** Gráficos do Estudo de Viabilidade (SVG próprio, sem biblioteca): fluxo de caixa e tornado. */
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { AnoFluxo } from '../dominio/viabilidade';
 
 const mi = (v: number) => v / 1e6;
@@ -11,10 +12,29 @@ function passo(amplitude: number) {
   return 10 * p10;
 }
 
+/** Largura real (px) do espaço do gráfico: o desenho usa essa largura como viewBox, então a letra
+ *  e as barras ficam no tamanho normal em qualquer tela (em vez de esticar junto com ela). */
+function useLargura(minimo: number, maximo: number): [React.RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(1000);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ler = () => { const v = Math.round(el.clientWidth); if (v > 0) setW(Math.min(maximo, Math.max(minimo, v))); };
+    ler();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(ler);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [minimo, maximo]);
+  return [ref, w];
+}
+
 /** Barras = caixa de cada ano (vermelho = negativo); linha = caixa acumulado; marca do payback. R$ milhões. */
 export function GraficoFluxo({ anos, payback }: { anos: AnoFluxo[]; payback: number | null }) {
-  const W = 1000, H = 320, x0 = 60, y0 = 18, ph = 244;
-  if (!anos.length) return null;
+  const [ref, W] = useLargura(380, 1400);
+  const H = 320, x0 = 60, y0 = 18, ph = 244;
+  if (!anos.length) return <div ref={ref} />;
   const cx = anos.map(a => mi(a.caixa)), ac = anos.map(a => mi(a.acumulado));
   let mn = Math.min(0, ...cx, ...ac), mx = Math.max(0, ...cx, ...ac);
   if (mx - mn < 1e-9) { mx = 1; mn = -1; }
@@ -24,8 +44,9 @@ export function GraficoFluxo({ anos, payback }: { anos: AnoFluxo[]; payback: num
   const bw = (W - x0 - 10) / anos.length;
   const ticks: number[] = []; for (let t = mn; t <= mx + 1e-9; t += st) ticks.push(Math.round(t * 1e6) / 1e6);
   const pi = payback ? anos.findIndex(a => a.ano === payback) : -1;
-  const cada = Math.ceil(anos.length / 24);
+  const cada = Math.ceil(anos.length / Math.max(1, Math.floor((W - x0) / 24)));
   return (
+    <div ref={ref}>
     <svg viewBox={`0 0 ${W} ${H}`} className="grafico" role="img" aria-label="Fluxo de caixa por ano e acumulado">
       {ticks.map(t => (
         <g key={t}>
@@ -54,15 +75,18 @@ export function GraficoFluxo({ anos, payback }: { anos: AnoFluxo[]; payback: num
       <text x={W / 2} y={H - 2} textAnchor="middle" className="eixo">ano do projeto</text>
       <text x={14} y={y0 + ph / 2} textAnchor="middle" className="eixo" transform={`rotate(-90 14 ${y0 + ph / 2})`}>R$ milhões</text>
     </svg>
+    </div>
   );
 }
 
 /** Tornado: VPL com cada premissa variando sozinha; barra vermelha = lado desfavorável. R$ milhões. */
 export function GraficoTornado({ base, itens }: { base: number; itens: { nome: string; baixo: number; alto: number }[] }) {
-  const W = 1000, nomeW = 250, H = 30 + itens.length * 34;
+  const [ref, W] = useLargura(380, 1400);
+  const nomeW = Math.min(250, Math.round(W * 0.4)), H = 30 + itens.length * 34;
   const ext = Math.max(1e-9, ...itens.flatMap(i => [Math.abs(i.baixo - base), Math.abs(i.alto - base)]));
   const meio = nomeW + (W - nomeW - 60) / 2 + 10, esc = (W - nomeW - 90) / 2 / ext;
   return (
+    <div ref={ref}>
     <svg viewBox={`0 0 ${W} ${H}`} className="grafico" role="img" aria-label="Sensibilidade do VPL (tornado)">
       {itens.map((it, i) => {
         const y = 8 + i * 34, xb = meio + (it.baixo - base) * esc, xa = meio + (it.alto - base) * esc;
@@ -80,5 +104,6 @@ export function GraficoTornado({ base, itens }: { base: number; itens: { nome: s
       <line x1={meio} x2={meio} y1={4} y2={H - 20} className="linha-acum" strokeWidth={1.5} />
       <text x={meio} y={H - 5} textAnchor="middle" className="rotulo-acum">VPL base R$ {nf1(mi(base))} mi</text>
     </svg>
+    </div>
   );
 }
