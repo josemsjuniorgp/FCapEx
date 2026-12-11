@@ -12,7 +12,7 @@ export const RESPONSAVEL = {
   endereco: 'Av. Tedinho Alvim, 90, salas 409 e 410, bairro Liberdade, Divinópolis/MG, CEP 35.502-634',
   emailContato: 'contato@fcapex.com.br',          // atendimento e suporte
   emailPrivacidade: 'privacidade@fcapex.com.br',  // encarregado pelo tratamento de dados pessoais (LGPD)
-  encarregado: PENDENTE,        // nome do encarregado
+  encarregado: 'Equipe de Privacidade da NTEC Educação e Treinamentos Ltda',  // encarregado como área da empresa, sem nome de pessoa (confirmar na revisão jurídica)
   foro: 'Divinópolis/MG',       // comarca para eventuais disputas (sede da empresa; confirmar na revisão jurídica)
 };
 

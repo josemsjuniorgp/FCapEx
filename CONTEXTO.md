@@ -27,8 +27,8 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 
 ### Fase 1 do plano comercial (fundação técnica)
 - **Termos de Uso e Política de Privacidade:** páginas públicas `/termos` e `/privacidade` (`src/telas/Legal.tsx`, dados em `src/dominio/legal.ts`).
-  Rascunho em revisão jurídica: só o nome do encarregado está como `[a preencher]` (destacado) em
-  `RESPONSAVEL`; razão social, CNPJ e endereço vêm do cartão CNPJ (NTEC Educação e Treinamentos Ltda, 50.959.187/0001-23) e o foro é a sede (Divinópolis/MG), a confirmar na revisão jurídica; os e-mails já são `contato@` e `privacidade@fcapex.com.br` (a caixa de entrada desses endereços precisa existir/encaminhar). Cadastro exige "Li e aceito"; o aceite grava `termos_versao` e `termos_aceito_em` nos metadados da conta
+  Rascunho em revisão jurídica: o encarregado é a "Equipe de Privacidade da NTEC…" (decisão: nenhum nome de pessoa; sem campos pendentes, some a faixa "versão preliminar");
+  razão social, CNPJ e endereço vêm do cartão CNPJ (NTEC Educação e Treinamentos Ltda, 50.959.187/0001-23) e o foro é a sede (Divinópolis/MG), a confirmar na revisão jurídica; os e-mails já são `contato@` e `privacidade@fcapex.com.br` (a caixa de entrada desses endereços precisa existir/encaminhar). Cadastro exige "Li e aceito"; o aceite grava `termos_versao` e `termos_aceito_em` nos metadados da conta
   (mude `VERSAO_TERMOS` ao alterar o texto de forma relevante). Desde 2026-12-11 o texto diz que o banco fica nos EUA (us-east-2), que é a realidade; ao migrar para São Paulo, trocar o texto (Privacidade seção 4 e FAQ "Onde ficam armazenados…") e `VERSAO_TERMOS`. Seção 8 (cookies) diz que não há analytics: se passar a haver, pedir consentimento (banner) e atualizar.
 - **Monitoramento de erros** (`src/app/monitoramento.ts`): Sentry, só liga com `VITE_SENTRY_DSN` (chunk separado, carregado sob demanda).
   Coleta de usuário, cookies, cabeçalhos, corpos e parâmetros desligada; trilha de cliques desligada; `limparEvento` é a segunda camada.
