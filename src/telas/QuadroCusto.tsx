@@ -57,10 +57,10 @@ export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onPro
   const origem = (g: GrupoQuadro) => (g.montador ? (g.tipoMontador === 'frota' ? 'montador de frota' : g.tipoMontador === 'energia' ? 'montador de energia' : g.tipoMontador === 'mao_de_obra' ? 'montador de mão de obra' : 'montadores') : `${g.linhas} ${g.linhas === 1 ? 'linha' : 'linhas'}`);
   const linhaGrupo = (g: GrupoQuadro, tag: string) => (
     <tr key={tag + g.grupo}><td>{g.grupo}</td><td className="note" style={{ fontWeight: 400 }}>{origem(g)}</td>
-      <td className="num">{mi(g.valor)}</td><td className="num">{unit(g.valor)}</td><td className="num">{nf(pctDe(g.valor), 1)}%</td><td>{barra(g.valor)}</td></tr>);
+      <td className="num">{mi(g.valor)}</td><td className="num">{unit(g.valor)}</td><td className="num">{nf(pctDe(g.valor), 1)}%</td><td className="pct-col">{barra(g.valor)}</td></tr>);
   const linhaTotal = (rot: string, nota: string, v: number) => (
     <tr style={{ fontWeight: 700 }}><td>{rot}</td><td className="note" style={{ fontWeight: 400 }}>{nota}</td>
-      <td className="num">{mi(v)}</td><td className="num">{unit(v)}</td><td className="num">{nf(pctDe(v), 1)}%</td><td>{barra(v, true)}</td></tr>);
+      <td className="num">{mi(v)}</td><td className="num">{unit(v)}</td><td className="num">{nf(pctDe(v), 1)}%</td><td className="pct-col">{barra(v, true)}</td></tr>);
   const faixa = (rot: string, nota: string) => (
     <tr><td colSpan={6} style={{ background: 'var(--cab-h)', color: 'var(--cab-h-ink)', fontWeight: 700 }}>{rot} <span className="note" style={{ fontWeight: 400, color: 'var(--cab-h-ink)' }}>· {nota}</span></td></tr>);
 
@@ -106,7 +106,7 @@ export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onPro
               {q.porArea.map(a => (
                 <tr key={a.area}><td>{a.area}</td><td className="num">{mi(a.fixo)}</td><td className="num">{mi(a.variavel)}</td><td className="num"><b>{mi(a.total)}</b></td>
                   <td className="num">{unit(a.total)}</td><td className="num">{q.industrial > 0 ? nf(a.total / q.industrial * 100, 1) : '0,0'}%</td>
-                  <td><BarraPct pct={q.industrial > 0 ? a.total / q.industrial * 100 : 0} /></td></tr>
+                  <td className="pct-col"><BarraPct pct={q.industrial > 0 ? a.total / q.industrial * 100 : 0} /></td></tr>
               ))}
               <tr style={{ fontWeight: 700 }}><td>Custo industrial</td><td className="num">{mi(q.totalFixo)}</td><td className="num">{mi(q.totalVariavel)}</td><td className="num">{mi(q.industrial)}</td>
                 <td className="num">{unit(q.industrial)}</td><td className="num">100,0%</td><td /></tr>
