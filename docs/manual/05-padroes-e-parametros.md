@@ -215,13 +215,14 @@ Para não redigitar tudo a cada projeto novo, use **Copiar de outro projeto…**
 ![Copiar de outro projeto](img/05-07-copiar.png)
 
 1. Em **Copiar de**, escolha a origem: **outro projeto** da empresa ou o **Padrão da empresa**.
-2. Em **O que copiar**, marque as partes: **Moedas e câmbio**, **Tributos**, **Fretes**, **BDIs**, **CPUs** e/ou **Fase e classe AACE** (esta última só vem de outro projeto).
-3. Clique em **Copiar**. O sistema avisa *"Dados copiados. Agora são só deste projeto: edite o que quiser."*
+2. A janela lista, **da aba em que você está**, tudo o que existe na origem, **item por item**: na aba **Parâmetros**, as moedas, os tributos e os fretes; na aba **BDI**, os BDIs; na aba **CPU**, as CPUs. Todos vêm marcados. **Desmarque** o que você não quer levar, ou use a caixa **Todos** de cada grupo para marcar ou desmarcar o grupo inteiro. Na aba **Maturidade**, a opção é copiar a **fase e a classe AACE** (só vem de outro projeto).
+3. O botão mostra quantos itens serão copiados (*"Copiar 3 itens"*). Clique nele. O sistema avisa *"Dados copiados. Agora são só deste projeto: edite o que quiser."*
 
 Regras da cópia:
 
 - É uma **cópia**, sem vínculo: depois de copiar, mudar em um projeto **não altera o outro**.
-- Itens com o **mesmo nome** são **atualizados**; os que não existem são **criados**; **nada é apagado**.
+- Só os itens **marcados** são copiados. Os desmarcados não são tocados.
+- Itens com o **mesmo nome** são **atualizados** (a lista avisa *"já existe aqui, será atualizado"*); os que não existem são **criados**; **nada é apagado**.
 
 > **Dica de rotina:** quando o dólar ou uma alíquota mudar, atualize primeiro o **Padrão da empresa** e depois use **Copiar → Padrão da empresa** nos projetos em que você quer aplicar a mudança. Os demais seguem com os valores antigos, sem surpresas.
 

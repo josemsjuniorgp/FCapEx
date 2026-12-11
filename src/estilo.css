@@ -1032,3 +1032,8 @@ input[type=checkbox]:disabled{cursor:default}
 .btn.cpu-atualizar { border-color: var(--warn); }
 .cpu-qtd { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 9px; background: var(--warn); color: #fff; font-size: 12px; text-align: center; }
 .cpu-mudancas { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+
+/* Copiar de outro projeto: escolher item a item */
+.copiar-grupo { display: grid; gap: 6px; }
+.copiar-itens { list-style: none; margin: 0; padding: 4px 0 0 4px; max-height: 190px; overflow: auto; display: grid; gap: 4px; }
+.copiar-todos { padding-bottom: 4px; border-bottom: 1px solid var(--borda, #dbe3e6); }

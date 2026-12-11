@@ -34,6 +34,12 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByLabel('Coeficiente do insumo 1').fill('1,1'); await p.getByLabel('Preço do insumo 1', { exact: true }).fill('100');
     await p.getByRole('button', { name: 'Criar CPU' }).click();
     await p.getByText('Brita graduada criada.').waitFor();
+    await p.getByRole('button', { name: 'Nova CPU' }).click();
+    const n2 = p.getByRole('region', { name: 'Nova CPU' });
+    await n2.getByLabel('Nome da CPU').fill('Areia lavada'); await n2.getByLabel('Unidade da CPU').fill('m³');
+    await n2.getByLabel('Coeficiente do insumo 1').fill('1'); await n2.getByLabel('Preço do insumo 1', { exact: true }).fill('80');
+    await n2.getByRole('button', { name: 'Criar CPU' }).click();
+    await p.getByText('Areia lavada criada.').waitFor();
   });
 
   await passo('projeto novo recebe a CPU padrão; copiar de outro projeto traz as CPUs', async () => {
@@ -90,6 +96,34 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await nova.getByRole('button', { name: 'Criar CPU' }).click();
     await p.getByText('Já existe uma CPU com esse nome.').waitFor();
     await nova.getByRole('button', { name: 'Cancelar' }).click();
+  });
+
+  await passo('copiar do padrão escolhendo a CPU: só a marcada vem (e o botão conta os itens)', async () => {
+    await p.getByRole('button', { name: 'Copiar de outro projeto…' }).click();
+    const d = p.getByRole('dialog', { name: /Copiar para Projeto C/ });
+    await d.getByLabel('Origem da cópia').selectOption({ label: 'Padrão da empresa' });
+    await d.getByText('Brita graduada (m³)').waitFor(); await d.getByText('Areia lavada (m³)').waitFor();
+    await d.getByRole('button', { name: 'Copiar 2 itens' }).waitFor();
+    await d.getByLabel('Marcar todos: CPUs').uncheck();                                 // desmarca tudo
+    if (!await d.getByRole('button', { name: 'Copiar', exact: true }).isDisabled()) throw new Error('sem item marcado, Copiar deveria estar desabilitado');
+    await d.locator('li', { hasText: 'Brita graduada' }).getByRole('checkbox').check();
+    await d.getByRole('button', { name: 'Copiar 1 item' }).waitFor();
+    await p.screenshot({ path: `${S}/shots/cpu-copiar.png` });
+    await d.getByRole('button', { name: 'Copiar 1 item' }).click();
+    await p.getByText(/Dados copiados/).waitFor();
+    await p.getByLabel('Nome da CPU').and(p.locator('[value="Brita graduada"]')).waitFor();
+    if (await p.getByLabel('Nome da CPU').and(p.locator('[value="Areia lavada"]')).count()) throw new Error('a CPU não marcada também foi copiada');
+  });
+
+  await passo('Parâmetros: o diálogo lista moedas, tributos e fretes para escolher item a item', async () => {
+    await p.getByRole('tab', { name: 'Parâmetros', exact: true }).click();
+    await p.getByRole('button', { name: 'Copiar de outro projeto…' }).click();
+    const d = p.getByRole('dialog', { name: /Copiar para Projeto C/ });
+    await d.getByRole('group', { name: 'Moedas e câmbio' }).waitFor(); await d.getByRole('group', { name: 'Tributos' }).waitFor(); await d.getByRole('group', { name: 'Fretes' }).waitFor();
+    await d.getByLabel('Marcar todos: Tributos').uncheck();
+    await d.getByText(/Todos.*\(0 de/).first().waitFor();
+    await d.getByRole('button', { name: 'Cancelar' }).click();
+    await p.getByRole('tab', { name: 'CPU', exact: true }).click();
   });
 
   let cab;

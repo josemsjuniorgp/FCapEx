@@ -287,6 +287,33 @@ export type ParteParametros = 'moedas' | 'tributos' | 'fretes' | 'bdis' | 'cpus'
 /** Copia VALORES de outro projeto (ou do padrão da empresa, origem = null) para este projeto. Sem vínculo. */
 export const copiarParametros = async (destino: string, origem: string | null, partes: ParteParametros[]) =>
   ok(await supabase.rpc('copiar_parametros', { destino, origem, partes }));
+/** Itens escolhidos para copiar: moedas pelo código; tributos, fretes, BDIs e CPUs pelo id na origem. */
+export interface SelecaoCopia { moedas: string[]; tributos: string[]; fretes: string[]; bdis: string[]; cpus: string[] }
+/**
+ * Copia SÓ os itens escolhidos (origem: parâmetros já carregados de outro projeto ou do padrão da empresa) para o destino.
+ * Mesma regra da cópia inteira: item de mesmo nome (moeda: mesmo código; frete: mesmo tipo e nome) é atualizado no lugar,
+ * os que faltam são criados e nada é apagado. Sem vínculo depois de copiar.
+ */
+export async function copiarSelecao(emp: string, destino: string, origem: ParametrosEscopo, atual: ParametrosEscopo, sel: SelecaoCopia) {
+  const po = origem.p, pd = atual.p;
+  for (const m of origem.moedas.filter(x => sel.moedas.includes(x.codigo))) await salvarMoeda(emp, destino, m);
+  for (const t of po.tributos.filter(x => sel.tributos.includes(x.id))) {
+    const ja = pd.tributos.find(x => x.nome.trim() === t.nome.trim());
+    await salvarTributo(emp, destino, { ...t, id: ja?.id });
+  }
+  for (const f of po.fretes.filter(x => sel.fretes.includes(x.id))) {
+    const ja = pd.fretes.find(x => x.tipo === f.tipo && x.nome.trim() === f.nome.trim());
+    await salvarFrete(emp, destino, { ...f, id: ja?.id });
+  }
+  for (const b of po.bdis.filter(x => sel.bdis.includes(x.id))) {
+    const ja = pd.bdis.find(x => x.nome.trim() === b.nome.trim());
+    await salvarBdi(emp, destino, { ...b, id: ja?.id });
+  }
+  for (const c of (po.cpus ?? []).filter(x => sel.cpus.includes(x.id))) {
+    const ja = (pd.cpus ?? []).find(x => x.nome.trim() === c.nome.trim());
+    await gravarCpu(emp, destino, { ...c, id: ja?.id, insumos: c.insumos.map(i => ({ ...i, id: crypto.randomUUID() })) });
+  }
+}
 export const excluirFrete = async (id: string) => ok(await supabase.from('fretes').delete().eq('id', id));
 export const excluirTributo = async (id: string) => ok(await supabase.from('tributos').delete().eq('id', id));
 
