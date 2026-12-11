@@ -41,7 +41,10 @@ function ok<T>(r: { data: T; error: { message: string } | null }): T {
   return r.data;
 }
 
+/** O banco ainda não recebeu a atualização das CPUs (tabelas cpus/cpu_insumos e coluna itens.cpu_id). */
+export const MSG_SEM_CPU = 'O recurso de CPU ainda não está ativo no banco de dados (falta aplicar a atualização do banco).';
 export function traduzErro(msg: string): string {
+  if (/(table|relation) .*\bcpus?\b|cpu_insumos|cpu_id|'cpus'/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_CPU;
   if (ehMensagemDeLimite(msg)) return limpaMensagemDeLimite(msg);   // limite do plano: o banco já escreve a frase em português
   if (/row-level security|permission denied/i.test(msg)) return 'Você não tem permissão para esta ação.';
   if (/pxs_empresa_id_codigo_key/i.test(msg)) return 'Já existe um Mapa com esse código.';
@@ -174,6 +177,10 @@ const insumoDoBanco = (i: InsumoDb): CpuInsumo => ({
 });
 /** Todas as CPUs da empresa (padrão e de cada projeto) com os insumos, de mil em mil. */
 async function carregarCpus(emp: string): Promise<{ projeto_id: string | null; cpu: Cpu }[]> {
+  try { return await lerCpus(emp); }
+  catch (e) { if (e instanceof Error && e.message === MSG_SEM_CPU) return []; throw e; }   // banco sem a atualização: segue sem CPUs
+}
+async function lerCpus(emp: string): Promise<{ projeto_id: string | null; cpu: Cpu }[]> {
   const out: { projeto_id: string | null; cpu: Cpu }[] = [];
   for (let de = 0; ; de += 1000) {
     const lote = ok(await supabase.from('cpus')
@@ -210,6 +217,10 @@ export async function gravarCpu(emp: string, projeto: Escopo, c: Omit<Cpu, 'id'>
 }
 /** Quantas linhas (de revisões em edição) usam cada CPU. */
 export async function usoDasCpus(emp: string): Promise<Record<string, number>> {
+  try { return await lerUsoDasCpus(emp); }
+  catch (e) { if (e instanceof Error && e.message === MSG_SEM_CPU) return {}; throw e; }
+}
+async function lerUsoDasCpus(emp: string): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   for (let de = 0; ; de += 1000) {
     const lote = ok(await supabase.from('itens').select('cpu_id, revisoes!inner(emitida_em)').eq('empresa_id', emp)
@@ -367,7 +378,11 @@ export async function listarItens(revisao: string): Promise<ItemPos[]> {
 
 export async function inserirItens(emp: string, revisao: string, itens: ItemPos[]) {
   for (let i = 0; i < itens.length; i += 500) {
-    const lote = itens.slice(i, i + 500).map(it => ({ id: it.id, empresa_id: emp, revisao_id: revisao, ...paraBanco(it) }));
+    const lote = itens.slice(i, i + 500).map(it => {
+      const o = { id: it.id, empresa_id: emp, revisao_id: revisao, ...paraBanco(it) } as Record<string, unknown>;
+      if (!o.cpu_id) delete o.cpu_id;   // linha sem CPU: não manda a coluna (funciona também em banco sem a atualização das CPUs)
+      return o;
+    });
     ok(await supabase.from('itens').insert(lote));
   }
 }
