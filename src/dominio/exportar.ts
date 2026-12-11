@@ -5,6 +5,7 @@
  */
 import type ExcelJS from 'exceljs';
 import { bdiDe, bdiFinal, calcular, CORES_TITULO, gruposPorTitulo, niveisTitulos, totais } from './calculo';
+import { escalationDaLinha, type DatasPadrao } from './escalation';
 import { aderencia, calcularMaturidade, CLASSES, faixaTxt, nomeOrigem, ORIGENS, ROTULO_ADERENCIA } from './maturidade';
 import { CENTRALIZADAS, OPCOES, colunasCompletas, idDoTributo, type Coluna } from './colunas';
 import type { Bdi, Item, Parametros, Resultado } from './tipos';
@@ -24,6 +25,8 @@ export interface DadosExportacao {
   itens: Item[];
   parametros: Parametros;
   moedas: MoedaExportacao[];
+  /** datas padrão do Mapa para o escalation */
+  datas?: DatasPadrao | null;
   geradoEm?: Date;
 }
 
@@ -47,7 +50,7 @@ const ROT_CHK = { OK: 'OK', INCOMPLETO: 'Incompleto', ERRO: 'Erro de classifica�
 
 const LARGURA: Record<string, number> = {
   seq: 6, pqdoc: 16, item: 11, area: 8, subarea: 9, ativo: 11, desc: 52, un: 7, qtd: 12, prov: 10, hh: 9,
-  pacote: 13, tipo: 17, orig: 13, moeda: 9, preco: 15, bdi: 22, bdiv: 15, base: 17, trib: 16, parc: 17, ger: 18, chk: 20,
+  pacote: 13, tipo: 17, orig: 13, moeda: 9, preco: 15, bdi: 22, bdiv: 15, base: 17, trib: 16, parc: 17, ger: 18, chk: 20, esc: 26, dbase: 13, dgasto: 13, escv: 16, totesc: 19,
 };
 
 function rotuloOpcao(k: 'tipo' | 'orig', v: string) {
@@ -76,8 +79,8 @@ export async function gerarExcel(d: DadosExportacao): Promise<ArrayBuffer> {
 
   const cols = new Set(d.px.colunas);
   const colunas = colunasCompletas(d.parametros.tributos).filter(c => c.k === 'seq' || cols.has(c.k));
-  const res = new Map<string, Resultado>(d.itens.map(it => [it.id, calcular(it, d.parametros, cols)]));
-  const tot = totais(d.itens, d.parametros, cols);
+  const res = new Map<string, Resultado>(d.itens.map(it => [it.id, calcular(it, d.parametros, cols, d.datas)]));
+  const tot = totais(d.itens, d.parametros, cols, d.datas);
   const usd = d.parametros.cambio.USD ?? null;
   const simbolo = (codigo: string) => d.moedas.find(m => m.codigo === codigo)?.simbolo ?? codigo;
   const quando = (d.geradoEm ?? new Date()).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -229,8 +232,8 @@ function abaPx(
           cel.fill = fill(fundo);
           cel.alignment = { horizontal: 'center', vertical: 'middle' };
         } else {
-          const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv'];
-          cel.value = v ?? ((c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv') && r.base !== null ? 0 : null);
+          const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'totesc'];
+          cel.value = v ?? ((c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv' || c.k === 'escv') && r.base !== null ? 0 : null);
           cel.numFmt = FMT_BRL;
           cel.fill = fill(par ? 'FFE7ECF0' : COR.calc);
           if (c.k === 'ger') cel.font = { name: FONTE, size: 10, bold: true, color: { argb: COR.tinta } };
@@ -241,6 +244,8 @@ function abaPx(
       if (c.k === 'seq') cel.value = it.seq;
       else if (c.k === 'tipo' || c.k === 'orig') cel.value = v ? rotuloOpcao(c.k, String(v)) : null;
       else if (c.k === 'origem') cel.value = nomeOrigem(String(v ?? '')) || null;
+      else if (c.k === 'esc') { const e = d.parametros.escalations?.find(x => x.id === v); cel.value = e ? `${e.nome} (${pctBr(e.taxa)} a.a.)` : null; }
+      else if (c.k === 'dbase' || c.k === 'dgasto') { const e = escalationDaLinha(it, d.parametros.escalations ?? [], d.datas); const dt = c.k === 'dbase' ? e.base : e.gasto; cel.value = dt ? dt.split('-').reverse().join('/') : null; cel.alignment = { horizontal: 'center' }; }
       else if (c.k === 'cpu') cel.value = d.parametros.cpus?.find(x => x.id === v)?.nome ?? null;
       else if (c.k === 'bdi') { const b = bdiDe(d.parametros, it.bdi); cel.value = b ? `${b.nome} (${pctBr(bdiFinal(b))})` : '-'; }
       else if (c.k === 'fnac' || c.k === 'fint') { const f = d.parametros.fretes.find(x => x.id === v); cel.value = f ? `${f.nome}${f.local ? ` · ${f.local}` : ''}` : null; }
@@ -262,7 +267,7 @@ function abaPx(
   // --- linha de total
   const ultimaItem = linha - 1;
   const rt = ws.getRow(linha);
-  const somas: Record<string, number> = { bdiv: 0, fnacv: 0, fintv: 0, base: 0, trib: 0, parc: 0, ger: 0 };
+  const somas: Record<string, number> = { bdiv: 0, fnacv: 0, fintv: 0, base: 0, trib: 0, parc: 0, ger: 0, escv: 0, totesc: 0 };
   for (const it of d.itens) for (const k of Object.keys(somas)) somas[k] += res.get(it.id)?.[k as 'base'] || 0;
   for (const c of colunas) { const id = idDoTributo(c.k); if (id) somas[c.k] = tot.porTributo[id] || 0; }
   colunas.forEach((c, i) => {
@@ -391,6 +396,14 @@ function abaResumo(
   tt.font = { name: FONTE, size: 10.5, bold: true, color: { argb: COR.acentoEscuro } };
   const tv = ws.getCell(linha, 4); tv.value = tot.ger; tv.numFmt = FMT_BRL;
   tv.font = { name: FONTE, size: 12, bold: true, color: { argb: COR.acentoEscuro } };
+  if (tot.escv !== 0) {
+    // escalation à parte do custo-base
+    for (const [rot, v] of [['ESCALATION (R$)', tot.escv], ['TOTAL COM ESCALATION (R$)', tot.totesc]] as const) {
+      linha++;
+      const a = ws.getCell(linha, 1); a.value = rot; a.font = { name: FONTE, size: 10.5, bold: true, color: { argb: COR.acentoEscuro } };
+      const b = ws.getCell(linha, 4); b.value = v; b.numFmt = FMT_BRL; b.font = { name: FONTE, size: 12, bold: true, color: { argb: COR.acentoEscuro } };
+    }
+  }
   ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 }
 
@@ -445,6 +458,16 @@ function abaParametros(wb: ExcelJS.Workbook, d: DadosExportacao, quando: string)
     const nb = ws.getCell(linha - 2, 1);
     nb.value = 'BDI = (1 + AC + S + G + R + parcelas personalizadas) × (1 + DF) × (1 + L) − 1 (sem tributos: eles são calculados à parte em cada linha).';
     nb.font = { name: FONTE, size: 9, italic: true, color: { argb: COR.cinza } };
+  }
+  const escUsadas = new Set(d.itens.filter(i => !i.titulo && i.esc).map(i => i.esc));
+  const escs = (d.parametros.escalations ?? []).filter(e => escUsadas.has(e.id));
+  if (escs.length) {
+    bloco('Escalation (taxas usadas neste Mapa)', ['Taxa', 'Observação', 'Taxa a.a.', 'Linhas'],
+      escs.map(e => [e.nome, e.observacao, e.taxa, d.itens.filter(i => !i.titulo && i.esc === e.id).length]), [null, null, '0.00%', '0']);
+    const dm = d.datas;
+    const ne = ws.getCell(linha - 2, 1);
+    ne.value = `Escalation = Total geral × ((1 + taxa)^anos − 1), com anos entre a data-base do preço e a data do gasto (dias ÷ 365,25).${dm?.base || dm?.gasto ? ` Datas padrão do Mapa: base ${dm.base ? dm.base.split('-').reverse().join('/') : '—'}, gasto ${dm.gasto ? dm.gasto.split('-').reverse().join('/') : '—'}.` : ''}`;
+    ne.font = { name: FONTE, size: 9, italic: true, color: { argb: COR.cinza } };
   }
   bloco('Tributos', ['Tributo', 'Aplica-se a', 'Alíquota', 'Forn. / Serv. / Nac. / Imp.'],
     d.parametros.tributos.length

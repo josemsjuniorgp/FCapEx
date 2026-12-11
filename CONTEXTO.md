@@ -286,6 +286,21 @@ https://claude.ai/artifact/JYN8UwLNZzY9P8GDnkZHjr
 - Próximo passo: Fase 1 (Supabase Pro + banco em São Paulo, Vercel Pro, app.fcapex.com.br, homologação, monitoramento,
   Termos/Privacidade). Custo estimado ~US$ 55/mês. Falta saber se os dados atuais de produção são reais ou testes.
 
+### Escalation (reajuste de preços no tempo) — primeira versão e melhorias futuras
+Primeira versão (decidida em 11/12/2026): taxas % ao ano por categoria (tabela `escalations`, igual a BDI e CPU: padrão da empresa + cópia por projeto),
+data-base do preço e data prevista do gasto por linha (padrão por Mapa em "Dados do Mapa"), escalation = Total geral × ((1 + taxa)^anos − 1)
+(BDI, frete e tributos acompanham proporcionalmente), mostrado **à parte** do custo-base ("Total com escalation"); só no Mapa.
+**Implementada** (migração `20261211000027_escalation.sql`; código em `src/dominio/escalation.ts`, `src/telas/Escalation.tsx`, colunas `esc`/`dbase`/`dgasto`/`escv`/`totesc` na grade; roteiro `e2e/escalation.cjs`; manual cap. 5 seção 8 e cap. 9 seção 7).
+Melhorias futuras (implementar com o tempo, nesta ordem de interesse):
+- **E1. Índices mensais** (INCC, IPCA, IGP-M, PPI etc.): curva de índice por mês em vez de uma taxa única ao ano.
+- **E2. Data do gasto ligada ao Cronograma**: a linha herda a data da atividade (início, meio ou fim) em vez de data digitada.
+- **E3. Escalation nos estudos**: o fluxo ano a ano e o VPL usam os valores escalonados na data de cada gasto (nominal x real).
+- **E4. Taxas diferentes por ano** (ex.: 6% em 2027, 4% em 2028) na mesma taxa.
+- **E5. Congelar taxas e datas padrão do Mapa na emissão da revisão** (hoje, como câmbio e fretes, valem as de hoje).
+- **E6. Câmbio projetado por ano** (desvalorização cambial prevista) separado do escalation na moeda original.
+- **E7. Escalation por insumo da CPU**.
+- **E8. Relatórios**: quadro "custo-base + escalation + contingência" no Excel e na Carteira; escalation por pacote/área.
+
 ## Pendências
 1. **Supabase Pro + mudar o banco para São Paulo** antes do primeiro cliente real (backup diário, sem pausa
    por inatividade, LGPD/latência). No grátis não cabe um segundo projeto.

@@ -241,7 +241,7 @@ export function bdiDaPlanilha(v: unknown, bdis: Bdi[]): string | null {
 
 export const itemVazio = (id: string, seq: number): Item => ({
   id, seq, titulo: false, pqdoc: '', item: '', area: '', subarea: '', ativo: '', desc: '', un: '',
-  qtd: null, prov: null, hh: null, pacote: '', tipo: '', orig: '', moeda: '', preco: null, bdi: null, tribLigados: {}, fnac: null, fint: null, origem: '', cpu: null,
+  qtd: null, prov: null, hh: null, pacote: '', tipo: '', orig: '', moeda: '', preco: null, bdi: null, tribLigados: {}, fnac: null, fint: null, origem: '', cpu: null, esc: null, dbase: null, dgasto: null,
 });
 
 export interface OpcoesImportacao {

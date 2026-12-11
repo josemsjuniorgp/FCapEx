@@ -7,6 +7,7 @@
  * Títulos-pai dos itens que sobram continuam visíveis (contexto).
  */
 import type { Cpu } from './cpu';
+import type { Escalation } from './escalation';
 import { bdiFinal } from './calculo';
 import { OPCOES, idDoTributo, type Coluna } from './colunas';
 import { nomeOrigem } from './maturidade';
@@ -32,6 +33,7 @@ export interface ContextoFiltro {
   fretes: Frete[];
   bdis: Bdi[];
   cpus?: Cpu[];
+  escalations?: Escalation[];
 }
 
 const nf = (n: number, d: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -59,6 +61,8 @@ export function valorExibido(c: Coluna, it: Item, cx: ContextoFiltro): string {
   if (c.k === 'moeda') { const m = cx.moedas.find(x => x.codigo === v); return m ? `${m.nome} (${m.simbolo})` : String(v ?? ''); }
   if (c.k === 'fnac' || c.k === 'fint') { const f = cx.fretes.find(x => x.id === v); return f ? `${f.nome}${f.local ? ` · ${f.local}` : ''}` : ''; }
   if (c.k === 'cpu') return cx.cpus?.find(x => x.id === v)?.nome ?? '';
+  if (c.k === 'esc') { const e = cx.escalations?.find(x => x.id === v); return e ? `${e.nome} (${nf(e.taxa * 100, 2)}% a.a.)` : ''; }
+  if (c.k === 'dbase' || c.k === 'dgasto') return v ? String(v).split('-').reverse().join('/') : '';
   if (c.k === 'bdi') { const b = cx.bdis.find(x => x.id === v); return b ? `${b.nome} (${nf(bdiFinal(b) * 100, 2)}%)` : ''; }
   if (colunaNumerica(c)) {
     const n = valorNumerico(c, it, cx);

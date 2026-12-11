@@ -24,6 +24,7 @@ export const AJUDA = {
   projetoCronograma: T('14-cronograma', 'Cronograma'),
   projetoBdi: T('05-padroes-e-parametros', 'Padrões da empresa e parâmetros do projeto'),
   projetoCpu: T('05-padroes-e-parametros', 'Padrões da empresa e parâmetros do projeto'),
+  projetoEscalation: T('05-padroes-e-parametros', 'Padrões da empresa e parâmetros do projeto'),
   projetoParametros: T('05-padroes-e-parametros', 'Padrões da empresa e parâmetros do projeto'),
   projetoMaturidade: T('10-maturidade-e-classe-aace', 'Maturidade e classe AACE'),
   projetoNegocio: T('15-criar-o-estudo', 'Criar o estudo (Modelo de Negócio)'),

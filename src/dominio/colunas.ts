@@ -44,6 +44,11 @@ export const COLUNAS: Coluna[] = [
   { k: 'parc', h: 'Total parcial (R$)', g: 'Totais', t: 'calc', f: 'base + tributos' },
   { k: 'ger', h: 'Total geral (R$)', g: 'Totais', t: 'calc', f: 'parcial × (1 + provisão)', lock: true },
   { k: 'chk', h: 'Check', g: 'Totais', t: 'calc', lock: true },
+  { k: 'esc', h: 'Taxa de escalation', g: 'Escalation', t: 'in', w: 190 },
+  { k: 'dbase', h: 'Data-base do preço', g: 'Escalation', t: 'in', w: 140 },
+  { k: 'dgasto', h: 'Data do gasto', g: 'Escalation', t: 'in', w: 140 },
+  { k: 'escv', h: 'Escalation (R$)', g: 'Escalation', t: 'calc', f: 'total geral × ((1 + taxa)^anos − 1), anos entre a data-base e a data do gasto' },
+  { k: 'totesc', h: 'Total com escalation (R$)', g: 'Escalation', t: 'calc', f: 'total geral + escalation' },
 ];
 
 export const coluna = (k: string) => COLUNAS.find(c => c.k === k);
@@ -60,7 +65,7 @@ export const OPCOES = {
 } as const;
 
 /** Valor usado no cálculo quando a coluna não faz parte do modelo da PX. */
-export const PADROES = { un: '', prov: 0, hh: 0, pacote: 'N/A', tipo: 'F', orig: 'N', moeda: 'BRL', bdi: null, fnac: null, fint: null, origem: '', cpu: null } as const;
+export const PADROES = { un: '', prov: 0, hh: 0, pacote: 'N/A', tipo: 'F', orig: 'N', moeda: 'BRL', bdi: null, fnac: null, fint: null, origem: '', cpu: null, esc: null, dbase: null, dgasto: null } as const;
 
 /** Chave da coluna de um tributo da empresa. */
 export const chaveTributo = (id: string) => 'tx:' + id;

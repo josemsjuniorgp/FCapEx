@@ -6,6 +6,7 @@ import { bdiFinal, calcular, detalheCheck } from '../dominio/calculo';
 import { campoEditavel, itemComRascunho, mudancas, rascunhoDoItem } from '../dominio/ficha';
 import { idDoTributo, OPCOES, PADROES, type Coluna } from '../dominio/colunas';
 import { ORIGENS } from '../dominio/maturidade';
+import { escalationDaLinha, ROTULO_SITUACAO_ESCALATION, type DatasPadrao } from '../dominio/escalation';
 import { calcularCpu, precoNaMoeda, ROTULO_SITUACAO_CPU, statusCpuDoItem } from '../dominio/cpu';
 import type { Bdi, Frete, Parametros } from '../dominio/tipos';
 
@@ -22,12 +23,14 @@ interface Props {
   parametros: Parametros;
   moedas: { codigo: string; nome: string; simbolo: string }[];
   editavel: boolean;
+  /** datas padrão do Mapa para o escalation */
+  datas?: DatasPadrao;
   /** grava as mudanças; devolve se deu certo */
   onSalvar: (mudancas: Partial<ItemPos>) => Promise<boolean>;
   onFechar: () => void;
 }
 
-export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, editavel, onSalvar, onFechar }: Props) {
+export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, datas, editavel, onSalvar, onFechar }: Props) {
   const [r, setR] = useState(() => rascunhoDoItem(it, colunas));
   const [salvando, setSalvando] = useState(false);
   const [descartar, setDescartar] = useState(false);
@@ -58,7 +61,7 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, ed
   const bloqueio = cpuDer?.problema ?? '';
   // totais recalculados com o que está sendo digitado (nada é gravado até clicar em Salvar)
   const vivo = useMemo(() => ({ ...itemComRascunho(it, colunas, r), ...mud }), [it, colunas, r, mud]);
-  const res = useMemo(() => calcular(vivo, parametros, modelo), [vivo, parametros, modelo]);
+  const res = useMemo(() => calcular(vivo, parametros, modelo, datas), [vivo, parametros, modelo, datas]);
   const statusCpu = it.cpu ? statusCpuDoItem({ id: it.id, cpu: it.cpu, preco: it.preco, moeda: it.moeda }, cpus, parametros.cambio) : null;
 
   const set = (k: string, v: string) => setR(x => ({ ...x, campos: { ...x.campos, [k]: v } }));
@@ -102,6 +105,24 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, ed
     if (c.k === 'fnac' || c.k === 'fint') {
       const tipo = c.k === 'fnac' ? 'nacional' : 'internacional';
       return escolha(parametros.fretes.filter(f => f.tipo === tipo).map(f => [f.id, rotuloFrete(f)] as const), 'sem frete');
+    }
+    if (c.k === 'esc') {
+      const e = escalationDaLinha(vivo, parametros.escalations ?? [], datas);
+      return (
+        <>
+          {escolha((parametros.escalations ?? []).map(x => [x.id, `${x.nome} (${nf(x.taxa * 100, 2)}% a.a.)`] as const), 'sem escalation')}
+          {vivo.esc && e.situacao !== 'ok' && <span className="note">{ROTULO_SITUACAO_ESCALATION[e.situacao]}</span>}
+        </>
+      );
+    }
+    if (c.k === 'dbase' || c.k === 'dgasto') {
+      const padrao = c.k === 'dbase' ? datas?.base : datas?.gasto;
+      return (
+        <>
+          <input type="date" className="in" value={val} disabled={dis} onChange={e => set(c.k, e.target.value)} aria-label={c.h} />
+          {!val && <span className="note">{padrao ? `Em branco: usa a data do Mapa (${padrao.split('-').reverse().join('/')}).` : 'Em branco: sem data (informe aqui ou em Dados do Mapa).'}</span>}
+        </>
+      );
     }
     if (c.k === 'bdi') return escolha(parametros.bdis.map(b => [b.id, rotuloBdi(b)] as const), '-');
     if (c.k === 'cpu') {
@@ -165,8 +186,8 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, ed
         </div>
       );
     }
-    const v = res[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv'];
-    const semFrete = (c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv') && v === null && res.base !== null;
+    const v = res[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'totesc'];
+    const semFrete = (c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv' || c.k === 'escv') && v === null && res.base !== null;
     return (
       <div key={c.k} className="fld">
         <span className="ficha-rot">{c.h}<span className="fx">fx</span>{etiquetas(c)}</span>

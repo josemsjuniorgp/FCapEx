@@ -4,7 +4,7 @@ import { useSessao } from '../app/Sessao';
 import { AjudaLink, brlCurto, Confirmar, dataHora, Dialogo, nf, plural, useAcao } from '../app/ui';
 import type { ChaveAjuda } from '../app/ajudaContextual';
 import {
-  atualizarProjeto, excluirPx, listarClientes, listarCronograma, listarEstudos, listarItens, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, listarRevisoes, revisoesDaEmpresa,
+  atualizarProjeto, excluirPx, lerDatasDoMapa, listarClientes, listarCronograma, listarEstudos, listarItens, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, listarRevisoes, revisoesDaEmpresa,
   type Cliente, type Estudo, type Projeto, type Px, type Revisao,
 } from '../dados/api';
 import { calcular, totais, type Totais } from '../dominio/calculo';
@@ -22,17 +22,18 @@ import { AbaCronograma } from './Cronograma';
 import { AbaOpex } from './Opex';
 import { Parametros } from './Parametros';
 import { PaginaCpu } from './Cpu';
+import { PaginaEscalation } from './Escalation';
 import { SeletorClasse } from './Projetos';
 import { RenomearPx } from './RenomearPx';
 import { Viabilidade } from './Viabilidade';
 
-export type AbaProjeto = 'visao' | 'capex' | 'opex' | 'cronograma' | 'bdi' | 'cpu' | 'parametros' | 'maturidade' | 'negocio';
+export type AbaProjeto = 'visao' | 'capex' | 'opex' | 'cronograma' | 'bdi' | 'cpu' | 'escalation' | 'parametros' | 'maturidade' | 'negocio';
 const AJUDA_ABA: Record<AbaProjeto, ChaveAjuda> = { visao: 'projetoVisao', capex: 'projetoCapex', opex: 'projetoOpex', cronograma: 'projetoCronograma',
-  bdi: 'projetoBdi', cpu: 'projetoCpu', parametros: 'projetoParametros', maturidade: 'projetoMaturidade', negocio: 'projetoNegocio' };
+  bdi: 'projetoBdi', cpu: 'projetoCpu', escalation: 'projetoEscalation', parametros: 'projetoParametros', maturidade: 'projetoMaturidade', negocio: 'projetoNegocio' };
 const ABAS: [AbaProjeto, string][] = [['visao', 'Visão geral'], ['capex', 'CapEx'], ['opex', 'OpEx'], ['cronograma', 'Cronograma'],
-  ['bdi', 'BDI'], ['cpu', 'CPU'], ['parametros', 'Parâmetros'], ['maturidade', 'Maturidade'], ['negocio', 'Modelo de Negócio']];
+  ['bdi', 'BDI'], ['cpu', 'CPU'], ['escalation', 'Escalation'], ['parametros', 'Parâmetros'], ['maturidade', 'Maturidade'], ['negocio', 'Modelo de Negócio']];
 
-/** Espaço de trabalho de um projeto: abas com CapEx, OpEx, Cronograma, BDI, CPU, Parâmetros, Maturidade e Modelo de Negócio. */
+/** Espaço de trabalho de um projeto: abas com CapEx, OpEx, Cronograma, BDI, CPU, Escalation, Parâmetros, Maturidade e Modelo de Negócio. */
 export function ProjetoEspaco() {
   const { id = '', aba: abaUrl } = useParams();
   const aba = (ABAS.some(([k]) => k === abaUrl) ? abaUrl : 'visao') as AbaProjeto;
@@ -128,6 +129,7 @@ export function ProjetoEspaco() {
             {aba === 'cronograma' && <AbaCronograma projeto={projeto} podeEditar={podeEditar} onMudou={carregar} />}
             {aba === 'bdi' && <Cadastro projeto={projeto} projetos={projetos} partes={['bdis']} podeEditar={podeEditar}><PaginaBdi projetoId={id} /></Cadastro>}
             {aba === 'cpu' && <Cadastro projeto={projeto} projetos={projetos} partes={['cpus']} podeEditar={podeEditar}><PaginaCpu projetoId={id} /></Cadastro>}
+            {aba === 'escalation' && <Cadastro projeto={projeto} projetos={projetos} partes={['escalations']} podeEditar={podeEditar}><PaginaEscalation projetoId={id} /></Cadastro>}
             {aba === 'parametros' && <Cadastro projeto={projeto} projetos={projetos} partes={['moedas', 'tributos', 'fretes']} podeEditar={podeEditar}><Parametros projetoId={id} /></Cadastro>}
             {aba === 'maturidade' && (
               <Cadastro projeto={projeto} projetos={projetos} partes={['maturidade']} podeEditar={podeEditar}>
@@ -330,7 +332,7 @@ function RevisoesDoMapa({ px, projeto, cliente, podeEditar, onFechar }: { px: Px
       const itens = await listarItens(r.id);
       await baixarMapa({
         empresa: empresa.nome, cliente: cliente ?? undefined, projeto, px, revisao: r.numero, emEdicao: !r.emitida_em, itens,
-        parametros: r.emitida_em ? parametrosDaRevisao(par.p, r.bdis_congelados) : par.p, moedas: par.moedas,
+        parametros: r.emitida_em ? parametrosDaRevisao(par.p, r.bdis_congelados) : par.p, moedas: par.moedas, datas: await lerDatasDoMapa(px.id),
       });
     }, 'Planilha exportada.');
     setBaixando(null);

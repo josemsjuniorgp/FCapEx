@@ -1,6 +1,6 @@
 # 5. Padrões da empresa e parâmetros do projeto
 
-**Para que serve:** cadastrar as "regras de cálculo" que o orçamento usa: **câmbio** das moedas, **tributos**, **fretes**, **BDI** e **CPU** (composições de preços unitários). É o que transforma o preço de tabela de cada item no custo total.
+**Para que serve:** cadastrar as "regras de cálculo" que o orçamento usa: **câmbio** das moedas, **tributos**, **fretes**, **BDI**, **CPU** (composições de preços unitários) e **Escalation** (reajuste de preços no tempo). É o que transforma o preço de tabela de cada item no custo total.
 **Quem faz:** o **Administrador** cuida dos **Padrões da empresa**. O **Administrador** e o **Orçamentista** ajustam os parâmetros **de cada projeto**.
 **Quanto tempo leva:** 15 a 30 minutos na primeira vez; depois, só atualizações.
 **Antes de começar:** ter a empresa criada. Ter à mão as alíquotas de tributos que a empresa usa, o câmbio do dia e a composição do BDI. Se tiver dúvida sobre o que é cada um, veja o [Módulo 3 do curso](../curso/03-do-preco-ao-custo-total.md).
@@ -15,7 +15,7 @@ Os parâmetros existem em **dois lugares**, e entender a diferença evita confus
 | | **Padrão da empresa** | **Parâmetros do projeto** |
 |---|---|---|
 | **É o quê** | O **modelo**: o ponto de partida | Os valores que **de fato** calculam os Mapas daquele projeto |
-| **Onde fica** | No menu lateral, em **Padrões da empresa** | Dentro do projeto, abas **BDI**, **CPU** e **Parâmetros** |
+| **Onde fica** | No menu lateral, em **Padrões da empresa** | Dentro do projeto, abas **BDI**, **CPU**, **Escalation** e **Parâmetros** |
 | **Quem altera** | Só o **Administrador** | **Administrador** e **Orçamentista** |
 | **Quando é usado** | **Todo projeto novo** nasce com uma **cópia** destes valores | Em todos os cálculos dos Mapas, OpEx e estudos do projeto |
 | **Mudou aqui, e agora?** | **Não altera** projetos que já existem | Vale só para **este projeto** |
@@ -32,7 +32,7 @@ Por que assim? Porque um orçamento precisa ser **reprodutível**: se o dólar d
 
    ![Padrões da empresa](img/05-01-padroes.png)
 
-2. A tela tem três abas: **Parâmetros** (moedas, tributos e fretes), **BDI** e **CPU**.
+2. A tela tem quatro abas: **Parâmetros** (moedas, tributos e fretes), **BDI**, **CPU** e **Escalation**.
 
 Quem não é Administrador pode **consultar** os parâmetros do projeto, mas vê o aviso de que só o Administrador altera os padrões.
 
@@ -208,14 +208,45 @@ O preço fica **gravado na linha**. Se você mudar a CPU depois, a linha **não 
 
 ---
 
-## 8. Copiar de outro projeto
+## 8. Escalation: reajuste de preços no tempo
 
-Para não redigitar tudo a cada projeto novo, use **Copiar de outro projeto…**. O botão fica no topo das abas **BDI**, **CPU**, **Parâmetros** e **Maturidade** do projeto.
+Os preços de uma cotação valem **na data em que foram dados**. Se o gasto só vai acontecer daqui a dois ou quatro anos, o preço provavelmente estará maior. O **escalation** é essa previsão de aumento. Ele é mostrado **à parte do custo-base**: o **Total geral** continua sendo o custo na data-base, e o escalation aparece em colunas e indicadores próprios ([capítulo 9, seção 7](09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto)). Ele **não** é a mesma coisa que provisão de engenharia nem BDI.
+
+![Cartões de taxas de escalation](img/05-09-escalation.png)
+
+### Como criar as taxas
+
+1. Na aba **Escalation** (do projeto ou dos Padrões), clique em **Nova taxa**.
+2. Dê um **nome** (ex.: *Obras civis*, *Equipamentos importados*) e a **taxa em % ao ano**. A **observação** é opcional: use-a para anotar a fonte (INCC, IPCA, premissa do projeto…).
+3. O cartão mostra um **exemplo** (R$ 100.000,00 hoje viram quanto em 2 anos) para você conferir a taxa. A taxa precisa estar entre **−50% e 499% ao ano** (negativa significa queda de preço).
+4. Clique em **Criar taxa**. Dá para **Duplicar** e **Excluir** (as linhas que a usavam ficam **sem escalation**; revisões emitidas não mudam).
+
+Cada categoria de custo tem a sua taxa, e **você escolhe a taxa linha a linha**, na coluna **Taxa de escalation**. Nada é ligado automaticamente. Projetos novos recebem **uma cópia** das taxas dos Padrões.
+
+### Como usar numa linha do Mapa
+
+Cada linha com escalation precisa de **três** informações:
+
+| Coluna | O que é |
+|---|---|
+| **Taxa de escalation** | Qual taxa ao ano se aplica a esta linha |
+| **Data-base do preço** | A data a que o preço digitado se refere (a data da cotação ou da tabela) |
+| **Data do gasto** | Quando se prevê pagar por aquilo |
+
+Se você não preencher as datas na linha, valem as **datas padrão do Mapa**, que ficam no painel **Dados do Mapa** (*Escalation: datas padrão*). A data da linha, quando existe, vale mais que a do Mapa. Se a linha tem taxa mas falta alguma data, a célula da taxa mostra **⚠** (com o motivo ao passar o mouse) e o escalation daquela linha fica em zero, **sem alterar o Check**.
+
+> **Revisões.** As taxas e as datas escolhidas em cada linha **vão para a nova revisão** quando você emite. As **datas padrão do Mapa** e os **valores das taxas** são os de hoje (não ficam congelados na revisão).
+
+---
+
+## 9. Copiar de outro projeto
+
+Para não redigitar tudo a cada projeto novo, use **Copiar de outro projeto…**. O botão fica no topo das abas **BDI**, **CPU**, **Escalation**, **Parâmetros** e **Maturidade** do projeto.
 
 ![Copiar de outro projeto](img/05-07-copiar.png)
 
 1. Em **Copiar de**, escolha a origem: **outro projeto** da empresa ou o **Padrão da empresa**.
-2. A janela lista, **da aba em que você está**, tudo o que existe na origem, **item por item**: na aba **Parâmetros**, as moedas, os tributos e os fretes; na aba **BDI**, os BDIs; na aba **CPU**, as CPUs. Todos vêm marcados. **Desmarque** o que você não quer levar, ou use a caixa **Todos** de cada grupo para marcar ou desmarcar o grupo inteiro. Na aba **Maturidade**, a opção é copiar a **fase e a classe AACE** (só vem de outro projeto).
+2. A janela lista, **da aba em que você está**, tudo o que existe na origem, **item por item**: na aba **Parâmetros**, as moedas, os tributos e os fretes; na aba **BDI**, os BDIs; na aba **CPU**, as CPUs; na aba **Escalation**, as taxas. Todos vêm marcados. **Desmarque** o que você não quer levar, ou use a caixa **Todos** de cada grupo para marcar ou desmarcar o grupo inteiro. Na aba **Maturidade**, a opção é copiar a **fase e a classe AACE** (só vem de outro projeto).
 3. O botão mostra quantos itens serão copiados (*"Copiar 3 itens"*). Clique nele. O sistema avisa *"Dados copiados. Agora são só deste projeto: edite o que quiser."*
 
 Regras da cópia:

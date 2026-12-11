@@ -11,7 +11,7 @@ type Reg = Record<string, unknown>;
 export const fmt = (n: number, d: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** Campos de escolha (lista) guardados como id/código; vazio = nenhum. */
-export const CAMPOS_ESCOLHA = ['fnac', 'fint', 'bdi', 'tipo', 'orig', 'moeda', 'origem', 'cpu'];
+export const CAMPOS_ESCOLHA = ['fnac', 'fint', 'bdi', 'tipo', 'orig', 'moeda', 'origem', 'cpu', 'esc'];
 
 /** A coluna é um campo editável do item (não é calculada nem o Nº). */
 export const campoEditavel = (c: Coluna) => c.t === 'in';
@@ -33,7 +33,7 @@ export function valorDoTexto(c: Coluna, txt: string): string | number | null {
     const x = parseNum(t.replace('%', ''));
     return Number.isNaN(x) ? null : c.pct ? x / 100 : x;
   }
-  if (c.k === 'fnac' || c.k === 'fint' || c.k === 'bdi' || c.k === 'cpu') return t || null;
+  if (c.k === 'fnac' || c.k === 'fint' || c.k === 'bdi' || c.k === 'cpu' || c.k === 'esc' || c.k === 'dbase' || c.k === 'dgasto') return t || null;
   return t;
 }
 

@@ -200,6 +200,23 @@ Passe o mouse no **cabeçalho** de cada coluna calculada (marcada com **fx**): o
 
 ---
 
+## 7. Escalation: o reajuste até a data do gasto
+
+O **Total geral** é o custo **na data-base** do preço. Se o gasto acontece depois, o preço tende a subir, e o **escalation** estima quanto. Ele fica **à parte**: não muda o Total geral, o Check nem os subtotais; aparece nas colunas do grupo **Escalation** e no indicador **Total com Escalation (R$)** (que só surge quando alguma linha tem escalation).
+
+> **Escalation (R$) = Total geral × ((1 + taxa)<sup>anos</sup> − 1)**  ·  **Total com escalation = Total geral + Escalation**
+
+- **taxa** é a taxa ao ano escolhida na linha ([capítulo 5, seção 8](05-padroes-e-parametros.md#8-escalation-reajuste-de-preços-no-tempo));
+- **anos** é o número de dias entre a **Data-base do preço** e a **Data do gasto**, dividido por 365,25;
+- se o gasto for **antes** da data-base, são **0 ano** (o sistema não reduz preços);
+- como incide sobre o **Total geral**, o reajuste alcança também o **BDI, o frete, os tributos e a provisão** da linha, proporcionalmente.
+
+**Exemplo.** Uma linha de fornecimento nacional com valor líquido de R$ 1.000,00 e tributos de 9,25% tem Total geral de **R$ 1.101,93** (1.000 ÷ 0,9075). Com a taxa *Obras civis* de **5% ao ano**, data-base **01/01/2026** e gasto em **01/01/2030** (4 anos): fator = 1,05⁴ = 1,2155; **Escalation = R$ 237,47** e **Total com escalation = R$ 1.339,40**.
+
+Linhas sem taxa, de título ou incompletas **não têm escalation** (a coluna *Total com escalation* repete o Total geral nas linhas completas). A taxa escolhida sem datas **não calcula** nada e a célula mostra **⚠**.
+
+---
+
 ## O que observar
 
 - ⚠️ **Tributos "por dentro".** O FCapEx calcula o total com tributos dividindo a base por (1 − soma das alíquotas): a alíquota incide sobre o preço **já com** o tributo. Essa é a forma usual de formar preço de venda, mas o **tratamento correto depende do seu regime tributário** e do que o seu orçamento representa. Valide com o seu tributarista.

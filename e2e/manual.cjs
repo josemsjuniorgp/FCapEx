@@ -181,6 +181,19 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await foto(p.locator('section.cpu-card').first(), '05-08-cpu.png');
     await p.getByRole('tab', { name: 'Parâmetros', exact: true }).click();
   });
+  await passo('padrões da empresa: Escalation', async () => {
+    await p.getByRole('tab', { name: 'Escalation', exact: true }).click();
+    const nova = p.getByRole('region', { name: 'Nova taxa de escalation' });
+    await p.getByRole('button', { name: 'Nova taxa' }).click();
+    await nova.getByLabel('Nome da taxa').fill('Obras civis'); await nova.getByLabel('Taxa ao ano (%)').fill('5'); await nova.getByLabel('Observação da taxa').fill('INCC projetado');
+    await nova.getByRole('button', { name: 'Criar taxa' }).click(); await p.getByRole('button', { name: 'Duplicar' }).first().waitFor();
+    await p.getByRole('button', { name: 'Nova taxa' }).click();
+    await nova.getByLabel('Nome da taxa').fill('Equipamentos importados'); await nova.getByLabel('Taxa ao ano (%)').fill('8'); await nova.getByLabel('Observação da taxa').fill('Inflação externa + prêmio de risco');
+    await nova.getByRole('button', { name: 'Criar taxa' }).click(); await p.getByRole('button', { name: 'Duplicar' }).nth(1).waitFor();
+    await p.getByRole('button', { name: 'Nova taxa' }).waitFor(); await p.waitForTimeout(800);
+    await foto(p.locator('.bdi-lista'), '05-09-escalation.png');
+    await p.getByRole('tab', { name: 'Parâmetros', exact: true }).click();
+  });
   await passo('parâmetros do projeto e copiar de outro projeto', async () => {
     await irMenu('Projetos'); await p.getByRole('button', { name: 'Abrir projeto' }).first().click();
     await p.getByRole('tab', { name: 'Visão geral' }).waitFor();

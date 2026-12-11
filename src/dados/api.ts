@@ -2,6 +2,7 @@
 import { supabase } from './supabase';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
+import type { DatasPadrao, Escalation } from '../dominio/escalation';
 import type { DepCrono, ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
@@ -43,7 +44,11 @@ function ok<T>(r: { data: T; error: { message: string } | null }): T {
 
 /** O banco ainda não recebeu a atualização das CPUs (tabelas cpus/cpu_insumos e coluna itens.cpu_id). */
 export const MSG_SEM_CPU = 'O recurso de CPU ainda não está ativo no banco de dados (falta aplicar a atualização do banco).';
+/** O banco ainda não recebeu a atualização do escalation (tabela escalations e colunas data_base, data_gasto, escalation_id). */
+export const MSG_SEM_ESCALATION = 'O recurso de escalation ainda não está ativo no banco de dados (falta aplicar a atualização do banco).';
 export function traduzErro(msg: string): string {
+  if (/(table|relation) .*\bescalations?\b|'escalations'|escalation_id|data_base|data_gasto/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_ESCALATION;
+  if (/escalations_empresa_id_projeto_id_nome_key/i.test(msg)) return 'Já existe uma taxa de escalation com esse nome.';
   if (/(table|relation) .*\bcpus?\b|cpu_insumos|cpu_id|'cpus'/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_CPU;
   if (ehMensagemDeLimite(msg)) return limpaMensagemDeLimite(msg);   // limite do plano: o banco já escreve a frase em português
   if (/row-level security|permission denied/i.test(msg)) return 'Você não tem permissão para esta ação.';
@@ -150,8 +155,9 @@ export async function carregarTodosParametros(emp: string): Promise<Record<strin
   ]);
   const chave = (x: { projeto_id: string | null }) => x.projeto_id ?? ESCOPO_MODELO;
   const cpus = await carregarCpus(emp);
+  const escs = await carregarEscalations(emp);
   const out: Record<string, ParametrosEscopo> = {};
-  const get = (k: string) => (out[k] ??= { p: { cambio: {}, tributos: [], fretes: [], bdis: [], cpus: [] }, moedas: [] });
+  const get = (k: string) => (out[k] ??= { p: { cambio: {}, tributos: [], fretes: [], bdis: [], cpus: [], escalations: [] }, moedas: [] });
   get(ESCOPO_MODELO);
   for (const x of ok(m) as (Moeda & { projeto_id: string | null })[]) {
     const e = get(chave(x)); const cambio = x.cambio_brl === null ? null : Number(x.cambio_brl);
@@ -161,8 +167,53 @@ export async function carregarTodosParametros(emp: string): Promise<Record<strin
   for (const x of ok(fr) as (Frete & { projeto_id: string | null })[]) get(chave(x)).p.fretes.push({ id: x.id, tipo: x.tipo, nome: x.nome, local: x.local, criterio: x.criterio, valor: Number(x.valor), moeda: x.moeda });
   for (const x of ok(bd) as (Bdi & { projeto_id: string | null })[]) get(chave(x)).p.bdis.push(bdiDoBanco(x));
   for (const x of cpus) get(chave(x)).p.cpus!.push(x.cpu);
+  for (const x of escs) get(chave(x)).p.escalations!.push(x.esc);
   return out;
 }
+
+// ------------------------------------------------------------------ escalation (reajuste de preços no tempo)
+interface EscalationDb { projeto_id: string | null; id: string; nome: string; taxa: number | string; observacao: string }
+/** Todas as taxas de escalation da empresa (padrão e de cada projeto). Banco sem a atualização: segue sem taxas. */
+async function carregarEscalations(emp: string): Promise<{ projeto_id: string | null; esc: Escalation }[]> {
+  try {
+    const out: { projeto_id: string | null; esc: Escalation }[] = [];
+    for (let de = 0; ; de += 1000) {
+      const lote = ok(await supabase.from('escalations').select('projeto_id, id, nome, taxa, observacao')
+        .eq('empresa_id', emp).order('ordem').order('nome').order('id').range(de, de + 999)) as unknown as EscalationDb[];
+      out.push(...lote.map(e => ({ projeto_id: e.projeto_id, esc: { id: e.id, nome: e.nome, taxa: Number(e.taxa), observacao: e.observacao ?? '' } })));
+      if (lote.length < 1000) return out;
+    }
+  } catch (e) { if (e instanceof Error && e.message === MSG_SEM_ESCALATION) return []; throw e; }
+}
+export const excluirEscalation = async (id: string) => ok(await supabase.from('escalations').delete().eq('id', id));
+/** Grava a taxa de escalation no escopo dado: projeto, ou null = padrão da empresa. Taxa nova: id vazio. Devolve o id. */
+export async function gravarEscalation(emp: string, projeto: Escopo, e: Omit<Escalation, 'id'> & { id?: string }): Promise<string> {
+  const campos = { nome: e.nome.trim(), taxa: e.taxa, observacao: e.observacao.trim() };
+  if (e.id) { ok(await supabase.from('escalations').update(campos).eq('id', e.id)); return e.id; }
+  return (ok(await supabase.from('escalations').insert({ empresa_id: emp, projeto_id: projeto, ...campos }).select('id').single()) as { id: string }).id;
+}
+/** Quantas linhas (de revisões em edição) usam cada taxa de escalation. */
+export async function usoDasEscalations(emp: string): Promise<Record<string, number>> {
+  try {
+    const out: Record<string, number> = {};
+    for (let de = 0; ; de += 1000) {
+      const lote = ok(await supabase.from('itens').select('escalation_id, revisoes!inner(emitida_em)').eq('empresa_id', emp)
+        .not('escalation_id', 'is', null).is('revisoes.emitida_em', null).range(de, de + 999)) as unknown as { escalation_id: string }[];
+      for (const r of lote) out[r.escalation_id] = (out[r.escalation_id] || 0) + 1;
+      if (lote.length < 1000) return out;
+    }
+  } catch (e) { if (e instanceof Error && e.message === MSG_SEM_ESCALATION) return {}; throw e; }
+}
+
+/** Datas padrão do Mapa (data-base do preço e data do gasto), lidas à parte para funcionar em banco sem a atualização. */
+export async function lerDatasDoMapa(pxId: string): Promise<DatasPadrao> {
+  const { data, error } = await supabase.from('pxs').select('data_base, data_gasto').eq('id', pxId).single();
+  if (error || !data) return { base: null, gasto: null };
+  const d = data as { data_base: string | null; data_gasto: string | null };
+  return { base: d.data_base ?? null, gasto: d.data_gasto ?? null };
+}
+export const gravarDatasDoMapa = async (pxId: string, d: DatasPadrao) =>
+  ok(await supabase.from('pxs').update({ data_base: d.base || null, data_gasto: d.gasto || null }).eq('id', pxId));
 
 // ------------------------------------------------------------------ CPU (composição de preços unitários)
 interface InsumoDb {
@@ -283,12 +334,12 @@ export async function usoDosBdis(emp: string): Promise<Record<string, number>> {
     if (lote.length < 1000) return out;
   }
 }
-export type ParteParametros = 'moedas' | 'tributos' | 'fretes' | 'bdis' | 'cpus' | 'maturidade';
+export type ParteParametros = 'moedas' | 'tributos' | 'fretes' | 'bdis' | 'cpus' | 'escalations' | 'maturidade';
 /** Copia VALORES de outro projeto (ou do padrão da empresa, origem = null) para este projeto. Sem vínculo. */
 export const copiarParametros = async (destino: string, origem: string | null, partes: ParteParametros[]) =>
   ok(await supabase.rpc('copiar_parametros', { destino, origem, partes }));
 /** Itens escolhidos para copiar: moedas pelo código; tributos, fretes, BDIs e CPUs pelo id na origem. */
-export interface SelecaoCopia { moedas: string[]; tributos: string[]; fretes: string[]; bdis: string[]; cpus: string[] }
+export interface SelecaoCopia { moedas: string[]; tributos: string[]; fretes: string[]; bdis: string[]; cpus: string[]; escalations: string[] }
 /**
  * Copia SÓ os itens escolhidos (origem: parâmetros já carregados de outro projeto ou do padrão da empresa) para o destino.
  * Mesma regra da cópia inteira: item de mesmo nome (moeda: mesmo código; frete: mesmo tipo e nome) é atualizado no lugar,
@@ -312,6 +363,10 @@ export async function copiarSelecao(emp: string, destino: string, origem: Parame
   for (const c of (po.cpus ?? []).filter(x => sel.cpus.includes(x.id))) {
     const ja = (pd.cpus ?? []).find(x => x.nome.trim() === c.nome.trim());
     await gravarCpu(emp, destino, { ...c, id: ja?.id, insumos: c.insumos.map(i => ({ ...i, id: crypto.randomUUID() })) });
+  }
+  for (const e of (po.escalations ?? []).filter(x => (sel.escalations ?? []).includes(x.id))) {
+    const ja = (pd.escalations ?? []).find(x => x.nome.trim() === e.nome.trim());
+    await gravarEscalation(emp, destino, { ...e, id: ja?.id });
   }
 }
 export const excluirFrete = async (id: string) => ok(await supabase.from('fretes').delete().eq('id', id));
@@ -367,6 +422,7 @@ interface ItemDb {
   tipo: string; natureza: string; moeda: string; preco: number | null; bdi_id: string | null;
   tributos_ligados: Record<string, boolean> | null;
   frete_nacional: string | null; frete_internacional: string | null; origem: string | null; cpu_id: string | null;
+  escalation_id?: string | null; data_base?: string | null; data_gasto?: string | null;
 }
 export interface ItemPos extends Item { posicao: number }
 
@@ -377,12 +433,14 @@ const doBanco = (r: ItemDb): ItemPos => ({
   qtd: num(r.quantidade), prov: num(r.provisao), hh: num(r.hh), pacote: r.pacote, tipo: r.tipo,
   orig: r.natureza, moeda: r.moeda, preco: num(r.preco), bdi: r.bdi_id ?? null, tribLigados: r.tributos_ligados ?? {},
   fnac: r.frete_nacional, fint: r.frete_internacional, origem: r.origem ?? '', cpu: r.cpu_id ?? null,
+  esc: r.escalation_id ?? null, dbase: r.data_base ?? null, dgasto: r.data_gasto ?? null,
 });
 const MAPA_DB: Record<string, keyof ItemDb> = {
   seq: 'seq', titulo: 'titulo', pqdoc: 'pq_doc', item: 'pq_item', area: 'area', subarea: 'subarea', ativo: 'ativo',
   desc: 'descricao', un: 'unidade', qtd: 'quantidade', prov: 'provisao', hh: 'hh', pacote: 'pacote', tipo: 'tipo',
   orig: 'natureza', moeda: 'moeda', preco: 'preco', bdi: 'bdi_id', posicao: 'posicao', tribLigados: 'tributos_ligados',
   fnac: 'frete_nacional', fint: 'frete_internacional', origem: 'origem', cpu: 'cpu_id',
+  esc: 'escalation_id', dbase: 'data_base', dgasto: 'data_gasto',
 };
 export function paraBanco(campos: Partial<ItemPos>): Record<string, unknown> {
   const o: Record<string, unknown> = {};
@@ -390,7 +448,7 @@ export function paraBanco(campos: Partial<ItemPos>): Record<string, unknown> {
   for (const k of ['pq_doc', 'pq_item', 'area', 'subarea', 'ativo', 'descricao', 'unidade', 'pacote', 'tipo', 'natureza', 'moeda', 'origem'])
     if (k in o && (o[k] === null || o[k] === undefined)) o[k] = '';
   if ('tributos_ligados' in o && !o.tributos_ligados) o.tributos_ligados = {};
-  for (const k of ['frete_nacional', 'frete_internacional', 'bdi_id', 'cpu_id']) if (k in o && !o[k]) o[k] = null;
+  for (const k of ['frete_nacional', 'frete_internacional', 'bdi_id', 'cpu_id', 'escalation_id', 'data_base', 'data_gasto']) if (k in o && !o[k]) o[k] = null;
   return o;
 }
 
@@ -407,6 +465,7 @@ export async function inserirItens(emp: string, revisao: string, itens: ItemPos[
   for (let i = 0; i < itens.length; i += 500) {
     const lote = itens.slice(i, i + 500).map(it => {
       const o = { id: it.id, empresa_id: emp, revisao_id: revisao, ...paraBanco(it) } as Record<string, unknown>;
+      for (const k of ['escalation_id', 'data_base', 'data_gasto']) if (!o[k]) delete o[k];   // sem escalation: não manda as colunas novas (banco sem a atualização continua funcionando)
       if (!o.cpu_id) delete o.cpu_id;   // linha sem CPU: não manda a coluna (funciona também em banco sem a atualização das CPUs)
       return o;
     });

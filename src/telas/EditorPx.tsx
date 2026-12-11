@@ -3,13 +3,14 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useSessao } from '../app/Sessao';
 import { AjudaLink, brl, brlCurto, Confirmar, dataHora, nf, plural, usdCurto, useAcao, useAviso } from '../app/ui';
 import {
-  atualizarItem, atualizarPx, emitirRevisao, gravarPrecosDeCpu, excluirItem, excluirItens, excluirPx, inserirItens, lerPx, listarItens,
+  atualizarItem, atualizarPx, emitirRevisao, gravarDatasDoMapa, gravarPrecosDeCpu, lerDatasDoMapa, excluirItem, excluirItens, excluirPx, inserirItens, lerPx, listarItens,
   listarClientes, listarProjetos, listarRevisoes, type Cliente, type ItemPos, type Projeto, type Px, type Revisao,
 } from '../dados/api';
 import { bdiFinal, calcular, detalheCheck, gruposPorTitulo, niveisTitulos, totais } from '../dominio/calculo';
 import { CENTRALIZADAS, colunasCompletas, idDoTributo, OBRIGATORIAS, OPCOES, type Coluna } from '../dominio/colunas';
 import { parseNum } from '../dominio/normalizacao';
 import { calcularCpu, precoNaMoeda, precosDesatualizados, ROTULO_SITUACAO_CPU, statusCpuDoItem } from '../dominio/cpu';
+import { escalationDaLinha, ROTULO_SITUACAO_ESCALATION, type DatasPadrao, type Escalation } from '../dominio/escalation';
 import { itemVazio } from '../dominio/pq';
 import type { Bdi, Frete, Resultado } from '../dominio/tipos';
 import type { Cpu } from '../dominio/cpu';
@@ -48,6 +49,8 @@ export function EditorPx() {
   // revisão emitida: usa a foto dos BDIs da emissão (câmbio, tributos e fretes vêm do cadastro de hoje)
   const parametros = useMemo(() => (parametrosBase && revVista ? parametrosDaRevisao(parametrosBase, revVista.bdis_congelados) : parametrosBase), [parametrosBase, revVista]);
   const [itens, setItens] = useState<ItemPos[]>([]);
+  /** datas padrão do Mapa para o escalation (valem para as linhas sem data própria) */
+  const [datas, setDatas] = useState<DatasPadrao>({ base: null, gasto: null });
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [ocultas, setOcultas] = useState<Set<string>>(new Set());
@@ -74,6 +77,7 @@ export function EditorPx() {
     try {
       const [x, r, pj, cl] = await Promise.all([lerPx(id), listarRevisoes(id), listarProjetos(empresa.id), listarClientes(empresa.id)]);
       setPx(x); setRevs(r); setProjetos(pj); setClientes(cl);
+      setDatas(await lerDatasDoMapa(id));
       const alvo = (revN !== null ? r.find(v => v.emitida_em && v.numero === revN) : undefined) ?? r.find(v => !v.emitida_em);
       setItens(alvo ? await listarItens(alvo.id) : []);
       setOcultas(new Set(JSON.parse(localStorage.getItem('fcapex:ocultas:' + id) || '[]')));
@@ -88,10 +92,10 @@ export function EditorPx() {
   useEffect(() => { setLargMan(JSON.parse(localStorage.getItem('fcapex:larguras:' + id) || '{}')); }, [id]);
   const res = useMemo(() => {
     const m = new Map<string, Resultado>();
-    if (parametros) for (const it of itens) m.set(it.id, calcular(it, parametros, modelo));
+    if (parametros) for (const it of itens) m.set(it.id, calcular(it, parametros, modelo, datas));
     return m;
-  }, [itens, parametros, modelo]);
-  const t = useMemo(() => (parametros ? totais(itens, parametros, modelo) : null), [itens, parametros, modelo]);
+  }, [itens, parametros, modelo, datas]);
+  const t = useMemo(() => (parametros ? totais(itens, parametros, modelo, datas) : null), [itens, parametros, modelo, datas]);
   const grupos = useMemo(() => gruposPorTitulo(itens), [itens]);
   const niveis = useMemo(() => niveisTitulos(itens), [itens]);
   const titulos = itens.filter(i => i.titulo);
@@ -104,11 +108,11 @@ export function EditorPx() {
 
   // --------------------------------------------------------------- filtros
   const colsModelo = useMemo(() => todas.filter(c => c.k === 'seq' || modelo.has(c.k)), [todas, modelo]);
-  const ctxFiltro = useMemo(() => ({ res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [], cpus: parametros?.cpus ?? [] }), [res, moedas, parametros]);
+  const ctxFiltro = useMemo(() => ({ res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [], cpus: parametros?.cpus ?? [], escalations: parametros?.escalations ?? [] }), [res, moedas, parametros]);
   const passa = useMemo(() => aplicarFiltros(itens, filtros, colsModelo, ctxFiltro), [itens, filtros, colsModelo, ctxFiltro]);
   const visiveis = passa ? itens.filter(i => passa.has(i.id)) : itens;
   const itensVis = visiveis.filter(i => !i.titulo);
-  const tf = useMemo(() => (passa && parametros ? totais(itensVis, parametros, modelo) : null), [passa, itensVis.length, parametros, modelo, res]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tf = useMemo(() => (passa && parametros ? totais(itensVis, parametros, modelo, datas) : null), [passa, itensVis.length, parametros, modelo, res, datas]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Valores de uma coluna para a lista do filtro, considerando os filtros das outras colunas. */
   const valoresPara = (k: string) => () => {
     const outros = { ...filtros }; delete outros[k];
@@ -166,7 +170,7 @@ export function EditorPx() {
   }, []);
 
   const valorTxt = (k: string, v: unknown) => {
-    if (['bdi', 'fnac', 'fint', 'tribLigados', 'origem', 'tipo', 'orig', 'moeda', 'cpu'].includes(k)) return '';
+    if (['bdi', 'fnac', 'fint', 'tribLigados', 'origem', 'tipo', 'orig', 'moeda', 'cpu', 'esc'].includes(k)) return '';
     if (v === null || v === undefined || v === '') return 'vazio';
     if (typeof v === 'number') return nf(v, Number.isInteger(v) ? 0 : 2);
     const t = String(v); return t.length > 24 ? t.slice(0, 24) + '…' : t;
@@ -331,7 +335,7 @@ export function EditorPx() {
       const projeto = projetos.find(p => p.id === px.projeto_id);
       await baixarMapa({
         empresa: empresa.nome, cliente: clientes.find(c => c.id === projeto?.cliente_id), projeto, px,
-        revisao: revVista?.numero ?? revAtual?.numero ?? 0, emEdicao: !revVista && !!revAtual, itens, parametros, moedas,
+        revisao: revVista?.numero ?? revAtual?.numero ?? 0, emEdicao: !revVista && !!revAtual, itens, parametros, moedas, datas,
       });
     }, 'Planilha exportada.');
     setExportando(false);
@@ -343,7 +347,7 @@ export function EditorPx() {
   }
 
   const chaveColunas = colunas.map(c => c.k).join('|');
-  const larguraAuto = useMemo(() => largurasAutomaticas(colunas, { itens, res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [], cpus: parametros?.cpus ?? [] }),
+  const larguraAuto = useMemo(() => largurasAutomaticas(colunas, { itens, res, moedas, fretes: parametros?.fretes ?? [], bdis: parametros?.bdis ?? [], cpus: parametros?.cpus ?? [], escalations: parametros?.escalations ?? [] }),
     [chaveColunas, itens, res, moedas, parametros]); // eslint-disable-line react-hooks/exhaustive-deps
   const largura = (k: string) => largMan[k] ?? larguraAuto[k] ?? 120;
   function redimensionar(e: React.PointerEvent, k: string) {
@@ -425,6 +429,10 @@ export function EditorPx() {
           <small>Total Geral Bruto (US$)</small><b>{usd ? usdCurto(t.ger / usd) : '—'}</b></div>
         <div className="kpi moldura usd" title={usd ? `Total Geral Líquido ÷ câmbio do dólar (R$ ${nf(usd, 4)})` : 'Cadastre o câmbio do dólar em Parâmetros'}>
           <small>Total Geral Líquido (US$)</small><b>{usd ? usdCurto(t.liq / usd) : '—'}</b></div>
+        {t.escv !== 0 && (
+          <div className="kpi moldura brl" title={`Total Geral Bruto + escalation de ${brl(t.escv)} (reajuste de preços até a data do gasto)`}>
+            <small>Total com Escalation (R$)</small><b>{brlCurto(t.totesc)}</b></div>
+        )}
         <div className="kpi moldura neutro"><small>Itens</small><b>{itens.length - t.tit}</b></div>
         {(() => {
           const ad = aderencia(mat.pct, projeto?.classe);
@@ -466,6 +474,7 @@ export function EditorPx() {
             ['Total Geral Líquido (R$)', brlCurto(tf.liq), tf.liq, t.liq, 'brl'],
             ['Total Geral Bruto (US$)', usd ? usdCurto(tf.ger / usd) : '—', tf.ger, t.ger, 'usd'],
             ['Total Geral Líquido (US$)', usd ? usdCurto(tf.liq / usd) : '—', tf.liq, t.liq, 'usd'],
+            ...(t.escv !== 0 ? [['Total com Escalation (R$)', brlCurto(tf.totesc), tf.totesc, t.totesc, 'brl'] as const] : []),
           ] as const).map(([rot, txt, v, tot]) => (
             <div key={rot} className="kpi moldura filtro"><small>{rot}</small><b>{txt}</b>
               <span className="kpi-pct">{tot ? `${nf((v / tot) * 100, 1)}% do projeto` : '—'}</span></div>
@@ -577,7 +586,7 @@ export function EditorPx() {
                   <tr key={it.id} className={(it.titulo ? `title nv${niveis.get(it.id) ?? 1} ` : '') + (sel === it.id ? 'sel' : '')} onClick={() => setSel(it.id)}
                     onDoubleClick={e => { if (!(e.target as HTMLElement).closest('input, textarea, select, button, a, label')) setFicha(it.id); }}>
                     {colunas.map(c => (
-                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} onAbrir={() => setFicha(it.id)} fretes={parametros.fretes} bdis={parametros.bdis} cpus={cpus} cambio={parametros.cambio} onCpu={v => vincularCpu(it.id, v)}
+                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} onAbrir={() => setFicha(it.id)} fretes={parametros.fretes} bdis={parametros.bdis} cpus={cpus} cambio={parametros.cambio} onCpu={v => vincularCpu(it.id, v)} escalations={parametros.escalations ?? []} datas={datas}
                         moedas={moedas.map(m => [m.codigo, `${m.nome} (${m.simbolo})`] as [string, string])}
                         simbolo={moedas.find(m => m.codigo === it.moeda)?.simbolo ?? ''}
                         dica={c.k === 'chk' ? detalheCheck(it, r, parametros, modelo) : undefined}
@@ -642,7 +651,7 @@ export function EditorPx() {
           )}
           {painel === 'dados' && (
             <DadosPx px={px} projetos={projetos} emitidas={emitidas} revAtual={revAtual} podeEditar={podeEditar}
-              onSalvo={carregar} onComparar={i => ir(`/px/${px.id}/comparar?de=${i}`)} vista={revVista?.numero ?? null} onAbrir={i => setSp(i === null ? {} : { rev: String(i) })}
+              datas={datas} onDatas={setDatas} onSalvo={carregar} onComparar={i => ir(`/px/${px.id}/comparar?de=${i}`)} vista={revVista?.numero ?? null} onAbrir={i => setSp(i === null ? {} : { rev: String(i) })}
               onExcluir={async () => { if (await acao(() => excluirPx(px.id), `Mapa ${px.codigo} excluído.`)) ir('/'); }} />
           )}
         </aside>
@@ -652,7 +661,7 @@ export function EditorPx() {
         const itemFicha = itens.find(i => i.id === ficha);
         return itemFicha ? (
           <FichaItem key={itemFicha.id} it={itemFicha} colunas={todas} modelo={modelo} ocultas={ocultas} parametros={parametros} moedas={moedas}
-            editavel={editavel} onSalvar={campos => salvarFicha(itemFicha.id, campos)} onFechar={() => setFicha(null)} />
+            datas={datas} editavel={editavel} onSalvar={campos => salvarFicha(itemFicha.id, campos)} onFechar={() => setFicha(null)} />
         ) : null;
       })()}
       {excluirPq && editavel && (
@@ -678,9 +687,9 @@ function agruparCabecalho(cols: Coluna[], extra: boolean): ReactNode[] {
 }
 
 // ------------------------------------------------------------------ célula da grade
-function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, fretes, bdis, cpus, cambio, onCpu, subtotal }: {
+function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, fretes, bdis, cpus, cambio, onCpu, escalations, datas, subtotal }: {
   c: Coluna; it: ItemPos; r: Resultado; editavel: boolean; moedas: [string, string][]; simbolo: string; fretes: Frete[]; bdis: Bdi[]; subtotal?: number;
-  cpus: Cpu[]; cambio: Record<string, number | null>; onCpu: (id: string | null) => void;
+  cpus: Cpu[]; cambio: Record<string, number | null>; onCpu: (id: string | null) => void; escalations: Escalation[]; datas: DatasPadrao;
   dica?: string; onSalvar: (v: unknown) => void; onAbrir: () => void;
 }) {
   if (c.k === 'seq') {
@@ -724,8 +733,8 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
       const [cls, txt] = ROTULO_CHK[r.chk];
       return <td className="calc chk" title={dica}><span className={'pill ' + cls}><i />{txt}</span></td>;
     }
-    const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv'];
-    const semFrete = (c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv') && v === null && r.base !== null;
+    const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'totesc'];
+    const semFrete = (c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv' || c.k === 'escv') && v === null && r.base !== null;
     return (
       <td className="calc" title={c.f}>
         {semFrete ? '0,00' : v === null ? '—' : nf(v, 2)}
@@ -774,6 +783,34 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
           {cpus.map(x => <option key={x.id} value={x.id}>{x.nome}{x.unidade ? ` (${x.unidade})` : ''}</option>)}
         </select>
         {alerta && <span className={'cpu-alerta' + (st?.situacao === 'desatualizada' ? '' : ' grave')} title={alerta} role="img" aria-label={alerta}>⚠</span>}
+      </td>
+    );
+  }
+  if (c.k === 'esc' || c.k === 'dbase' || c.k === 'dgasto') {
+    const e = escalationDaLinha(it, escalations, datas);
+    const alerta = it.esc && e.situacao !== 'ok' ? ROTULO_SITUACAO_ESCALATION[e.situacao] : '';
+    if (c.k === 'esc') {
+      const atual = escalations.find(x => x.id === it.esc);
+      const rot = (x: Escalation) => `${x.nome} (${nf(x.taxa * 100, 2)}% a.a.)`;
+      if (!editavel) return <td className="txt" title={alerta}>{atual ? rot(atual) : ''}{alerta && <span className="cpu-alerta" aria-hidden="true"> ⚠</span>}</td>;
+      return (
+        <td className="in-c cpu-cel">
+          <select value={atual ? atual.id : ''} onChange={ev => onSalvar(ev.target.value || null)} aria-label="Taxa de escalation da linha"
+            title={alerta || (atual ? rot(atual) : 'Sem escalation')}>
+            <option value="">sem escalation</option>
+            {escalations.map(x => <option key={x.id} value={x.id}>{rot(x)}</option>)}
+          </select>
+          {alerta && <span className="cpu-alerta grave" title={alerta} role="img" aria-label={alerta}>⚠</span>}
+        </td>
+      );
+    }
+    const propria = c.k === 'dbase' ? it.dbase : it.dgasto, padrao = c.k === 'dbase' ? datas.base : datas.gasto;
+    const dica = propria ? undefined : padrao ? `Em branco: usa a data do Mapa (${padrao.split('-').reverse().join('/')})` : 'Em branco: sem data. Informe aqui ou em Dados do Mapa.';
+    if (!editavel) return <td className="txt" title={dica}>{propria ? propria.split('-').reverse().join('/') : ''}</td>;
+    return (
+      <td className={'in-c' + (it.esc && !propria && !padrao ? ' miss' : '')}>
+        <input type="date" className="data-in" value={propria ?? ''} title={dica} aria-label={c.h}
+          onChange={ev => onSalvar(ev.target.value || null)} />
       </td>
     );
   }
@@ -857,8 +894,8 @@ function Entrada({ valor, num, onSalvar }: { valor: string; num?: boolean; onSal
 }
 
 // ------------------------------------------------------------------ painel Dados da PX
-function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, onSalvo, onComparar, vista, onAbrir, onExcluir }: {
-  px: Px; projetos: Projeto[]; emitidas: Revisao[]; revAtual?: Revisao; podeEditar: boolean;
+function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, datas, onDatas, onSalvo, onComparar, vista, onAbrir, onExcluir }: {
+  px: Px; projetos: Projeto[]; emitidas: Revisao[]; revAtual?: Revisao; podeEditar: boolean; datas: DatasPadrao; onDatas: (d: DatasPadrao) => void;
   onSalvo: () => void; onComparar: (i: number) => void; vista: number | null; onAbrir: (i: number | null) => void; onExcluir: () => void;
 }) {
   const acao = useAcao();
@@ -885,6 +922,16 @@ function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, onSalvo, onComp
       <label className="fld">Observações<textarea className="in" value={obs} disabled={!podeEditar} onChange={e => setObs(e.target.value)} /></label>
       {podeEditar && <button className="btn primary" disabled={!mudou || !nome.trim() || !codigo.trim()}
         onClick={async () => { if (await acao(() => atualizarPx(px.id, { nome: nome.trim(), codigo: codigo.trim(), observacoes: obs, projeto_id: proj }), 'Dados salvos.')) onSalvo(); }}>Salvar</button>}
+      <div className="group-box stack" style={{ gap: 8 }}>
+        <strong>Escalation: datas padrão</strong>
+        <span className="note">Valem para as linhas que não têm data própria (colunas Data-base do preço e Data do gasto).</span>
+        <label className="fld">Data-base dos preços
+          <input type="date" className="in" disabled={!podeEditar} value={datas.base ?? ''} aria-label="Data-base padrão do Mapa"
+            onChange={async e => { const d = { ...datas, base: e.target.value || null }; if (await acao(() => gravarDatasDoMapa(px.id, d), 'Data-base salva.')) onDatas(d); }} /></label>
+        <label className="fld">Data prevista do gasto
+          <input type="date" className="in" disabled={!podeEditar} value={datas.gasto ?? ''} aria-label="Data do gasto padrão do Mapa"
+            onChange={async e => { const d = { ...datas, gasto: e.target.value || null }; if (await acao(() => gravarDatasDoMapa(px.id, d), 'Data do gasto salva.')) onDatas(d); }} /></label>
+      </div>
       <div className="group-box stack" style={{ gap: 8 }}>
         <strong>Revisões</strong>
         {emitidas.map(r => (

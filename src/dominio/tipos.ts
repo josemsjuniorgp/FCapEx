@@ -1,4 +1,5 @@
 import type { Cpu } from './cpu';
+import type { Escalation } from './escalation';
 
 /** Item da grade da PX. As chaves seguem as colunas do modelo (ver colunas.ts). */
 export interface Item {
@@ -27,6 +28,9 @@ export interface Item {
   fint: string | null;  // id do frete internacional escolhido
   origem: string;       // origem do preço (ver maturidade.ts); '' = não informada
   cpu: string | null;   // id da CPU (composição de preços unitários) que deu o preço; null = preço digitado
+  esc: string | null;   // id da taxa de escalation escolhida; null = sem escalation
+  dbase: string | null; // data-base do preço (AAAA-MM-DD); null = usa a do Mapa
+  dgasto: string | null; // data prevista do gasto (AAAA-MM-DD); null = usa a do Mapa
 }
 
 /** Tributo da empresa: alíquota e onde se aplica. */
@@ -76,6 +80,8 @@ export interface Parametros {
   bdis: Bdi[];
   /** composições de preços unitários (CPU); ausente = nenhuma */
   cpus?: Cpu[];
+  /** taxas de escalation; ausente = nenhuma */
+  escalations?: Escalation[];
 }
 
 export type Check = 'OK' | 'INCOMPLETO' | 'ERRO' | 'TITULO';
@@ -90,6 +96,12 @@ export interface Resultado {
   trib: number | null;  // soma dos tributos ligados (R$)
   parc: number | null;
   ger: number | null;
+  /** fator de escalation (1 + taxa)^anos; null = a linha não tem escalation calculado */
+  fesc: number | null;
+  /** escalation (R$) = total geral × (fator − 1); null = sem escalation */
+  escv: number | null;
+  /** total com escalation (R$) = total geral + escalation (igual ao total geral quando não há escalation) */
+  totesc: number | null;
   /** tributos ligados nesta linha (id → ligado) */
   ligados: Record<string, boolean>;
   /** valor de cada tributo ligado (R$) */

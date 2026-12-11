@@ -44,7 +44,8 @@ Cada linha da grade é um item da PQ (ou um título de grupo). As colunas aparec
 |---|---|
 | **Texto** (Descrição, Unid, Área, Pacote…) | Clique, digite e **saia do campo** ou aperte **Enter**. A célula cresce para mostrar todo o texto; Enter não quebra linha |
 | **Número** (Quantidade, Preço unit., HH, Provisão) | Digite no formato brasileiro (`1.234,56`) ou simples (`1234.56`). Em **Provisão eng.** digite a porcentagem: `5` vira 5% |
-| **Lista** (Tipo de Trabalho, Natureza, Moeda, Frete, BDI, Origem do preço, CPU) | Escolha na caixa. As opções de Moeda vêm das moedas do projeto; as de Frete, BDI e CPU, dos cadastros do projeto |
+| **Lista** (Tipo de Trabalho, Natureza, Moeda, Frete, BDI, Origem do preço, CPU, Taxa de escalation) | Escolha na caixa. As opções de Moeda vêm das moedas do projeto; as de Frete, BDI, CPU e Escalation, dos cadastros do projeto |
+| **Data** (Data-base do preço, Data do gasto) | Escolha no calendário do campo (ou digite). Em branco, a linha usa a data padrão do Mapa (painel **Dados do Mapa**) |
 | **Caixinha de tributo** | Liga ou desliga aquele tributo só nesta linha ([capítulo 9](09-do-preco-ao-total-geral.md)) |
 
 **Esc** cancela a edição da célula e restaura o valor anterior.

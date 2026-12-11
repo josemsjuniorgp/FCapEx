@@ -10,6 +10,7 @@ const ROTULO: Record<ParteParametros, [string, string]> = {
   fretes: ['Fretes', 'fretes nacionais e internacionais'],
   bdis: ['BDIs', 'composições de BDI'],
   cpus: ['CPUs', 'composições de preços unitários, com os insumos'],
+  escalations: ['Escalation', 'taxas de reajuste de preços ao ano'],
   maturidade: ['Fase e classe AACE', 'fase e classe do projeto (maturidade)'],
 };
 
@@ -23,6 +24,7 @@ function opcoesDe(parte: ParteLista, o: ParametrosEscopo, d: ParametrosEscopo | 
   if (parte === 'tributos') return o.p.tributos.map(t => ({ id: t.id, rotulo: `${t.nome} (${nf(t.aliquota * 100, 2)}%)`, existe: !!d?.p.tributos.some(x => nomeIgual(x.nome, t.nome)) }));
   if (parte === 'fretes') return o.p.fretes.map(f => ({ id: f.id, rotulo: `${f.nome}${f.local ? ` · ${f.local}` : ''} (${f.tipo})`, existe: !!d?.p.fretes.some(x => x.tipo === f.tipo && nomeIgual(x.nome, f.nome)) }));
   if (parte === 'bdis') return o.p.bdis.map(b => ({ id: b.id, rotulo: `${b.nome} (${nf(bdiFinal(b) * 100, 2)}%)`, existe: !!d?.p.bdis.some(x => nomeIgual(x.nome, b.nome)) }));
+  if (parte === 'escalations') return (o.p.escalations ?? []).map(e => ({ id: e.id, rotulo: `${e.nome} (${nf(e.taxa * 100, 2)}% a.a.)`, existe: !!d?.p.escalations?.some(x => nomeIgual(x.nome, e.nome)) }));
   return (o.p.cpus ?? []).map(c => ({ id: c.id, rotulo: `${c.nome}${c.unidade ? ` (${c.unidade})` : ''}`, existe: !!d?.p.cpus?.some(x => nomeIgual(x.nome, c.nome)) }));
 }
 
@@ -61,7 +63,7 @@ export function CopiarDeProjeto({ destino, projetos, partes, onFechar }: {
 
   async function copiar() {
     if (!empresa || !po || !pd) return;
-    const sel: SelecaoCopia = { moedas: [], tributos: [], fretes: [], bdis: [], cpus: [] };
+    const sel: SelecaoCopia = { moedas: [], tributos: [], fretes: [], bdis: [], cpus: [], escalations: [] };
     for (const p of partesLista) sel[p] = marcados(p).map(o => o.id);
     const ok = await acao(async () => {
       await copiarSelecao(empresa.id, destino.id, po, pd, sel);

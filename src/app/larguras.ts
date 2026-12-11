@@ -3,6 +3,7 @@
  * Números nunca são cortados; textos curtos ficam justos; a Descrição tem largura máxima e quebra linha.
  */
 import type { Cpu } from '../dominio/cpu';
+import type { Escalation } from '../dominio/escalation';
 import { idDoTributo, OPCOES, type Coluna } from '../dominio/colunas';
 import type { Bdi, Frete, Item, Resultado } from '../dominio/tipos';
 import { bdiFinal } from '../dominio/calculo';
@@ -36,6 +37,7 @@ export interface ContextoLargura {
   fretes: Frete[];
   bdis?: Bdi[];
   cpus?: Cpu[];
+  escalations?: Escalation[];
 }
 
 /** Texto que a célula mostra (para medir). */
@@ -56,6 +58,8 @@ function textoDaCelula(c: Coluna, it: Item, r: Resultado | undefined, cx: Contex
   if (c.k === 'moeda') { const m = cx.moedas.find(x => x.codigo === v); return m ? `${m.nome} (${m.simbolo})` : 'escolher'; }
   if (c.k === 'origem') return nomeOrigem(String(v ?? '')) || 'escolher';
   if (c.k === 'cpu') return cx.cpus?.find(x => x.id === v)?.nome ?? 'sem CPU';
+  if (c.k === 'esc') { const e = cx.escalations?.find(x => x.id === v); return e ? `${e.nome} (${nf(e.taxa * 100, 2)}% a.a.)` : 'sem escalation'; }
+  if (c.k === 'dbase' || c.k === 'dgasto') return v ? String(v).split('-').reverse().join('/') : '00/00/0000';
   if (c.k === 'bdi') { const b = cx.bdis?.find(x => x.id === v); return b ? `${b.nome} (${nf(bdiFinal(b) * 100, 2)}%)` : '-'; }
   if (c.k === 'fnac' || c.k === 'fint') { const f = cx.fretes.find(x => x.id === v); return f ? `${f.nome}${f.local ? ` · ${f.local}` : ''}` : 'sem frete'; }
   if (c.num) {
@@ -82,7 +86,7 @@ export function largurasAutomaticas(colunas: Coluna[], cx: ContextoLargura): Rec
       const w = medir(t, it.titulo ? `600 ${FONTE}` : FONTE);
       if (w > maior) maior = w;
     }
-    const escolha = ['tipo', 'orig', 'moeda', 'fnac', 'fint', 'bdi', 'origem', 'cpu'].includes(c.k);
+    const escolha = ['tipo', 'orig', 'moeda', 'fnac', 'fint', 'bdi', 'origem', 'cpu', 'esc'].includes(c.k);
     const numerica = c.num || c.t === 'calc' || c.t === 'tax';
     // números usam dígitos de largura igual (tabular), um pouco mais largos que os medidos: folga proporcional
     if (numerica) maior = maior * 1.1 + 6;

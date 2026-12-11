@@ -121,7 +121,7 @@ Esta é a tela mais importante da importação. De cima para baixo:
   | 40% a 69% | **Parcialmente compatível** (amarelo) |
   | menos de 40% | **Pouco compatível** (vermelho) |
 
-  No exemplo, a PQ preenche 5 das 20 colunas de entrada do Mapa Padrão (item, área, descrição, unidade e quantidade): **25%, "Pouco compatível"**. **Isso é normal para uma PQ**: ela traz o *quê* e *quanto*, e não o preço, a moeda, o tipo nem a natureza. Quem traz isso são as cotações, que você preenche depois na grade.
+  No exemplo, a PQ preenche 5 das 23 colunas de entrada do Mapa Padrão (item, área, descrição, unidade e quantidade): **22%, "Pouco compatível"**. **Isso é normal para uma PQ**: ela traz o *quê* e *quanto*, e não o preço, a moeda, o tipo nem a natureza. Quem traz isso são as cotações, que você preenche depois na grade.
 - **Colunas obrigatórias que o arquivo não traz:** o aviso amarelo lista o que vai entrar em branco (no exemplo: *Tipo de Trabalho, Natureza, Moeda, Preço unit.*). Elas aparecem como pendência na coluna **Check** até você preencher.
 - **A tabela de colunas:** para cada coluna do arquivo, o **destino** no Mapa (que você pode trocar na caixa) e a **avaliação**:
 

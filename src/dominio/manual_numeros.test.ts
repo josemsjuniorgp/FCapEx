@@ -76,13 +76,13 @@ describe('manual — capítulo 6 (biblioteca e importação da PQ)', () => {
     expect(p.linhas.filter(l => !l.titulo)).toHaveLength(7);
   });
 
-  it('colunas: 5 pertinentes, "Observação" sem correspondência, compatibilidade de 25%', async () => {
+  it('colunas: 5 pertinentes, "Observação" sem correspondência, compatibilidade de 22%', async () => {
     const p = await ler();
     const d = destinosIniciais(p);
     const av = avaliar(p, d, modelo);
     expect(p.colunas.map(c => c.h)).toEqual(['ITEM', 'ÁREA', 'DESCRIÇÃO', 'UNID', 'QUANTIDADE', 'OBSERVAÇÃO']);
     expect(av.situacao).toEqual(['pertinente', 'pertinente', 'pertinente', 'pertinente', 'pertinente', 'sem_correspondencia']);
-    expect(av.compatibilidade).toBe(25);                  // 5 de 20 colunas de entrada do modelo
+    expect(av.compatibilidade).toBe(22);                  // 5 de 23 colunas de entrada do modelo
     expect(av.faltandoObrigatorias).toEqual(['tipo', 'orig', 'moeda', 'preco']);   // a PQ traz descrição e quantidade, mas não a parte comercial
     expect(av.bloqueios).toEqual([]);
   });
@@ -117,16 +117,16 @@ describe('manual — capítulo 6 (biblioteca e importação da PQ)', () => {
 });
 
 describe('manual — capítulo 7 (criar um Mapa de Preços)', () => {
-  it('Mapa Padrão: 29 colunas = Nº + 20 de entrada + 8 calculadas; 6 são obrigatórias', () => {
-    expect(COLUNAS).toHaveLength(29);
+  it('Mapa Padrão: 34 colunas = Nº + 23 de entrada + 10 calculadas; 6 são obrigatórias', () => {
+    expect(COLUNAS).toHaveLength(34);
     expect(COLUNAS.filter(c => c.t === 'seq')).toHaveLength(1);
-    expect(COLUNAS.filter(c => c.t === 'in')).toHaveLength(20);
-    expect(COLUNAS.filter(c => c.t === 'calc')).toHaveLength(8);
+    expect(COLUNAS.filter(c => c.t === 'in')).toHaveLength(23);
+    expect(COLUNAS.filter(c => c.t === 'calc')).toHaveLength(10);
     expect(OBRIGATORIAS).toEqual(['seq', 'desc', 'qtd', 'preco', 'ger', 'chk']);
   });
 
   it('colunas calculadas do Mapa (não se digita): frete (R$), BDI (R$), base, tributos, parcial, geral e Check', () => {
-    expect(COLUNAS.filter(c => c.t === 'calc').map(c => c.k)).toEqual(['fnacv', 'fintv', 'bdiv', 'base', 'trib', 'parc', 'ger', 'chk']);
+    expect(COLUNAS.filter(c => c.t === 'calc').map(c => c.k)).toEqual(['fnacv', 'fintv', 'bdiv', 'base', 'trib', 'parc', 'ger', 'chk', 'escv', 'totesc']);
   });
 });
 
@@ -282,6 +282,18 @@ describe('manual — capítulo 9 (do preço unitário ao total geral): Planta de
     expect(aliq('M', 'N')).toBeCloseTo(0.1425, 10);
     expect(aliq('S', 'I')).toBeCloseTo(0.2925, 10);         // PIS + COFINS + ISS + IRRF 15%
     expect(aliq('T', 'N')).toBeCloseTo(0.1425, 10);
+  });
+});
+
+describe('manual — capítulo 9, seção 7: escalation (reajuste até a data do gasto)', () => {
+  const P: Parametros = { ...PARAMS_NOVA, escalations: [{ id: 'civ', nome: 'Obras civis', taxa: 0.05, observacao: '' }] };
+  const linha: Item = { ...itemVazio('x', 1), desc: 'Fornecimento', qtd: 1, preco: 1000, moeda: 'BRL', tipo: 'F', orig: 'N', esc: 'civ', dbase: '2026-01-01', dgasto: '2030-01-01' };
+  it('R$ 1.000,00 de líquido, tributos 9,25%: total geral 1.101,93; 5% a.a. por 4 anos = escalation 237,47 e total 1.339,40', () => {
+    const r = calcular(linha, P);
+    expect(r.ger).toBeCloseTo(1101.93, 2);
+    expect(r.fesc).toBeCloseTo(1.2155, 4);               // 1,05⁴
+    expect(r.escv).toBeCloseTo(237.47, 2);
+    expect(r.totesc).toBeCloseTo(1339.40, 2);
   });
 });
 
