@@ -129,20 +129,21 @@ export function Privacidade() {
         <li>Responder a pedidos de contato e de demonstração enviados pelo formulário do site (nome, e-mail, empresa, telefone, assunto e mensagem) — <b>procedimentos preliminares a contrato</b> e, quando você concordar ao enviar, <b>consentimento</b>. Esses pedidos ficam registrados em nosso banco de dados e geram um aviso por e-mail para a nossa equipe comercial.</li>
         <li>Proteger o sistema contra fraudes e acessos indevidos, medir desempenho e corrigir erros — <b>legítimo interesse</b>.</li>
         <li>Cumprir obrigações fiscais e legais (por exemplo, notas fiscais) — <b>obrigação legal</b>.</li>
-        <li>Comunicações de novidades e medição de visitas ao site de apresentação — somente com o seu <b>consentimento</b>, que você pode retirar a qualquer momento.</li>
+        <li>Se passarmos a enviar novidades por e-mail ou a medir visitas ao site de apresentação, isso será feito somente com o seu <b>consentimento</b>, que você pode retirar a qualquer momento.</li>
       </ul>
       <p>Não vendemos dados pessoais e não usamos o conteúdo dos seus projetos para publicidade.</p>
 
       <h2>4. Com quem compartilhamos</h2>
       <p>Usamos prestadores de serviço (operadores) que tratam dados em nosso nome, apenas para o necessário:</p>
       <ul>
-        <li><b>Supabase</b> — banco de dados, autenticação e armazenamento de arquivos, em servidores na região South America (São Paulo).</li>
+        <li><b>Supabase</b> — banco de dados, autenticação e armazenamento de arquivos, em servidores nos Estados Unidos (região Leste, Ohio).</li>
         <li><b>Vercel</b> — hospedagem do site e entrega das páginas.</li>
         <li><b>Resend</b> — envio dos e-mails do sistema.</li>
         <li><b>Sentry</b> — monitoramento de erros: recebe informações técnicas da falha (tipo de erro, página, navegador), sem o seu e-mail e sem o conteúdo dos seus projetos.</li>
         <li><b>Provedor de pagamento</b> — quando houver cobrança, processa os pagamentos; o FCapEx não guarda os dados completos do cartão.</li>
       </ul>
-      <p>Alguns desses prestadores operam fora do Brasil. Nessas transferências internacionais, exigimos garantias de proteção compatíveis com a LGPD, como cláusulas contratuais e medidas de segurança adequadas.
+      <p>Os seus dados são guardados em servidores fora do Brasil (Estados Unidos), e alguns outros prestadores também operam no exterior. Essas transferências internacionais seguem a LGPD:
+        exigimos garantias de proteção compatíveis, como cláusulas contratuais e medidas de segurança adequadas. Se mudarmos o local de armazenamento, atualizaremos esta Política.
         Também podemos compartilhar dados quando a lei ou uma ordem de autoridade exigir.</p>
 
       <h2>5. Como protegemos</h2>
@@ -164,8 +165,10 @@ export function Privacidade() {
         Respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
 
       <h2>8. Cookies e armazenamento no navegador</h2>
-      <p>O sistema usa o armazenamento local do navegador apenas para manter você conectado e lembrar preferências de uso. Não usamos cookies de publicidade. O site de apresentação, quando existir,
-        só medirá visitas com o seu consentimento.</p>
+      <p>O sistema usa o armazenamento local do navegador somente para o que é necessário ao funcionamento: manter você conectado (sessão de login), lembrar a empresa que você selecionou e as suas
+        preferências de tela, como filtros, colunas ocultas e larguras de coluna. Esses itens são essenciais e ficam no seu próprio navegador.</p>
+      <p>Hoje <b>não usamos</b> cookies de publicidade, ferramentas de análise de visitas nem rastreadores de terceiros, no sistema e no site de apresentação. O monitoramento de erros (Sentry) não usa cookies
+        e não recebe o seu e-mail nem o conteúdo dos seus projetos. Se um dia passarmos a medir visitas ou a usar cookies não essenciais, pediremos o seu consentimento antes e atualizaremos esta Política.</p>
 
       <h2>9. Crianças e adolescentes</h2>
       <p>O FCapEx é voltado a profissionais e empresas e não se destina a menores de 18 anos.</p>

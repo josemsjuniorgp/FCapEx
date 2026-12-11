@@ -7,6 +7,7 @@ import cronograma from './img/cronograma.webp';
 import indicadores from './img/indicadores.webp';
 import tornado from './img/tornado.webp';
 import carteira from './img/carteira.webp';
+import { RESPONSAVEL } from '../dominio/legal';
 
 export const IMG = { maturidade, cronograma, indicadores, tornado, carteira };
 
@@ -91,6 +92,10 @@ export const PERGUNTAS: { p: string; r: string }[] = [
   { p: 'Os valores são em termos reais ou nominais?', r: 'Em termos reais: moeda de hoje, sem inflação, e a taxa de desconto também é real. Se você tem uma taxa nominal, converta-a antes de informar.' },
   { p: 'O FCapEx substitui o parecer do tributarista?', r: 'Não. O sistema aplica as alíquotas e os incentivos que você informa. A validação tributária continua sendo da sua contabilidade.' },
   { p: 'Quem vê os meus dados?', r: 'Só a sua empresa. Dentro dela, cada pessoa tem um papel (Administrador, Orçamentista, Gerência ou Somente leitura) que define o que pode ver e editar.' },
+  { p: 'Como o FCapEx trata dados pessoais (LGPD)?', r: 'Tratamos só o necessário para prestar o serviço: e-mail, senha (guardada criptografada), dados de uso e os contatos que você nos envia. Não vendemos dados pessoais e não usamos o conteúdo dos seus projetos para publicidade. Os detalhes estão na Política de Privacidade.' },
+  { p: 'Onde ficam armazenados os meus dados?', r: 'Em servidores do Supabase nos Estados Unidos, com conexão criptografada e isolamento entre empresas. Por isso há transferência internacional de dados, com as garantias previstas na LGPD, como explicado na Política de Privacidade.' },
+  { p: 'O FCapEx usa cookies ou rastreadores?', r: 'Não usamos cookies de publicidade nem ferramentas de análise de visitas. O navegador guarda apenas o necessário para manter você conectado e lembrar preferências de tela, como filtros e larguras de coluna.' },
+  { p: 'Posso pedir a exclusão da minha conta e dos meus dados?', r: `Sim. Escreva para ${RESPONSAVEL.emailPrivacidade}. Você também pode pedir acesso, correção ou portabilidade dos seus dados, e respondemos em até 15 dias. Antes de excluir, você pode baixar tudo em Excel.` },
   { p: 'Posso levar os dados para o Excel?', r: 'Sim. Os Mapas de Preços e os estudos podem ser exportados em Excel a qualquer momento.' },
   { p: 'Tem material para aprender a usar?', r: 'Sim. O sistema traz um manual passo a passo e um curso teórico, com exercícios e gabarito, na área logada.' },
   { p: 'Posso testar antes de contratar?', r: 'Sim. O plano Grátis permite conhecer o sistema: 1 projeto, até 30 linhas por Mapa de Preços e 1 usuário.' },

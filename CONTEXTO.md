@@ -27,9 +27,9 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 
 ### Fase 1 do plano comercial (fundação técnica)
 - **Termos de Uso e Política de Privacidade:** páginas públicas `/termos` e `/privacidade` (`src/telas/Legal.tsx`, dados em `src/dominio/legal.ts`).
-  Rascunho em revisão jurídica: razão social, CNPJ, endereço, encarregado, e-mails e foro estão como `[a preencher]` (destacados) até
-  preencher `RESPONSAVEL`. Cadastro exige "Li e aceito"; o aceite grava `termos_versao` e `termos_aceito_em` nos metadados da conta
-  (mude `VERSAO_TERMOS` ao alterar o texto de forma relevante). O texto diz que o banco fica em São Paulo: só publicar depois da migração.
+  Rascunho em revisão jurídica: razão social, CNPJ, endereço, encarregado e foro estão como `[a preencher]` (destacados) até
+  preencher `RESPONSAVEL`; os e-mails já são `contato@` e `privacidade@fcapex.com.br` (a caixa de entrada desses endereços precisa existir/encaminhar). Cadastro exige "Li e aceito"; o aceite grava `termos_versao` e `termos_aceito_em` nos metadados da conta
+  (mude `VERSAO_TERMOS` ao alterar o texto de forma relevante). Desde 2026-12-11 o texto diz que o banco fica nos EUA (us-east-2), que é a realidade; ao migrar para São Paulo, trocar o texto (Privacidade seção 4 e FAQ "Onde ficam armazenados…") e `VERSAO_TERMOS`. Seção 8 (cookies) diz que não há analytics: se passar a haver, pedir consentimento (banner) e atualizar.
 - **Monitoramento de erros** (`src/app/monitoramento.ts`): Sentry, só liga com `VITE_SENTRY_DSN` (chunk separado, carregado sob demanda).
   Coleta de usuário, cookies, cabeçalhos, corpos e parâmetros desligada; trilha de cliques desligada; `limparEvento` é a segunda camada.
   `VITE_AMBIENTE` nomeia o ambiente (producao/homologacao). `ErroGeral` mostra uma tela amigável se uma tela quebrar.
