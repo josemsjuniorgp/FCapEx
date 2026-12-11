@@ -73,6 +73,8 @@ E ao contrário: com taxa real de **8%** e inflação de **5%**, a nominal é 1,
 
 **O FCapEx trabalha em termos reais**: preços e custos em **moeda de hoje**, sem inflação geral, e **taxa de desconto real**. Custos que sobem acima da inflação entram pelo **reajuste real** da linha ([manual, capítulo 16](../manual/16-capex-receitas-e-opex-do-estudo.md)).
 
+> **E o escalation do Mapa?** O escalation do [módulo 3](03-do-preco-ao-custo-total.md) estima o reajuste de preços **até a data do gasto** e é mostrado à parte no Mapa. Nesta versão ele **não entra no estudo**: o CapEx do estudo continua sendo o **Total geral** (moeda de hoje). Se a taxa de escalation for nominal (por exemplo, INCC), não a misture com um fluxo e uma taxa de desconto reais sem converter antes.
+
 ---
 
 ## 4. A taxa de desconto: TMA e WACC

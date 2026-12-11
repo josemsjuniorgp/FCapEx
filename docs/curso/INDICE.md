@@ -26,7 +26,7 @@ Objetivos · Conceitos · Exemplo numérico resolvido · Exercícios com gabarit
 ## Parte 1 — Orçamento de investimento (CapEx)
 1. **Estimativa de custos de investimento** — o que é CapEx, tipos e classes de estimativa (AACE 5 a 1), fases do projeto, precisão e contingência, origem do preço e **maturidade**.
 2. **Estrutura do orçamento** — EAP/WBS, PQ, pacotes e níveis, codificação, unidades e quantitativos, rastreabilidade (documento de origem), revisões.
-3. **Do preço ao custo total** — preço unitário, moedas e câmbio, fretes nacional e internacional, **BDI** (composição e fórmula), **tributos** ("por dentro": parcial = base ÷ (1 − alíquota)), provisão; exercício completo de uma linha.
+3. **Do preço ao custo total** — preço unitário, moedas e câmbio, fretes nacional e internacional, **BDI** (composição e fórmula), **tributos** ("por dentro": parcial = base ÷ (1 − alíquota)), provisão, **escalation** (reajuste de preços até a data do gasto, à parte do custo-base); exercício completo de uma linha.
 4. **Analisar um orçamento** — curva ABC (Pareto), indicadores, comparar revisões, variações por área, verificações de consistência, leitura da maturidade.
 
 ## Parte 2 — Custos de operação e planejamento

@@ -133,6 +133,7 @@ No tipo **redução de custo**, a aba chama-se **Economias** e a grade é a mesm
 
 ## O que observar
 
+- **Escalation não entra no estudo (por enquanto).** O CapEx do estudo é o **Total geral**, a preços da data-base; o escalation do Mapa ([capítulo 9, seção 7](09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto)) aparece à parte no Mapa e não é somado.
 - **Total geral dos Mapas, não só o preço.** O CapEx do estudo vem do **Total geral** (com BDI, frete, tributos e provisão), não do preço de tabela.
 - **Mapas e orçamentos marcados.** Estudo novo marca tudo: confira o que **não** pertence à alternativa antes de olhar o VPL.
 - **Fixo × Variável decide o risco.** Uma linha **Fixa** não acompanha a rampa nem o volume; na planta o custo fixo é o que faz o projeto sofrer quando a produção cai.

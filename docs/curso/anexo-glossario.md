@@ -34,6 +34,8 @@
 
 **CPU (composição de preços unitários).** Preço montado pela equipe a partir de insumos e coeficientes. Não é "firme" só por ser detalhada ([módulo 1](01-estimativa-e-maturidade.md)).
 
+**Data-base do preço.** A data a que um preço se refere (a da cotação ou da tabela). O escalation conta os anos a partir dela ([módulo 3](03-do-preco-ao-custo-total.md)).
+
 **Curva ABC.** Ordenação dos itens do orçamento por valor, para ver quais poucos concentram a maior parte do total ([módulo 4](04-analisar-um-orcamento.md)).
 
 **Custo médio × custo marginal.** Médio = custo total ÷ produção; marginal = o custo de **mais uma** tonelada, que é só a parte variável ([módulo 5](05-custos-operacionais.md)).
@@ -45,6 +47,8 @@
 **Depreciação.** Distribuição do valor de um ativo ao longo de sua vida (aqui, linear). Reduz o lucro tributável ([módulo 8](08-fluxo-de-caixa.md)).
 
 **Desembolso.** Distribuição do CapEx pelos anos de obra ([módulo 6](06-planejamento-e-cronograma.md)).
+
+**Escalation.** Reajuste esperado dos preços entre a data-base e a data do gasto, calculado com uma taxa ao ano e mostrado **à parte** do custo-base. Não é provisão nem contingência ([módulo 3](03-do-preco-ao-custo-total.md)).
 
 **EAP (WBS).** Estrutura Analítica do Projeto: a divisão hierárquica da obra em partes menores ([módulo 2](02-estrutura-do-orcamento.md)).
 

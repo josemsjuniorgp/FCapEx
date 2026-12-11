@@ -5,7 +5,7 @@
 > **Pontos para revisão especializada** estão marcados com ⚠️ (**tributos e legislação**, composição do BDI, tratamento do câmbio e da provisão). O cálculo é uma **modelagem do FCapEx** e **não substitui a orientação do seu contador ou tributarista**.
 
 **Para quem:** orçamentista, engenheiro de custos, analista de investimentos e gestor.
-**Tempo estimado:** 2h (leitura 50 min, exercícios 70 min). É o módulo mais importante de quem orça.
+**Tempo estimado:** 2h20 (leitura 60 min, exercícios 80 min). É o módulo mais importante de quem orça.
 **Pré-requisito:** [Módulo 0B](00-nivelamento.md) (vocabulário de obras) e [Módulo 2](02-estrutura-do-orcamento.md) (estrutura da PQ).
 **Depois deste módulo você será capaz de:**
 
@@ -14,7 +14,8 @@
 - calcular **fretes** (em % do valor ou por valor fixo, nacionais e internacionais);
 - compor e aplicar um **BDI**, e dizer sobre o quê ele incide;
 - calcular os **tributos "por dentro"** e explicar por que a conta "por fora" subestima o custo;
-- aplicar a **provisão** de engenharia e conferir à mão o total de uma linha.
+- aplicar a **provisão** de engenharia e conferir à mão o total de uma linha;
+- estimar o **escalation** (reajuste de preços até a data do gasto) e explicar por que ele aparece **à parte** do custo-base.
 
 ---
 
@@ -42,7 +43,7 @@ total parcial × (1 + provisão)         →  TOTAL GERAL
 
 > **Por que a ordem importa?** Cada etapa incide sobre o resultado da anterior. O BDI é calculado **antes** dos fretes (por isso não incide sobre eles); os tributos vêm **depois** de tudo (incidem sobre o preço já com BDI e frete); a provisão fecha a conta (incide sobre o total com tributos).
 
-Cada uma das etapas está nas seções abaixo. O [capítulo 9 do manual](../manual/09-do-preco-ao-total-geral.md) mostra onde cada resultado aparece na grade.
+O **escalation** (reajuste de preços no tempo) vem **depois**, à parte, e está na seção 8. Cada uma das etapas está nas seções abaixo. O [capítulo 9 do manual](../manual/09-do-preco-ao-total-geral.md) mostra onde cada resultado aparece na grade.
 
 ---
 
@@ -245,6 +246,42 @@ No exemplo, o concreto estrutural recebe **5%** de provisão: total parcial R$ 9
 
 Os três resultados são os mesmos da Planta de Britagem do [manual, capítulo 9](../manual/09-do-preco-ao-total-geral.md).
 
+## 8. Escalation: o reajuste até a data do gasto
+
+Todo preço vale **na data em que foi dado**: a cotação do fornecedor, a tabela do mês, o contrato antigo. Mas o dinheiro só será gasto **mais tarde**, às vezes anos depois. Nesse intervalo os preços sobem (ou, mais raramente, caem). O **escalation** é a estimativa desse reajuste.
+
+Ele precisa de três informações por linha:
+
+| Informação | O que é |
+|---|---|
+| **Taxa de escalation** | O reajuste esperado **ao ano** para aquela categoria de custo (por exemplo, obras civis 5% a.a., equipamentos 8% a.a.) |
+| **Data-base do preço** | A data a que o preço digitado se refere |
+| **Data do gasto** | Quando se prevê pagar por aquele item |
+
+> **anos = dias entre a data-base e a data do gasto ÷ 365,25**
+> **fator = (1 + taxa)^anos**
+> **Escalation = Total geral × (fator − 1)**  ·  **Total com escalation = Total geral + Escalation**
+
+Pontos que valem a atenção:
+
+- **O escalation fica à parte.** O **Total geral** continua sendo o custo na data-base; o escalation aparece em colunas e indicadores próprios. Assim o orçamento mostra **quanto é custo e quanto é reajuste esperado**, e cada um pode ser discutido separadamente.
+- **Incide sobre o Total geral.** O reajuste alcança tudo o que está na linha (BDI, frete, tributos e provisão), proporcionalmente.
+- **Gasto antes da data-base = 0 ano.** O sistema não "deflaciona" um preço.
+- **Não é provisão nem contingência.** A provisão cobre incerteza de **quantidade e de escopo**; a contingência cobre **eventos de risco**; o escalation cobre a **passagem do tempo** sobre o preço. Misturar os três esconde o que cada um significa.
+- ⚠️ **A taxa é uma premissa.** Ela vem de índices de preços (por exemplo, o INCC para obras) e do seu julgamento; o sistema não busca índices. Registre a fonte e a data da premissa. A taxa é **única ao ano** (não há curva mês a mês), e o **câmbio não é projetado**: numa linha em dólar o escalation incide sobre o valor já convertido pelo câmbio cadastrado.
+
+**Exemplo 1: o concreto estrutural (seção 7.2).** Total geral de R$ 1.000.018,33. Taxa de 5% ao ano, preço de 01/01/2026 e gasto em 01/01/2030 (4 anos exatos):
+
+| Etapa | Cálculo | R$ |
+|---|---|---:|
+| Fator | 1,05⁴ | 1,215506 |
+| **Escalation** | 1.000.018,33 × (1,215506 − 1) | **215.510,20** |
+| **Total com escalation** | 1.000.018,33 + 215.510,20 | **1.215.528,53** |
+
+**Exemplo 2: a correia (seção 7.1).** (O sistema calcula com os valores sem arredondar, por isso os centavos podem diferir em 1 de uma conta feita com os totais já arredondados.) Total geral de R$ 1.144.066,12, com a taxa *Equipamentos* de 8% ao ano pelos mesmos 4 anos: fator 1,08⁴ = 1,360489; escalation de **R$ 412.423,20**; total com escalation de **R$ 1.556.489,32**.
+
+**O Mapa com as duas linhas:** Total geral R$ 2.144.084,45; escalation **R$ 627.933,40** (29,3% do custo-base); total com escalation **R$ 2.772.017,85**. É essa diferença que a gestão precisa enxergar ao pedir o orçamento do investimento aprovado, e não só o preço de tabela de hoje.
+
 ---
 
 ## Exercícios
@@ -267,6 +304,12 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 
 **Exercício 8 (reflexão).** A diretoria pede para "colocar 10% de folga em tudo". Um colega propõe digitar 10% na coluna de provisão de todas as linhas. Que problemas isso traz?
 
+**Exercício 9 (escalation).** O britador (seção 7.3) tem Total geral de R$ 5.148.760,33. A compra será feita 4 anos depois da cotação (data-base 01/01/2026, gasto em 01/01/2030) e a taxa de escalation de equipamentos é de **4% ao ano**. Calcule o fator, o escalation e o total com escalation.
+
+**Exercício 10 (datas).** Use o concreto estrutural (Total geral R$ 1.000.018,33) com taxa de 5% ao ano. **a)** Qual o escalation se o gasto for em 01/01/2034, com data-base em 01/01/2026? **b)** E se o gasto fosse em 01/01/2025, antes da data-base? **c)** Se a data do gasto não for preenchida (nem na linha nem nos dados do Mapa), o que o sistema faz?
+
+**Exercício 11 (reflexão).** Um colega propõe "já digitar nos preços unitários o valor reajustado até a data do gasto" e deixar a coluna de escalation vazia, porque "dá o mesmo total". Que problemas isso traz?
+
 ### Gabarito
 
 **Exercício 1.** Novo valor líquido: 850.000 × 5,50 = **R$ 4.675.000,00**. Aumento: 4.675.000 − 4.420.000 = **R$ 255.000,00**, ou **+5,77%** (255.000 ÷ 4.420.000). O frete internacional: 45.000 × 5,50 = **R$ 247.500,00** (era R$ 234.000,00: **+R$ 13.500,00**). Moeda estrangeira afeta o produto **e** o frete.
@@ -284,6 +327,12 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 **Exercício 7.** **a)** 3% × 713.575 = **R$ 21.407,25**. **b)** BDI sobre líquido + frete: (713.575 + 21.407,25) × 14,4493% = R$ 106.199,84; o sistema aplica só sobre o líquido (R$ 103.106,64). A diferença é **R$ 3.093,20** a menos no sistema. Se a empresa adota o critério de BDI sobre o frete, isso **não é calculado hoje** pelo FCapEx: você pode compensar embutindo o efeito no preço unitário ou usando um BDI específico para essas linhas, **registrando a premissa** nas Observações do Mapa, até que o sistema suporte o critério.
 
 **Exercício 8.** Problemas: **(1) Mistura de conceitos.** A provisão do FCapEx é de **engenharia** (incerteza de quantidade e de escopo), por linha; "folga de 10% em tudo" é contingência **gerencial**. Misturadas, ninguém sabe o que cada percentual cobre. **(2) Linhas já firmes.** Uma linha com **contrato fechado** não tem incerteza de preço, e uma folga de 10% nela é custo inventado. **(3) Perde a informação.** O que se quer saber (onde está o risco) fica escondido. Melhor: provisão **diferenciada por linha** (maior onde a definição é pior), e a folga gerencial, se existir, **declarada à parte** e explicitada na decisão. ⚠️ A política de percentuais por classe é decisão da empresa.
+
+**Exercício 9.** Fator: 1,04⁴ = **1,169859**. Escalation: 5.148.760,33 × 0,169859 = **R$ 874.561,02**. Total com escalation: **R$ 6.023.321,35**. O escalation é calculado sobre o valor **já em reais**: se o dólar também subir até a data da compra, esse efeito **não** está aí (o câmbio não é projetado) e deve ser tratado como premissa à parte.
+
+**Exercício 10.** **a)** 8 anos: fator 1,05⁸ = 1,477455; escalation de **R$ 477.464,20** e total com escalation de **R$ 1.477.482,53**. Dobrar o prazo **mais que dobra** o escalation (215.510,20 → 477.464,20), porque o reajuste é **composto**. **b)** Gasto antes da data-base conta como **0 ano**: fator 1, escalation **zero** (o sistema não reduz preços). **c)** Sem data (e com a taxa escolhida), o sistema **não calcula** o escalation daquela linha (fica zero) e mostra um aviso **⚠** na célula da taxa; o Check **não** muda, e o Total com escalation repete o Total geral.
+
+**Exercício 11.** Problemas: **(1) Some o custo-base.** Perde-se o preço **da data-base**, que é o que se compara com cotações, contratos e outras revisões. **(2) Esconde a premissa.** Ninguém mais sabe qual taxa e quais datas foram usadas, nem consegue mudá-las em um só lugar; trocar a taxa exigiria redigitar todos os preços. **(3) Mistura de conceitos.** Preço de fornecedor (fato) e previsão de reajuste (premissa) ficam no mesmo número; a **maturidade** (preço firme × estimado) passa a mentir sobre o quanto do valor é cotação. **(4) Pior para a decisão.** A diretoria precisa ver, à parte, **quanto do custo é reajuste esperado**. Melhor: preço na data-base na coluna de preço e o escalation na coluna própria, com a taxa e as datas visíveis.
 
 ---
 
@@ -309,8 +358,14 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
    a) fica com Erro b) tem total zero c) é arredondada d) recebe provisão dobrada
 7. A provisão de engenharia incide sobre:
    a) o valor líquido b) a base c) o total parcial (já com tributos) d) o BDI
+8. O escalation é calculado sobre:
+   a) o valor líquido b) o Total geral da linha c) só o frete d) a provisão
+9. Com taxa de 6% ao ano, o fator de escalation para 3 anos exatos é:
+   a) 1,18 b) 1,191016 c) 3,06 d) 1,60
+10. Quando a data do gasto é anterior à data-base:
+   a) o preço é reduzido b) o escalation é zero (0 ano) c) a linha fica com Erro d) o sistema inverte as datas
 
-**Gabarito:** 1-b · 2-b · 3-b · 4-b · 5-c · 6-a · 7-c.
+**Gabarito:** 1-b · 2-b · 3-b · 4-b · 5-c · 6-a · 7-c · 8-b · 9-b · 10-b.
 
 ---
 
@@ -325,6 +380,9 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 | Classificar errado Tipo e Natureza | Tributos errados (dezenas de milhares por R$ 100 mil de base) | Revise o Tipo e a Natureza antes de calcular |
 | Esquecer a data-base do câmbio | Orçamentos não comparáveis | Registre o câmbio e a data nas Observações |
 | Usar a provisão como "folga geral" | Esconde onde está o risco | Provisão por linha, de engenharia; contingência declarada à parte |
+| Tratar escalation como provisão ou contingência | Esconde o que é incerteza de escopo, risco de eventos e passagem do tempo | Cada um à parte: provisão por linha, contingência declarada, escalation em colunas próprias |
+| Digitar o preço já reajustado até a data do gasto | Perde a data-base e a premissa; a maturidade deixa de refletir as cotações | Preço na data-base e taxa e datas no escalation |
+| Esquecer a data-base de uma cotação antiga | O escalation sai pequeno demais (ou zero) | Preencha a data de cada cotação; a data do Mapa vale só quando a linha não tem a sua |
 | Achar que o Check garante o resultado | O Check só detecta campos vazios, valores inválidos e câmbio ausente | Confira ordens de grandeza e faça a conferência à mão em linhas grandes |
 
 ---
@@ -334,6 +392,7 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 - **Moedas, câmbio, tributos, fretes e BDI:** cadastrados no projeto. [Capítulo 5](../manual/05-padroes-e-parametros.md).
 - **Como cada coluna calculada aparece, o Check e a conferência à mão:** [capítulo 9](../manual/09-do-preco-ao-total-geral.md).
 - **Ligar e desligar um tributo numa linha:** coluna do tributo (por exemplo, ISS) em **Gerenciar colunas**, [capítulo 8](../manual/08-a-grade-de-trabalho.md).
+- **Taxas de escalation, datas e as colunas de escalation:** [capítulo 5, seção 8](../manual/05-padroes-e-parametros.md#8-escalation-reajuste-de-preços-no-tempo) e [capítulo 9, seção 7](../manual/09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto).
 - **O que a revisão congela e o que não congela (câmbio, tributos, fretes):** [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
 
 ---
@@ -342,4 +401,5 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 
 - Consulte o seu contador ou tributarista sobre a incidência de cada tributo no seu regime, antes de usar as alíquotas iniciais.
 - Para o BDI, procure as referências do seu setor (obras públicas, indústria, mineração): as composições e as faixas usuais variam. ⚠️ O FCapEx não adota uma norma específica.
+- Para o escalation, procure os índices de preços do seu setor (INCC e IPCA para obras; índices de equipamentos e câmbio para importados) e **registre a fonte** de cada taxa. ⚠️ O FCapEx não busca índices: a taxa é uma premissa sua.
 - Próximo módulo: **4. Analisar um orçamento** (curva ABC, indicadores, variações entre revisões e verificações de consistência).

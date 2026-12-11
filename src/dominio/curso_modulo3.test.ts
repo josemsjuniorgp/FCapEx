@@ -3,7 +3,7 @@
  * Se o motor mudar e algum destes números mudar, o texto do curso precisa ser revisto.
  */
 import { describe, expect, it } from 'vitest';
-import { bdiFinal, calcular } from './calculo';
+import { bdiFinal, calcular, totais } from './calculo';
 import { itemVazio } from './pq';
 import type { Bdi, Item, Parametros, Tributo } from './tipos';
 
@@ -149,3 +149,57 @@ describe('curso — módulo 3: gabaritos dos exercícios', () => {
     expect(calc(L({ preco: 1000 }), P4).chk).toBe('ERRO');
   });
 });
+
+describe('curso — módulo 3: escalation (seção 8 e exercícios 9 a 11)', () => {
+  const PE: Parametros = { ...P, escalations: [
+    { id: 'civ', nome: 'Obras civis', taxa: 0.05, observacao: '' },
+    { id: 'eqp', nome: 'Equipamentos', taxa: 0.08, observacao: '' },
+    { id: 'eq4', nome: 'Equipamentos 4%', taxa: 0.04, observacao: '' },
+  ] };
+  const concreto = (o: Partial<Item> = {}) => L({ qtd: 620.5, preco: 1150, tipo: 'C', bdi: 'bdi', prov: 0.05, esc: 'civ', dbase: '2026-01-01', dgasto: '2030-01-01', ...o });
+  const correia = () => L({ qtd: 240, preco: 4200, fnac: 'fr3', esc: 'eqp', dbase: '2026-01-01', dgasto: '2030-01-01' });
+  type E = ReturnType<typeof calcular>;
+  const ce = (i: Item): E => calcular(i, PE);
+
+  it('exemplo 1: concreto, 5% a.a. por 4 anos → escalation R$ 215.510,20 e total R$ 1.215.528,53', () => {
+    const r = ce(concreto());
+    expect(r.fesc).toBeCloseTo(1.215506, 6);
+    expect(r.escv).toBeCloseTo(215510.20, 2);
+    expect(r.totesc).toBeCloseTo(1215528.53, 2);
+  });
+  it('exemplo 2: correia, 8% a.a. por 4 anos → escalation R$ 412.423,20 e total R$ 1.556.489,32; Mapa: 627.933,40 e 2.772.017,85', () => {
+    const r = ce(correia());
+    expect(r.fesc).toBeCloseTo(1.360489, 6);
+    expect(r.escv).toBeCloseTo(412423.20, 2);
+    expect(r.totesc).toBeCloseTo(1556489.32, 2);
+    const t = totais([concreto(), { ...correia(), id: 'y', seq: 2 }], PE);
+    expect(t.ger).toBeCloseTo(2144084.45, 2);
+    expect(t.escv).toBeCloseTo(627933.40, 2);
+    expect(t.escv / t.ger).toBeCloseTo(0.2929, 4);
+    expect(t.totesc).toBeCloseTo(2772017.85, 2);
+  });
+  it('exercício 9: britador, 4% a.a. por 4 anos → fator 1,169859; escalation R$ 874.561,02; total R$ 6.023.321,35', () => {
+    const r = ce(L({ qtd: 1, preco: 850000, moeda: 'USD', orig: 'I', fnac: 'frs', fint: 'fmc', esc: 'eq4', dbase: '2026-01-01', dgasto: '2030-01-01' }));
+    expect(r.fesc).toBeCloseTo(1.169859, 6);
+    expect(r.escv).toBeCloseTo(874561.02, 2);
+    expect(r.totesc).toBeCloseTo(6023321.35, 2);
+  });
+  it('exercício 10: 8 anos → 477.464,20 (reajuste composto); gasto antes da base = 0; sem data = não calcula', () => {
+    const a = ce(concreto({ dgasto: '2034-01-01' }));
+    expect(a.fesc).toBeCloseTo(1.477455, 6);
+    expect(a.escv).toBeCloseTo(477464.20, 2);
+    expect(a.totesc).toBeCloseTo(1477482.53, 2);
+    expect(a.escv!).toBeGreaterThan(2 * 215510.20);
+    const b = ce(concreto({ dgasto: '2025-01-01' }));
+    expect(b.fesc).toBe(1);
+    expect(b.escv).toBeCloseTo(0, 6);
+    const c = ce(concreto({ dgasto: null }));
+    expect(c.escv).toBeNull();
+    expect(c.chk).toBe('OK');
+    expect(c.totesc).toBeCloseTo(1000018.33, 2);
+  });
+  it('autoavaliação 9: 6% a.a. por 3 anos = 1,191016', () => {
+    expect(Math.pow(1.06, 3)).toBeCloseTo(1.191016, 6);
+  });
+});
+

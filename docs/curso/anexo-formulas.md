@@ -22,8 +22,12 @@
 | **Total parcial** ("por dentro") | base ÷ (1 − soma das alíquotas ligadas) | [3](03-do-preco-ao-custo-total.md) |
 | **Tributos** | total parcial − base (cada um: total parcial × sua alíquota) | [3](03-do-preco-ao-custo-total.md) |
 | **Total geral** | total parcial × (1 + provisão) | [3](03-do-preco-ao-custo-total.md) |
+| **Escalation** (reajuste até a data do gasto) | Total geral × ((1 + taxa ao ano)^anos − 1), com anos = dias entre a data-base e a data do gasto ÷ 365,25 (gasto antes da data-base = 0 ano) | [3](03-do-preco-ao-custo-total.md) |
+| **Total com escalation** | Total geral + escalation | [3](03-do-preco-ao-custo-total.md) |
 | **Fator multiplicador de uma linha** | total parcial ÷ valor líquido (ex.: fornecimento nacional sem BDI = 1 ÷ 0,9075 = 1,1019) | [4](04-analisar-um-orcamento.md) |
 | **Taxa de uma quantidade** (ex.: kg/m³) | quantidade A ÷ quantidade B | [2](02-estrutura-do-orcamento.md) |
+
+**Exemplo de escalation:** total geral de R$ 1.000.018,33, taxa de 5% ao ano, 4 anos: 1.000.018,33 × (1,05⁴ − 1) = **R$ 215.510,20**.
 
 **Exemplo de conferência** (uma linha de fornecimento nacional, base de R$ 100.000, PIS 1,65% + COFINS 7,60%): total parcial = 100.000 ÷ (1 − 0,0925) = **R$ 110.192,84**; tributos = **R$ 10.192,84**. "Por fora" daria R$ 9.250,00.
 
