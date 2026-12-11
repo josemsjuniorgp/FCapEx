@@ -733,6 +733,11 @@ table.ct-rk{border-collapse:collapse;width:100%;font-size:12.5px}
 .ct-ilbar{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
 .ct-ilbar .b{display:inline-block;height:8px;border-radius:3px;background:var(--accent)}
 .fora .ct-ilbar .b{background:#9aa9b5}
+/* Barra de percentual com trilha: a trilha inteira (120px) = 100% */
+.pct-trilho{display:inline-block;position:relative;width:120px;height:8px;border-radius:4px;background:var(--surface);border:1px solid var(--line);box-sizing:content-box;vertical-align:middle;overflow:hidden}
+.pct-trilho>i{display:block;height:100%;min-width:2px;border-radius:4px;background:var(--accent)}
+.pct-trilho>i.forte{background:var(--cab-g)}
+th.pct-escala{font-weight:400;white-space:nowrap}
 .ct-sel{border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--surface);color:var(--ink);font-size:12px}
 .kpi.moldura.aviso::before{background:var(--warn)}.kpi.moldura.aviso b{color:var(--warn)}
 

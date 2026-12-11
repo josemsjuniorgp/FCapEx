@@ -4,6 +4,14 @@ import { parseNum } from '../dominio/normalizacao';
 import { quadroCusto, type GrupoQuadro } from '../dominio/opexCusto';
 import type { LinhaEstudo } from '../dominio/viabilidade';
 
+/** Barra de percentual dentro de uma trilha de largura fixa: a trilha inteira é 100%, para a barra ter referência. */
+function BarraPct({ pct, forte = false }: { pct: number; forte?: boolean }) {
+  return (
+    <span className="pct-trilho" title={`${nf(pct, 1)}% · a trilha inteira representa 100%`} aria-hidden="true">
+      <i className={forte ? 'forte' : ''} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+    </span>);
+}
+
 /**
  * Quadro executivo de custo por tonelada (ou outra unidade): o OpEx de ano cheio do estudo por grupo de custo e por área.
  * Usa as linhas de OpEx do estudo (orçamentos marcados + OpEx adicional), sem rampa nem reajuste.
@@ -45,8 +53,7 @@ export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onPro
     </section>
   );
 
-  const barra = (v: number, forte = false) => (
-    <span style={{ display: 'inline-block', width: Math.max(2, pctDe(v) * 1.2), height: 8, borderRadius: 3, background: forte ? 'var(--cab-g)' : 'var(--accent)', verticalAlign: 'middle' }} />);
+  const barra = (v: number, forte = false) => <BarraPct pct={pctDe(v)} forte={forte} />;
   const origem = (g: GrupoQuadro) => (g.montador ? (g.tipoMontador === 'frota' ? 'montador de frota' : g.tipoMontador === 'energia' ? 'montador de energia' : g.tipoMontador === 'mao_de_obra' ? 'montador de mão de obra' : 'montadores') : `${g.linhas} ${g.linhas === 1 ? 'linha' : 'linhas'}`);
   const linhaGrupo = (g: GrupoQuadro, tag: string) => (
     <tr key={tag + g.grupo}><td>{g.grupo}</td><td className="note" style={{ fontWeight: 400 }}>{origem(g)}</td>
@@ -76,7 +83,7 @@ export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onPro
         </div>
         {producao <= 0 && <span className="note">Informe a produção de referência para ver o custo por {unidade}.</span>}
         <table className="t" style={{ marginTop: 6 }}>
-          <thead><tr><th>Grupo de custo</th><th>Origem</th><th className="num">{simb} mi/ano</th><th className="num">{simb}/{unidade}</th><th className="num">% até o destino</th><th /></tr></thead>
+          <thead><tr><th>Grupo de custo</th><th>Origem</th><th className="num">{simb} mi/ano</th><th className="num">{simb}/{unidade}</th><th className="num">% até o destino</th><th className="note pct-escala">0 → 100%</th></tr></thead>
           <tbody>
             {!!q.variavel.length && <>{faixa('VARIÁVEL', 'acompanha o volume produzido')}{q.variavel.map(g => linhaGrupo(g, 'v'))}{linhaTotal('Total variável', '', q.totalVariavel)}</>}
             {!!q.fixo.length && <>{faixa('FIXO', 'independe do volume')}{q.fixo.map(g => linhaGrupo(g, 'f'))}{linhaTotal('Total fixo', '', q.totalFixo)}</>}
@@ -94,12 +101,12 @@ export function QuadroCusto({ linhas, cambio, producao, unidade, editavel, onPro
         <section className="card estudo-bloco">
           <h2 style={{ margin: 0 }}>Por área do processo</h2>
           <table className="t" style={{ marginTop: 6 }}>
-            <thead><tr><th>Área</th><th className="num">Fixo ({simb} mi)</th><th className="num">Variável ({simb} mi)</th><th className="num">Total ({simb} mi)</th><th className="num">{simb}/{unidade}</th><th className="num">% do industrial</th><th /></tr></thead>
+            <thead><tr><th>Área</th><th className="num">Fixo ({simb} mi)</th><th className="num">Variável ({simb} mi)</th><th className="num">Total ({simb} mi)</th><th className="num">{simb}/{unidade}</th><th className="num">% do industrial</th><th className="note pct-escala">0 → 100%</th></tr></thead>
             <tbody>
               {q.porArea.map(a => (
                 <tr key={a.area}><td>{a.area}</td><td className="num">{mi(a.fixo)}</td><td className="num">{mi(a.variavel)}</td><td className="num"><b>{mi(a.total)}</b></td>
                   <td className="num">{unit(a.total)}</td><td className="num">{q.industrial > 0 ? nf(a.total / q.industrial * 100, 1) : '0,0'}%</td>
-                  <td><span style={{ display: 'inline-block', width: Math.max(2, (q.industrial > 0 ? a.total / q.industrial * 100 : 0) * 1.2), height: 8, borderRadius: 3, background: 'var(--accent)', verticalAlign: 'middle' }} /></td></tr>
+                  <td><BarraPct pct={q.industrial > 0 ? a.total / q.industrial * 100 : 0} /></td></tr>
               ))}
               <tr style={{ fontWeight: 700 }}><td>Custo industrial</td><td className="num">{mi(q.totalFixo)}</td><td className="num">{mi(q.totalVariavel)}</td><td className="num">{mi(q.industrial)}</td>
                 <td className="num">{unit(q.industrial)}</td><td className="num">100,0%</td><td /></tr>
