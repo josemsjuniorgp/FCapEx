@@ -7,13 +7,13 @@ export const VERSAO_TERMOS = '2026-12-11';
 export const PENDENTE = '[a preencher]';
 
 export const RESPONSAVEL = {
-  razaoSocial: PENDENTE,        // razão social da empresa que opera o FCapEx
-  cnpj: PENDENTE,
-  endereco: PENDENTE,
+  razaoSocial: 'NTEC Educação e Treinamentos Ltda',  // razão social da empresa que opera o FCapEx (no CNPJ: NTEC EDUCACAO E TREINAMENTOS LTDA)
+  cnpj: '50.959.187/0001-23',
+  endereco: 'Av. Tedinho Alvim, 90, salas 409 e 410, bairro Liberdade, Divinópolis/MG, CEP 35.502-634',
   emailContato: 'contato@fcapex.com.br',          // atendimento e suporte
   emailPrivacidade: 'privacidade@fcapex.com.br',  // encarregado pelo tratamento de dados pessoais (LGPD)
   encarregado: PENDENTE,        // nome do encarregado
-  foro: PENDENTE,               // comarca para eventuais disputas
+  foro: 'Divinópolis/MG',       // comarca para eventuais disputas (sede da empresa; confirmar na revisão jurídica)
 };
 
 /** Metadados gravados na conta ao criar o cadastro: qual versão dos Termos foi aceita e quando. */
