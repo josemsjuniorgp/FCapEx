@@ -124,6 +124,19 @@ describe('desembolso do CapEx', () => {
     expect(y.anos[1]).toBeCloseTo(350, 6);
     expect(y.anosObra).toBe(2);
   });
+  it('momento médio do gasto em cada ano de obra (anos desde a partida)', () => {
+    const a = [I('s', 1, 'atividade', 'Espera', 300), I('p', 1, 'atividade', 'A', 100, v(1000))];
+    const x = desembolsoPorAno(a, calcularCronograma(a, [D('p', 's', 0)]), {});      // dias 300–400: 65 no ano 1 (dia 332,5), 35 no ano 2 (dia 382,5)
+    expect(x.tempos[0]).toBeCloseTo(332.5 / 365, 9);
+    expect(x.tempos[1]).toBeCloseTo(382.5 / 365, 9);
+    const y = desembolsoPorAno([I('p', 1, 'atividade', 'A', 10, v(100))], calcularCronograma([I('p', 1, 'atividade', 'A', 10, v(100))], []), {});
+    expect(y.tempos).toEqual([5 / 365]);
+    const z = [I('s', 1, 'atividade', 'Espera', 400), I('p', 1, 'atividade', 'A', 10, v(100))];
+    expect(desembolsoPorAno(z, calcularCronograma(z, [D('p', 's', 0)]), {}).tempos[0]).toBeNull();   // ano 1 sem custo
+    const r = resumoParaEstudo(a, [D('p', 's', 0)], {}, '2027-03-01')!;
+    expect(r.partida).toBe('2027-03-01');
+    expect(r.tempos[0]).toBeCloseTo(332.5 / 365, 9);
+  });
   it('custo que vem da área de um Mapa: total da área × parte da atividade', () => {
     const areas: AreasDosMapas = { m1: { 'Obras civis': 12.5e6 } };
     const it = I('f', 1, 'atividade', 'Fundações', 75, { custoModo: 'mapa', mapaId: 'm1', area: 'Obras civis', pct: 0.288 });

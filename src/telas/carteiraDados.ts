@@ -9,7 +9,10 @@ import { capexPorAnoCalendario } from '../dominio/cronograma';
 import {
   calcularEstudo, capexIniPorAno, normalizarCapex, type EntradaEstudo, type ResultadoEstudo,
 } from '../dominio/viabilidade';
-import { comCronograma, dadosDosMapas, entradaDoEstudo, escalacaoSeNominal, linhasDosOrcamentos, resumoComAreas } from './estudoDados';
+import { comCronograma, dadosDosMapas, entradaDoEstudo, escalacaoDosMapas, linhasDosOrcamentos, resumoComAreas, type AreaEscalation } from './estudoDados';
+
+/** Escalation e efeito cambial dos Mapas do CapEx de um estudo (R$), com o quadro por Área. */
+export interface EscalacaoDoEstudo { esc: number; cam: number; areas: Record<string, AreaEscalation> }
 
 export interface EstudoCarteira {
   estudo: Estudo;
@@ -24,6 +27,7 @@ export interface EstudoCarteira {
   classe: number | null;
   pctFirme: number | null;              // % do Total geral com preço firme, somando os Mapas do projeto
   ader: Aderencia | null;
+  escalacao: EscalacaoDoEstudo;         // escalation e câmbio dos Mapas do CapEx (entram no CapEx só no regime nominal)
 }
 
 export interface DadosCarteira { estudos: EstudoCarteira[]; clientes: Cliente[]; projetos: Projeto[] }
@@ -35,7 +39,9 @@ export async function carregarCarteira(empresaId: string, parametrosDe: (projeto
   const comEstudo = new Set(estudos.map(e => e.projeto_id));
   const pxsUsados = pxs.filter(x => comEstudo.has(x.projeto_id));
   const mapas = await dadosDosMapas(pxsUsados, revs, id => parametrosDe(id));
-  const escalacao = await escalacaoSeNominal(estudos, pxsUsados, revs, id => parametrosDe(id));
+  // escalation de todos os Mapas que compõem o CapEx de algum estudo (o regime nominal soma ao CapEx; o Excel mostra o quadro por Área)
+  const emEstudo = new Set(estudos.flatMap(e => normalizarCapex(e.capex).mapas));
+  const escalacao = await escalacaoDosMapas(pxsUsados.filter(x => emEstudo.has(x.id)), revs, id => parametrosDe(id));
   // maturidade por projeto: preço firme ÷ total, somando os Mapas
   const matProj = new Map<string, { firme: number; total: number }>();
   for (const x of pxsUsados) {
@@ -68,11 +74,17 @@ export async function carregarCarteira(empresaId: string, parametrosDe: (projeto
       const k = r.capexTotal / crono.custoTotal;
       calendario = Object.fromEntries(Object.entries(crono.calendario).map(([a, v]) => [Number(a), v * k]));
     } else calendario = capexPorAnoCalendario(capexIniPorAno(entrada), projeto.data_partida);
+    const esc: EscalacaoDoEstudo = { esc: 0, cam: 0, areas: {} };
+    for (const id of capex.mapas) for (const [nome, a] of Object.entries(escalacao[id]?.areas ?? {})) {
+      const t = esc.areas[nome] ?? { itens: 0, parc: 0, ger: 0, esc: 0, cam: 0 };
+      t.itens += a.itens; t.parc += a.parc; t.ger += a.ger; t.esc += a.esc; t.cam += a.cam; esc.areas[nome] = t;
+      esc.esc += a.esc; esc.cam += a.cam;
+    }
     const mt = matProj.get(e.projeto_id), pct = mt && mt.total > 0 ? mt.firme / mt.total : null;
     saida.push({
       estudo: e, projeto, cliente: clientes.find(c => c.id === projeto.cliente_id) ?? null, entrada, taxa: entrada.premissas.taxa, r,
       vinculado: capex.vinculoCronograma === true && !!crono, transicao: ef.fracaoTransicao, calendario,
-      classe: projeto.classe, pctFirme: pct, ader: aderencia(pct, projeto.classe),
+      classe: projeto.classe, pctFirme: pct, ader: aderencia(pct, projeto.classe), escalacao: esc,
     });
   }));
   saida.sort((a, b) => a.estudo.nome.localeCompare(b.estudo.nome));

@@ -46,6 +46,7 @@ export interface Premissas {
   valorResidual: number;     // fração do CapEx recuperada no último ano
   rampa: number[];           // fração da capacidade nos primeiros anos de operação (ex.: [0,7; 0,9])
   incentivoIR?: IncentivoIR;  // incentivo fiscal sobre o IR (ausente = nenhum configurado)
+  descontoNaData?: boolean;  // CapEx inicial descontado na data média do gasto (e não no fim do ano do projeto); ausente = fim do ano
   producaoRef?: number;      // produção anual de referência, para o custo por tonelada (0 = não informada)
   unidadeProducao?: string;  // unidade da produção de referência (padrão: t)
   cenarios: { pessimista: AjusteCenario; otimista: AjusteCenario };
@@ -141,6 +142,7 @@ export function normalizarPremissas(p: Partial<Premissas> | null | undefined): P
     valorResidual: num(q.valorResidual, PREMISSAS_PADRAO.valorResidual),
     rampa: Array.isArray(q.rampa) ? q.rampa.map(x => num(x, 1)) : [],
     incentivoIR: normalizarIncentivo(q.incentivoIR),
+    ...(q.descontoNaData === true ? { descontoNaData: true } : {}),
     producaoRef: Math.max(0, num(q.producaoRef, 0)),
     unidadeProducao: typeof q.unidadeProducao === 'string' && q.unidadeProducao.trim() ? q.unidadeProducao.trim().slice(0, 12) : 't',
     cenarios: {
@@ -203,6 +205,7 @@ export interface ResultadoEstudo {
   capexTotal: number;                 // CapEx inicial (Mapas + adicional + escalation, no regime nominal), já com o ajuste do cenário
   escalacaoCapex: number;             // parte do CapEx que é escalation e efeito cambial dos Mapas (0 no regime real), com o ajuste do cenário
   vpCapex: number;                    // valor presente do CapEx inicial (sem reinvestimentos), à taxa do estudo
+  tempoMedioCapex: number | null;     // com o desconto na data do gasto: momento médio do CapEx inicial, em anos desde o início do ano 1 (null = desconto no fim do ano)
   reinvestimentos: number;
   opexAnoCheio: number;               // OpEx de um ano com produção plena
   receitaAnoCheio: number;            // receita líquida (ou economia) de um ano pleno
@@ -221,6 +224,12 @@ export interface EntradaEstudo {
   fracaoTransicao?: number;           // 0 < f < 1: o ano `anosObra` já opera essa fração do ano (partida no meio do ano)
   /** regime nominal: escalation + efeito cambial dos Mapas (R$) em cada ano do projeto (posição t − 1); ausente = regime real */
   escalacaoPorAno?: number[];
+  /**
+   * Momento do gasto (anos desde o início do ano 1) em cada ano do projeto (posição t − 1), usado só com `premissas.descontoNaData`:
+   * `base` = CapEx dos Mapas e adicional (do Cronograma); `escalacao` = escalation e câmbio (média das datas dos gastos, ponderada pelo valor).
+   * Posição ausente = meio do ano (t − 0,5).
+   */
+  tempoCapex?: { base?: (number | null)[]; escalacao?: (number | null)[] };
 }
 
 export interface Sensibilidade { preco?: number; volume?: number; capex?: number; opexFixo?: number; opexVariavel?: number; taxa?: number }
@@ -284,6 +293,21 @@ export function tirDe(caixas: number[]): number | null {
   return (lo + hi) / 2;
 }
 
+/** TIR de fluxos com data própria: pares [tempo em anos, valor]. Null quando o fluxo não muda de sinal. */
+export function tirDeFluxos(fluxos: [number, number][]): number | null {
+  if (!fluxos.some(([, v]) => v < 0) || !fluxos.some(([, v]) => v > 0)) return null;
+  const vp = (taxa: number) => fluxos.reduce((s, [t, v]) => s + v / Math.pow(1 + taxa, t), 0);
+  let lo = -0.99, hi = 10;
+  const flo = vp(lo), fhi = vp(hi);
+  if (Math.sign(flo) === Math.sign(fhi)) return null;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2, f = vp(mid);
+    if (Math.abs(f) < 1e-9) return mid;
+    if (Math.sign(f) === Math.sign(flo)) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
 export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): ResultadoEstudo {
   const p = e.premissas;
   const n = p.anosObra + p.anosOperacao;
@@ -312,6 +336,9 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
   const linhas = e.linhas.filter(l => !l.titulo);
   const anos: AnoFluxo[] = [];
   let acum = 0, acumDesc = 0, vpCapex = 0, depCapex = 0;
+  const dn = p.descontoNaData === true;
+  const fluxosData: [number, number][] = [];   // com o desconto na data: (tempo, valor) de cada pedaço do fluxo
+  let somaCapexIni = 0, somaTempoCapex = 0;
   const inc = p.incentivoIR && p.incentivoIR.ativo && p.incentivoIR.anos > 0 && p.incentivoIR.reducao > 0 && p.incentivoIR.parcela > 0 ? p.incentivoIR : null;
   const primeiroAnoOp = trans ? p.anosObra : p.anosObra + 1;
   let inicioInc: number | null = null, usouInc = false, economiaIr = 0;
@@ -327,8 +354,14 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     const paradaDespesa = (paradaDespAno.get(t) ?? 0) * fOpFixo;
     opex += paradaDespesa;
     if (e.tipo === 'economia') receita = 0; else economia = 0;
-    const capexIni = (t <= fr.length ? capexBase * fr[t - 1] / somaFr : 0) + (escAno[t - 1] ?? 0) * fCapex;
-    vpCapex += capexIni / Math.pow(1 + taxa, t);
+    const baseIni = t <= fr.length ? capexBase * fr[t - 1] / somaFr : 0, escIni = (escAno[t - 1] ?? 0) * fCapex;
+    const capexIni = baseIni + escIni;
+    // momento do gasto (anos desde o início do ano 1): do Cronograma (base) e das datas das linhas (escalation); senão, meio do ano
+    const noAno = (x: number | null | undefined) => Math.min(n, Math.max(0, x ?? t - 0.5));
+    const tauB = dn ? noAno(e.tempoCapex?.base?.[t - 1]) : t, tauE = dn ? noAno(e.tempoCapex?.escalacao?.[t - 1]) : t;
+    const vpTempo = (v: number, tau: number) => v / Math.pow(1 + taxa, tau);
+    vpCapex += vpTempo(baseIni, tauB) + vpTempo(escIni, tauE);
+    if (dn) { somaCapexIni += baseIni + escIni; somaTempoCapex += baseIni * tauB + escIni * tauE; }
     const capexAno = capexIni + reinv.filter(r => r.ano === t).reduce((a, r) => a + r.valor, 0);
     const paradaCapex = (paradaCapexAno.get(t) ?? 0) * fCapex;
     let dep = 0;
@@ -356,7 +389,9 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     const residual = t === n ? capexTotal * p.valorResidual : 0;
     const caixa = ebitda - ir - capexAno + residual;
     acum += caixa;
-    const descontado = caixa / Math.pow(1 + taxa, t);
+    // com o desconto na data, o CapEx inicial sai do fim do ano (que o caixa usa) e é descontado no momento médio do gasto
+    const descontado = caixa / Math.pow(1 + taxa, t) + (dn ? vpTempo(baseIni, t) - vpTempo(baseIni, tauB) + vpTempo(escIni, t) - vpTempo(escIni, tauE) : 0);
+    if (dn) { fluxosData.push([t, caixa + capexIni]); if (baseIni) fluxosData.push([tauB, -baseIni]); if (escIni) fluxosData.push([tauE, -escIni]); }
     acumDesc += descontado;
     const fase: AnoFluxo['fase'] = t < p.anosObra || (t === p.anosObra && !trans) ? 'obra' : t === p.anosObra ? 'transicao' : 'operacao';
     anos.push({ ano: t, fase, fracaoOperacao: fase === 'obra' ? 0 : fase === 'transicao' ? f : 1, receita, economia, opex, ebitda, depreciacao: dep, ir, aliquotaIr, paradaCapex, paradaDespesa,
@@ -366,13 +401,14 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
   const primeiroPleno = anos.find(a => a.fase === 'operacao' && fatorRampa(a.ano, p, trans) >= 1) ?? anos[anos.length - 1];
   return {
     anos,
-    vpl: vplDe(caixas, taxa),
-    tir: tirDe(caixas),
+    vpl: dn ? acumDesc : vplDe(caixas, taxa),
+    tir: dn ? tirDeFluxos(fluxosData) : tirDe(caixas),
     payback: recupera(anos, x => x.acumulado),
     paybackDescontado: recupera(anos, x => x.acumuladoDescontado),
     capexTotal,
     escalacaoCapex,
     vpCapex,
+    tempoMedioCapex: dn && somaCapexIni ? somaTempoCapex / somaCapexIni : null,
     reinvestimentos: reinv.reduce((a, r) => a + r.valor, 0),
     opexAnoCheio: (primeiroPleno?.opex ?? 0) - (primeiroPleno?.paradaDespesa ?? 0),
     receitaAnoCheio: (primeiroPleno?.receita ?? 0) + (primeiroPleno?.economia ?? 0),

@@ -27,7 +27,7 @@ O arquivo se chama **`Viabilidade_<nome da alternativa>.xlsx`**. No exemplo, *Vi
 |---|---|
 | **Resumo** | Os indicadores (VPL, TIR, taxa, payback simples e descontado, CapEx, reinvestimentos, OpEx e receita de ano cheio, custo do ciclo de vida) e a tabela dos **cenários** (pessimista, base, otimista) |
 | **Premissas** | Ano 1, anos de obra e de operação, taxa, IR + CSLL, depreciação, valor residual, rampa, **incentivo fiscal** e **paradas recorrentes** |
-| **CapEx** | Os Mapas de Preços (com o Total geral), o adicional, o **desembolso por ano de obra** e os reinvestimentos e paradas. No regime **nominal** ([capítulo 16](16-capex-receitas-e-opex-do-estudo.md)), uma linha **Escalation e câmbio** entra antes do total |
+| **CapEx** | Os Mapas de Preços (com o Total geral), o adicional, o **desembolso por ano de obra** e os reinvestimentos e paradas. No regime **nominal** ([capítulo 16](16-capex-receitas-e-opex-do-estudo.md)), uma linha **Escalation e câmbio** entra antes do total. Com o desconto na data média do gasto, o Resumo mostra o **momento médio do gasto** e as Premissas registram a opção |
 | **OpEx** | Todas as linhas de OpEx do estudo, com fixo ou variável, quantidade, preço, reajuste, origem do preço e valor do 1º ano cheio |
 | **Receitas** (ou **Economias**) | As linhas de receita (ou economia), com preço, dedução e reajuste |
 | **Fluxo de caixa** | O fluxo **ano a ano**: receita, OpEx, EBITDA, depreciação, IR, alíquota, CapEx, caixa, acumulado, descontado e a parada do ano |

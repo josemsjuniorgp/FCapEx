@@ -84,6 +84,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
     ['CapEx', r.capexTotal, BRL], ['Reinvestimentos', r.reinvestimentos, BRL], ['OpEx anual (ano cheio)', r.opexAnoCheio, BRL],
     [d.tipo === 'economia' ? 'Economia anual (ano cheio)' : 'Receita líquida anual (ano cheio)', r.receitaAnoCheio, BRL],
     ['Custo do ciclo de vida (CapEx + OpEx)', r.lcc, BRL],
+    ...(r.tempoMedioCapex !== null ? [['Momento médio do gasto do CapEx (anos desde o início do ano 1)', r.tempoMedioCapex, '0.00'] as [string, number, string]] : []),
   ];
   let l = tabela(res, 4, ['Indicador', 'Valor'], ind.map(([a, b]) => [a, b]), [null, null]);
   ind.forEach(([, , f], i) => { if (f) { const c = res.getCell(5 + i, 2); c.numFmt = f; c.alignment = { horizontal: 'right' }; } });
@@ -94,7 +95,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
     [['Pessimista', pess.vpl, pess.tir, pess.payback ?? '—'], ['Base', r.vpl, r.tir, r.payback ?? '—'], ['Otimista', otim.vpl, otim.tir, otim.payback ?? '—']],
     [null, BRL, PCT, null]);
   const tipoTxt = res.getCell(l + 1, 1);
-  tipoTxt.value = `Tipo: ${d.tipo === 'economia' ? 'redução de custo (economia sem × com o projeto)' : 'com receita'}. Valores reais (moeda de hoje), fluxos no fim de cada ano.`;
+  tipoTxt.value = `Tipo: ${d.tipo === 'economia' ? 'redução de custo (economia sem × com o projeto)' : 'com receita'}. Valores reais (moeda de hoje), fluxos no fim de cada ano${p.descontoNaData ? ', exceto o CapEx inicial, descontado na data média do gasto' : ''}.`;
   tipoTxt.font = { name: F, size: 9, italic: true, color: { argb: COR.cinza } };
 
   // Premissas
@@ -106,6 +107,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
     ['Valor residual (% do CapEx)', p.valorResidual], ['Rampa de partida', p.rampa.map(x => `${Math.round(x * 100)}%`).join(' · ') || 'produção plena desde o início'],
     ['Incentivo fiscal sobre o IR', textoIncentivo(p, r)],
     ['Paradas de manutenção recorrentes', textoParadas(e, p)],
+    ['Desconto do CapEx inicial', p.descontoNaData ? 'Na data média do gasto' : 'No fim de cada ano do projeto'],
   ], [null, null], [36, 30]);
   [7, 8, 10].forEach(i => { pr.getCell(i + 1, 2).numFmt = PCT; pr.getCell(i + 1, 2).alignment = { horizontal: 'right' }; });
 

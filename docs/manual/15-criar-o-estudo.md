@@ -102,8 +102,11 @@ A rampa mexe **só nas linhas Variáveis** ([capítulo 12](12-opex-do-projeto.md
 | **IR + CSLL** | A alíquota sobre o lucro tributável. **0** = estudo antes dos impostos | 34% |
 | **Depreciação (anos)** | Prazo da depreciação **linear** do CapEx, a partir da operação | 10 |
 | **Valor residual** | Parte do CapEx que a empresa **recupera** no último ano (venda, sucata) | 0% |
+| **Desconto do CapEx inicial** | **No fim de cada ano do projeto** (padrão) ou **na data média do gasto**: o CapEx inicial é descontado quando sai do caixa, não no fim do ano | Fim do ano |
 
 **Valores reais.** Todo o estudo é em **moeda de hoje**, sem inflação geral. Por isso a taxa é **real** (já sem inflação) e os preços não são corrigidos ano a ano. Custos que sobem **acima** da inflação (energia, mão de obra) entram pelo **reajuste real a.a.** da linha ([capítulo 16](16-capex-receitas-e-opex-do-estudo.md)).
+
+**Desconto na data média do gasto.** Por padrão, todo o fluxo de um ano é descontado no **fim do ano**, inclusive o CapEx. Quem paga a obra ao longo do ano, porém, desembolsa **antes**, e isso custa dinheiro a valor presente. Com a opção **Na data média do gasto**, o CapEx inicial passa a ser descontado no **momento em que é gasto**: o CapEx dos Mapas e o adicional, pelo **Cronograma** (o estudo vinculado usa o ponto médio do custo de cada ano de obra); o **escalation** e o efeito cambial do regime nominal, pela **data do gasto de cada linha** do Mapa; e, sem essas datas, no **meio do ano**. O VPL, a TIR, o VP do CapEx (e o IL) e o payback descontado seguem a regra; o resto do fluxo (receitas, OpEx, IR) continua no fim do ano, e reinvestimentos e paradas também. O resultado costuma ser um VPL **um pouco menor** e uma TIR menor que no padrão. O campo mostra o *momento médio do gasto* (anos após o início do ano 1).
 
 **Por que a depreciação importa.** Ela **não é saída de caixa**, mas reduz o lucro tributável e, com isso, o IR. No exemplo, o CapEx de R$ 9.693.162,87 depreciado em 10 anos dá **R$ 969.316 por ano**, a partir do 3º ano do projeto (no ano de transição, uma parte proporcional).
 

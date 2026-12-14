@@ -110,6 +110,7 @@ Duas consequências: o IR **nunca é negativo** (ano de prejuízo paga zero) e *
 | Indicador | Fórmula |
 |---|---|
 | **VPL** | Σ Caixa<sub>t</sub> ÷ (1 + i)<sup>t</sup>, para *t* = 1…*n* |
+| **VPL com desconto na data do gasto** (opção das premissas) | Σ Caixa<sub>t</sub> ÷ (1 + i)<sup>t</sup> + Σ CapEx inicial<sub>t</sub> × [(1 + i)<sup>−t</sup> − (1 + i)<sup>−τ</sup>], onde τ é o momento do gasto em anos desde o início do ano 1 (CapEx dos Mapas: ponto médio do custo do ano no Cronograma, ou *t* − 0,5; escalation e câmbio: média das datas das linhas ponderada pelo valor, ou *t* − 0,5). O VP do CapEx usa τ no lugar de *t* |
 | **TIR** | Taxa *i* que torna o VPL igual a zero. Calculada por **bisseção** entre −99% e 1.000% a.a. Sem TIR ("—") se o fluxo não tem gasto ou não tem ganho, ou se o VPL tem o mesmo sinal nos dois extremos |
 | **Payback simples** | 1º ano em que o caixa **acumulado** volta a ser ≥ 0, depois de ter sido negativo |
 | **Payback descontado** | O mesmo, com o caixa acumulado **descontado** |

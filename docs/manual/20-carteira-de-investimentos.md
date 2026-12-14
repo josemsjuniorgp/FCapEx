@@ -142,7 +142,7 @@ No exemplo, a **Alternativa base** da Planta tem VPL de R$ 10,67 mi a 10% e **R$
 
 ## 7. Exportar
 
-**Exportar Excel** gera a planilha da carteira, com a **ordem**, a **situação** e os **orçamentos**. Veja o [capítulo 21](21-exportar-e-apresentar.md).
+**Exportar Excel** gera a planilha da carteira, com a **ordem**, a **situação** e os **orçamentos**. No Ranking, duas colunas mostram o **regime do CapEx** de cada estudo (real ou nominal) e o **escalation e o câmbio** dos Mapas dele. Quando algum Mapa tem escalation, uma aba **Escalation por Área** traz, para cada estudo e cada Área, o custo-base, a contingência, o escalation, o efeito cambial e o total, com a indicação de se esse valor **entra no CapEx** do estudo (regime nominal) ou fica de fora (real). Passando o mouse no CapEx de um estudo real que tem escalation nos Mapas, a tela avisa quanto ficou de fora. Veja o [capítulo 21](21-exportar-e-apresentar.md).
 
 ---
 

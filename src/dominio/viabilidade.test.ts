@@ -439,3 +439,53 @@ describe('CapEx em regime nominal (E3)', () => {
     expect(capexIniPorAno(nominal([1_000_000, 0, 250_000]))).toEqual([48_000_000 * 0.3 + 1_000_000, 48_000_000 * 0.7, 250_000]);
   });
 });
+
+describe('Desconto do CapEx na data do gasto', () => {
+  const com = (extra: Partial<EntradaEstudo> = {}, descontoNaData = true): EntradaEstudo => {
+    const b = britagem();
+    return { ...b, premissas: { ...b.premissas, ...(descontoNaData ? { descontoNaData: true } : {}) }, ...extra };
+  };
+  const taxa = britagem().premissas.taxa;
+  it('desligado, nada muda (fim do ano) e não há momento médio', () => {
+    const r = calcularEstudo(com({}, false));
+    expect(r.tempoMedioCapex).toBeNull();
+    expect(r.vpl).toBeCloseTo(calcularEstudo(britagem()).vpl, 6);
+  });
+  it('sem datas, o CapEx é descontado no meio de cada ano: pagar antes do fim do ano reduz o VPL e a TIR', () => {
+    const fim = calcularEstudo(com({}, false)), meio = calcularEstudo(com());
+    // CapEx de 48 mi: 30% no ano 1 (t = 0,5) e 70% no ano 2 (t = 1,5)
+    const efeito = 48_000_000 * (0.3 * ((1 + taxa) ** -1 - (1 + taxa) ** -0.5) + 0.7 * ((1 + taxa) ** -2 - (1 + taxa) ** -1.5));
+    expect(meio.vpl - fim.vpl).toBeCloseTo(efeito, 4);
+    expect(meio.vpl).toBeLessThan(fim.vpl);
+    expect(meio.vpCapex).toBeCloseTo(48_000_000 * (0.3 * (1 + taxa) ** -0.5 + 0.7 * (1 + taxa) ** -1.5), 4);
+    expect(meio.tempoMedioCapex).toBeCloseTo(0.3 * 0.5 + 0.7 * 1.5, 9);
+    expect(meio.tir!).toBeLessThan(fim.tir!);
+    expect(meio.anos[0].caixa).toBeCloseTo(fim.anos[0].caixa, 6);        // o caixa do ano (IR, depreciação) não muda
+  });
+  it('o VPL é a soma dos descontados e o payback descontado acompanha', () => {
+    const r = calcularEstudo(com());
+    expect(r.anos.reduce((s, a) => s + a.descontado, 0)).toBeCloseTo(r.vpl, 6);
+    const fim = calcularEstudo(com({}, false));
+    expect(r.paybackDescontado!).toBeGreaterThanOrEqual(fim.paybackDescontado!);
+  });
+  it('usa o momento do Cronograma (base) e das datas das linhas (escalation); TIR confere com VPL zero na própria taxa', () => {
+    const r = calcularEstudo(com({ escalacaoPorAno: [1_000_000, 0], tempoCapex: { base: [0.8, 1.9], escalacao: [0.1, null] } }));
+    const base1 = 48_000_000 * 0.3, base2 = 48_000_000 * 0.7;
+    expect(r.tempoMedioCapex).toBeCloseTo((base1 * 0.8 + base2 * 1.9 + 1_000_000 * 0.1) / 49_000_000, 9);
+    expect(r.vpCapex).toBeCloseTo(base1 * (1 + taxa) ** -0.8 + base2 * (1 + taxa) ** -1.9 + 1_000_000 * (1 + taxa) ** -0.1, 4);
+    // a TIR zera o VPL com os mesmos momentos
+    const v = calcularEstudo({ ...com({ escalacaoPorAno: [1_000_000, 0], tempoCapex: { base: [0.8, 1.9], escalacao: [0.1, null] } }), premissas: { ...britagem().premissas, descontoNaData: true, taxa: r.tir! } });
+    expect(v.vpl).toBeCloseTo(0, 2);
+  });
+  it('o momento do gasto nunca sai do horizonte e o cenário de CapEx reajusta os valores, não os momentos', () => {
+    const r = calcularEstudo(com({ tempoCapex: { base: [-3, 99] } }));
+    expect(r.tempoMedioCapex).toBeCloseTo(0.7 * (britagem().premissas.anosObra + britagem().premissas.anosOperacao), 6);
+    const s = calcularEstudo(com(), { capex: 0.1 });
+    expect(s.tempoMedioCapex).toBeCloseTo(0.3 * 0.5 + 0.7 * 1.5, 9);
+  });
+  it('normaliza a opção (só true liga)', () => {
+    expect(normalizarPremissas({ descontoNaData: true }).descontoNaData).toBe(true);
+    expect('descontoNaData' in normalizarPremissas({ descontoNaData: 'sim' as never })).toBe(false);
+    expect('descontoNaData' in normalizarPremissas({})).toBe(false);
+  });
+});

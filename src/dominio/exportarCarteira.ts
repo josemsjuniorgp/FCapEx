@@ -9,6 +9,9 @@ export interface LinhaCarteiraXlsx {
   capex: number; vpCapex: number; vpl: number; il: number | null; tir: number | null; taxa: number;
   classe: number | null; pctFirme: number | null; partida: string; situacao: string;
   calendario: Record<number, number>;
+  regime: 'real' | 'nominal';          // CapEx do estudo: em moeda de hoje ou com escalation e câmbio dos Mapas
+  escalacao: number;                   // escalation + efeito cambial dos Mapas do CapEx (R$)
+  areas: { area: string; itens: number; parc: number; ger: number; esc: number; cam: number }[];   // quadro por Área dos Mapas do CapEx
 }
 export interface DadosCarteiraXlsx {
   empresa: string; anos: number[]; orcamento: Record<number, number>; taxaUnica: number | null; uso: Record<number, number>;
@@ -53,10 +56,11 @@ export async function gerarExcelCarteira(d: DadosCarteiraXlsx): Promise<ArrayBuf
 
   const rk = wb.addWorksheet('Ranking', { views: [{ showGridLines: false, state: 'frozen', ySplit: 4 }] });
   cab(rk, 'CARTEIRA DE ESTUDOS — RANKING POR ÍNDICE DE LUCRATIVIDADE');
-  tabela(rk, 4, ['#', 'Projeto', 'Alternativa', 'Tipo', 'CapEx', 'VP do CapEx', 'VPL', 'IL', 'TIR', 'Taxa', 'Classe AACE', '% preço firme', 'Partida', 'Situação'],
+  tabela(rk, 4, ['#', 'Projeto', 'Alternativa', 'Tipo', 'CapEx', 'VP do CapEx', 'VPL', 'IL', 'TIR', 'Taxa', 'Classe AACE', '% preço firme', 'Partida', 'Situação', 'Regime do CapEx', 'Escalation e câmbio dos Mapas'],
     d.linhas.map(l => [l.posicao, l.projeto, l.estudo, l.tipo === 'economia' ? 'Redução de custo' : 'Com receita', l.capex, l.vpCapex, l.vpl, l.il, l.tir, l.taxa,
-      l.classe ? `Classe ${l.classe}` : '—', l.pctFirme, l.partida.split('-').reverse().join('/'), l.situacao]),
-    [null, null, null, null, BRL, BRL, BRL, IL, PCT, PCT, null, PCT, null, null], [5, 24, 26, 17, 17, 17, 17, 8, 9, 9, 12, 12, 12, 52]);
+      l.classe ? `Classe ${l.classe}` : '—', l.pctFirme, l.partida.split('-').reverse().join('/'), l.situacao,
+      l.regime === 'nominal' ? 'Nominal (com escalation e câmbio)' : 'Real (moeda de hoje)', l.escalacao]),
+    [null, null, null, null, BRL, BRL, BRL, IL, PCT, PCT, null, PCT, null, null, null, BRL], [5, 24, 26, 17, 17, 17, 17, 8, 9, 9, 12, 12, 12, 52, 30, 22]);
   const fim = 4 + d.linhas.length;
   rk.getCell(fim + 2, 2).value = 'Carteira financiada'; rk.getCell(fim + 2, 2).font = { name: F, size: 10, bold: true };
   rk.getCell(fim + 2, 5).value = d.capex; rk.getCell(fim + 2, 5).numFmt = BRL;
@@ -77,5 +81,17 @@ export async function gerarExcelCarteira(d: DadosCarteiraXlsx): Promise<ArrayBuf
   tabela(cal, 4, ['Projeto', 'Alternativa', ...anos.map(String), 'Total'],
     d.linhas.map(l => [l.projeto, l.estudo, ...anos.map(a => l.calendario[a] ?? 0), anos.reduce((s, a) => s + (l.calendario[a] ?? 0), 0)]),
     [null, null, ...anos.map(() => BRL), BRL], [24, 26, ...anos.map(() => 18), 18]);
+  // escalation e câmbio por Área dos Mapas do CapEx de cada estudo (só quando algum estudo tem)
+  const comEsc = d.linhas.filter(l => l.areas.some(a => a.esc !== 0 || a.cam !== 0));
+  if (comEsc.length) {
+    const ea = wb.addWorksheet('Escalation por Área', { views: [{ showGridLines: false }] });
+    cab(ea, 'ESCALATION E EFEITO CAMBIAL POR ÁREA DOS MAPAS DO CAPEX (R$)');
+    const linhas: (string | number | null)[][] = [];
+    for (const l of comEsc) for (const a of [...l.areas].sort((x, y) => (y.esc + y.cam) - (x.esc + x.cam)))
+      linhas.push([l.projeto, l.estudo, a.area || '(sem área)', a.parc, a.ger - a.parc, a.esc, a.cam, a.ger + a.esc + a.cam,
+        l.regime === 'nominal' ? 'Sim' : 'Não (CapEx em moeda de hoje)']);
+    tabela(ea, 4, ['Projeto', 'Alternativa', 'Área', 'Custo-base (R$)', 'Contingência (R$)', 'Escalation (R$)', 'Efeito cambial (R$)', 'Total com escalation (R$)', 'Entra no CapEx do estudo'],
+      linhas, [null, null, null, BRL, BRL, BRL, BRL, BRL, null], [24, 26, 28, 18, 18, 18, 18, 22, 28]);
+  }
   return wb.xlsx.writeBuffer() as Promise<ArrayBuffer>;
 }

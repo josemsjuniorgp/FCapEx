@@ -4,7 +4,7 @@ import { calcular, totais } from '../dominio/calculo';
 import { escalationDaLinha } from '../dominio/escalation';
 import { datasDaRevisao } from '../dominio/revisoes';
 import { calcularMaturidade, type Maturidade } from '../dominio/maturidade';
-import { resumoParaEstudo, type AreasDosMapas, type ResumoCrono } from '../dominio/cronograma';
+import { diasEntre, resumoParaEstudo, type AreasDosMapas, type ResumoCrono } from '../dominio/cronograma';
 import type { Parametros } from '../dominio/tipos';
 import { normalizarCapex, normalizarOpex, normalizarPremissas, type EntradaEstudo, type LinhaEstudo } from '../dominio/viabilidade';
 
@@ -70,29 +70,40 @@ export async function resumoDoCronograma(projeto: Projeto, pxs: Px[], revs: Revi
   return resumoParaEstudo(itens, deps, areas, projeto.data_partida);
 }
 
-/** Escalation + efeito cambial (R$) de cada Mapa, por ano-calendário do gasto: mapaId → ano → valor. Só o regime nominal do CapEx usa. */
-export type EscalacaoMapas = Record<string, Record<number, number>>;
+/** Uma Área de um Mapa: custo-base (total parcial), total bruto (com contingência), escalation e efeito cambial (R$). */
+export interface AreaEscalation { itens: number; parc: number; ger: number; esc: number; cam: number }
+/**
+ * Escalation + efeito cambial de um Mapa: por ano-calendário do gasto (`porAno`), por data exata do gasto (`porData`, ISO) e por Área.
+ * O regime nominal do CapEx usa `porAno`/`porData`; o Excel da Carteira usa `areas`.
+ */
+export interface EscalacaoMapa { porAno: Record<number, number>; porData: Record<string, number>; areas: Record<string, AreaEscalation> }
+export type EscalacaoMapas = Record<string, EscalacaoMapa>;
 
 /**
- * Soma, por ano-calendário da data do gasto, o escalation e o efeito cambial das linhas de cada Mapa (revisão em edição, ou a última
- * emitida, com as datas da emissão). Mapa sem data do gasto nas linhas não tem escalation.
+ * Lê, de cada Mapa (revisão em edição, ou a última emitida, com as datas da emissão), o escalation e o efeito cambial das linhas,
+ * por ano e data do gasto e por Área. Mapa sem data do gasto nas linhas não tem escalation.
  */
 export async function escalacaoDosMapas(pxs: Px[], revs: Revisao[], parametrosDe: (projetoId: string) => { p: Parametros } | null): Promise<EscalacaoMapas> {
   const pares = await Promise.all(pxs.map(async x => {
     const dele = revs.filter(r => r.px_id === x.id);
     const rev = dele.find(r => !r.emitida_em) ?? dele.sort((a, b) => b.numero - a.numero)[0];
     const p = parametrosDe(x.projeto_id)?.p;
-    const porAno: Record<number, number> = {};
+    const m: EscalacaoMapa = { porAno: {}, porData: {}, areas: {} };
     if (rev && p) {
       const cols = new Set(x.colunas), datas = datasDaRevisao(await lerDatasDoMapa(x.id), rev.emitida_em ? rev.parametros_congelados : null);
       for (const it of await listarItens(rev.id)) {
         const r = calcular(it, p, cols, datas);
-        const v = (r.escv ?? 0) + (r.camv ?? 0);
+        const esc = r.escv ?? 0, cam = r.camv ?? 0, v = esc + cam;
+        const k = (it.area ?? '').trim(), a = m.areas[k] ?? { itens: 0, parc: 0, ger: 0, esc: 0, cam: 0 };
+        a.itens++; a.parc += r.parc || 0; a.ger += r.ger || 0; a.esc += esc; a.cam += cam; m.areas[k] = a;
         const gasto = escalationDaLinha(it, p.escalations ?? [], datas, { cpus: p.cpus, cambio: p.cambio }).gasto;
-        if (v && gasto) { const ano = Number(gasto.slice(0, 4)); porAno[ano] = (porAno[ano] ?? 0) + v; }
+        if (v && gasto) {
+          const ano = Number(gasto.slice(0, 4));
+          m.porAno[ano] = (m.porAno[ano] ?? 0) + v; m.porData[gasto] = (m.porData[gasto] ?? 0) + v;
+        }
       }
     }
-    return [x.id, porAno] as const;
+    return [x.id, m] as const;
   }));
   return Object.fromEntries(pares);
 }
@@ -105,20 +116,41 @@ export async function escalacaoSeNominal(estudos: Pick<Estudo, 'capex'>[], pxs: 
 
 /** `linhasOrcamentos`: linhas dos orçamentos de OpEx do projeto que o estudo usa (somam-se ao OpEx próprio do estudo). */
 export function entradaDoEstudo(e: Estudo, linhas: LinhaEstudo[], totaisMapas: Record<string, number>, p: Parametros, linhasOrcamentos: LinhaEstudo[] = [], crono: ResumoCrono | null = null, escalacao: EscalacaoMapas = {}): EntradaEstudo {
-  const { premissas, capex, fracaoTransicao } = comCronograma(e, crono);
-  let escalacaoPorAno: number[] | undefined;
+  const { premissas, capex, fracaoTransicao, vinculado } = comCronograma(e, crono);
+  const n = Math.max(1, premissas.anosObra + premissas.anosOperacao), dn = premissas.descontoNaData === true;
+  let escalacaoPorAno: number[] | undefined, tempoEscalacao: (number | null)[] | undefined;
   if (capex.regime === 'nominal') {
-    // cada valor cai no ano do projeto da data do gasto (antes do ano 1 = ano 1; depois do horizonte = último ano)
-    const n = Math.max(1, premissas.anosObra + premissas.anosOperacao);
     escalacaoPorAno = Array.from({ length: n }, () => 0);
-    for (const id of capex.mapas) for (const [ano, v] of Object.entries(escalacao[id] ?? {}))
-      escalacaoPorAno[Math.min(n, Math.max(1, Number(ano) - premissas.anoBase + 1)) - 1] += v;
+    if (!dn) {
+      // cada valor cai no ano do projeto da data do gasto (antes do ano 1 = ano 1; depois do horizonte = último ano)
+      for (const id of capex.mapas) for (const [ano, v] of Object.entries(escalacao[id]?.porAno ?? {}))
+        escalacaoPorAno[Math.min(n, Math.max(1, Number(ano) - premissas.anoBase + 1)) - 1] += v;
+    } else {
+      // desconto na data do gasto: ano do projeto e momento médio vêm da data exata de cada gasto
+      const soma = Array.from({ length: n }, () => 0), somaT = Array.from({ length: n }, () => 0);
+      for (const id of capex.mapas) for (const [data, v] of Object.entries(escalacao[id]?.porData ?? {})) {
+        const t = anosDesdeInicio(data, premissas.anoBase, vinculado && crono ? crono.partida : null), i = Math.min(n, Math.max(1, Math.floor(t) + 1)) - 1;
+        escalacaoPorAno[i] += v; soma[i] += v; somaT[i] += v * t;
+      }
+      tempoEscalacao = soma.map((v, i) => (v !== 0 ? somaT[i] / v : null));
+    }
   }
   return {
     tipo: e.tipo, premissas, capex, linhas: [...linhasOrcamentos, ...linhas], cambio: p.cambio, fracaoTransicao,
     capexMapas: capex.mapas.reduce((s, id) => s + (totaisMapas[id] ?? 0), 0),
     ...(escalacaoPorAno ? { escalacaoPorAno } : {}),
+    ...(dn ? { tempoCapex: { ...(vinculado && crono ? { base: crono.tempos } : {}), ...(tempoEscalacao ? { escalacao: tempoEscalacao } : {}) } } : {}),
   };
+}
+
+/**
+ * Anos desde o início do ano 1 do projeto até `data` (ISO). Com Cronograma vinculado, o ano 1 começa na data de partida (anos de 365 dias,
+ * como o desembolso do Cronograma); sem ele, começa em 1º de janeiro do ano-base (anos-calendário).
+ */
+export function anosDesdeInicio(data: string, anoBase: number, partida: string | null): number {
+  if (partida) return diasEntre(partida, data) / 365;
+  const ano = Number(data.slice(0, 4)), dias = diasEntre(`${ano}-01-01`, data), noAno = diasEntre(`${ano}-01-01`, `${ano + 1}-01-01`);
+  return ano - anoBase + dias / noAno;
 }
 
 /** Linhas (em ordem) dos orçamentos de OpEx escolhidos pelo estudo. */

@@ -352,6 +352,14 @@ function AbaPremissas({ estudo, p, r, vinculado, editavel, onEstudo, onPremissas
           <CampoNum rot="Depreciação (anos)" valor={p.depreciacaoAnos} editavel={editavel} ajuda="linear, a partir da operação" onSalvar={v => onPremissas({ depreciacaoAnos: Math.max(1, Math.round(v)) })} />
           <CampoNum rot="Valor residual" pct dec={1} valor={p.valorResidual} editavel={editavel} ajuda="% do CapEx no último ano" onSalvar={v => onPremissas({ valorResidual: v })} />
         </div>
+        <label className="fld">Desconto do CapEx inicial
+          <select className="in" aria-label="Desconto do CapEx" value={p.descontoNaData ? 'data' : 'fim'} disabled={!editavel} onChange={e => onPremissas({ descontoNaData: e.target.value === 'data' })}>
+            <option value="fim">No fim de cada ano do projeto (padrão)</option>
+            <option value="data">Na data média do gasto</option>
+          </select>
+          <span className="note" data-testid="capex-tempo">{p.descontoNaData
+            ? `O CapEx inicial é descontado quando é gasto, não no fim do ano: pelo Cronograma (se o estudo está vinculado a ele) e pela data do gasto de cada linha dos Mapas (escalation); sem datas, no meio do ano. VPL, TIR, VP do CapEx e payback descontado seguem essa regra.${r.tempoMedioCapex !== null ? ` Momento médio do gasto: ${nf(r.tempoMedioCapex, 2)} ano(s) após o início do ano 1.` : ''}`
+            : 'O fluxo de cada ano é descontado no fim do ano, como o CapEx. Escolha "na data média do gasto" para descontar o CapEx quando ele sai.'}</span></label>
         <span className="note">Valores reais (moeda de hoje, sem inflação geral). Use o reajuste real de cada linha para custos que sobem acima da inflação.</span>
       </section>
       <IncentivoPremissas p={p} r={r} editavel={editavel} onPremissas={onPremissas} />

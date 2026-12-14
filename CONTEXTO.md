@@ -335,7 +335,12 @@ em `supabase_migrations.schema_migrations` (`insert ... on conflict (version) do
   no ano do projeto da data do gasto (`EntradaEstudo.escalacaoPorAno`); deprecia, desconta e entra no VPL; `ResultadoEstudo.escalacaoCapex`. Seletor na aba CapEx; Carteira marca "nom.". Roteiro `e2e/estudonominal.cjs`.
 - **E8** (sem migração): Resumo do Excel do Mapa ganha "Quadro de custo" (custo-base = total parcial, contingência = provisão, escalation, efeito cambial) e tabelas "Escalation por pacote" e "por Área" (só quando há escalation).
 Todas as telas e leituras são **tolerantes a banco sem essas migrações** (a opção some / cai para o select antigo). Ordem de publicação: publicar o código primeiro, depois aplicar 31, 32 e 33.
-Melhorias futuras que sobraram: escalation por Área também no Excel da Carteira; desconto do VPL na data exata de cada gasto (hoje por ano do projeto).
+- **Carteira + desconto na data (sem migração)**: `escalacaoDosMapas` devolve por Mapa `{porAno, porData, areas}` (`EscalacaoMapa`); a Carteira lê o escalation de todos os Mapas dos estudos
+  (`EstudoCarteira.escalacao {esc, cam, areas}`); o Excel ganha as colunas "Regime do CapEx" e "Escalation e câmbio dos Mapas" no Ranking e a aba "Escalation por Área" (só se algum estudo tem).
+  `Premissas.descontoNaData` (jsonb do estudo): `calcularEstudo` desconta o CapEx inicial no momento τ do gasto (`EntradaEstudo.tempoCapex {base, escalacao}`; sem dado, meio do ano), com
+  `ResultadoEstudo.tempoMedioCapex`; TIR por `tirDeFluxos` (fluxos com data própria). `ResumoCrono` ganhou `partida` e `tempos` (ponto médio do custo de cada ano de obra, em anos desde a partida);
+  `entradaDoEstudo` usa as datas exatas (`anosDesdeInicio`: vinculado = dias ÷ 365 da partida; senão anos-calendário do ano-base). Só o CapEx inicial muda: receitas, OpEx, IR, reinvestimentos e
+  paradas seguem no fim do ano. Roteiro `e2e/descontodata.cjs`; testes em `viabilidade.test.ts`, `cronograma.test.ts`, `estudoDados.test.ts`, `exportarCarteira.test.ts`.
 
 ## Pendências
 1. **Supabase Pro + mudar o banco para São Paulo** antes do primeiro cliente real (backup diário, sem pausa

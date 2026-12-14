@@ -159,25 +159,27 @@ export interface Desembolso {
   total: number;
   fracoes: number[];         // anos / total (vazio se não há custo)
   anosObra: number;          // quantos anos de obra o cronograma ocupa (parcial conta como ano)
+  tempos: (number | null)[]; // momento médio do gasto em cada ano de obra, em anos desde a partida (null = ano sem custo)
 }
 
 /** Custo de cada atividade distribuído linearmente do início ao término; custo de duração 0 cai no dia do início. */
 export function desembolsoPorAno(itens: ItemCrono[], r: ResultadoCrono, areas: AreasDosMapas): Desembolso {
   const anosObra = r.ciclo || r.total <= 0 ? 0 : Math.ceil(r.total / DIAS_ANO);
   const n = Math.max(1, anosObra);
-  const anos = new Array<number>(n).fill(0);
+  const anos = new Array<number>(n).fill(0), diaXvalor = new Array<number>(n).fill(0);
   for (const it of itens) {
     const c = custoDoItem(it, areas), l = r.linhas.get(it.id);
     if (!c || !l) continue;
-    if (l.ef <= l.es) { anos[Math.min(n - 1, Math.floor(l.es / DIAS_ANO))] += c; continue; }
+    if (l.ef <= l.es) { const a = Math.min(n - 1, Math.floor(l.es / DIAS_ANO)); anos[a] += c; diaXvalor[a] += c * l.es; continue; }
     const d = l.ef - l.es;
     for (let a = Math.floor(l.es / DIAS_ANO); a * DIAS_ANO < l.ef; a++) {
-      const sobra = Math.min(l.ef, (a + 1) * DIAS_ANO) - Math.max(l.es, a * DIAS_ANO);
-      anos[Math.min(n - 1, a)] += c * sobra / d;
+      const ini = Math.max(l.es, a * DIAS_ANO), fim = Math.min(l.ef, (a + 1) * DIAS_ANO), sobra = fim - ini, i = Math.min(n - 1, a);
+      anos[i] += c * sobra / d; diaXvalor[i] += c * sobra / d * (ini + fim) / 2;
     }
   }
   const total = anos.reduce((s, v) => s + v, 0);
-  return { anos, total, fracoes: total > 0 ? anos.map(v => v / total) : [], anosObra };
+  const tempos = anos.map((v, i) => (v > 0 ? diaXvalor[i] / v / DIAS_ANO : null));
+  return { anos, total, fracoes: total > 0 ? anos.map(v => v / total) : [], anosObra, tempos };
 }
 
 // ------------------------------------------------------------------ datas (ISO yyyy-mm-dd, em UTC para não depender do fuso)
@@ -196,10 +198,12 @@ export interface ResumoCrono {
   anosObra: number;          // anos de obra do cronograma (parcial conta como ano)
   fracoes: number[];         // desembolso do CapEx por ano de obra, em fração (vazio = cronograma sem custo)
   anoBase: number;           // ano-calendário da data de partida
+  partida: string;           // data de partida (ISO), de onde se contam os anos de obra
   totalDias: number;
   fracaoTransicao: number;   // 0 = a operação começa no início de um ano; senão, a parte do último ano de obra que já está em operação
   calendario: Record<number, number>; // custo do cronograma por ano-calendário (R$, exato, dia a dia)
   custoTotal: number;        // soma dos custos das atividades (R$)
+  tempos: (number | null)[]; // momento médio do gasto em cada ano de obra, em anos desde a partida (null = ano sem custo)
 }
 
 /** Parte do último ano de obra em que a operação já está rodando (0 se a obra termina em ano inteiro). */
@@ -239,8 +243,8 @@ export function resumoParaEstudo(itens: ItemCrono[], deps: DepCrono[], areas: Ar
   if (r.ciclo || r.total <= 0) return null;
   const d = desembolsoPorAno(itens, r, areas);
   return {
-    anosObra: d.anosObra, fracoes: d.fracoes, anoBase: anoDe(partida), totalDias: r.total, fracaoTransicao: fracaoTransicaoDe(r.total),
-    calendario: desembolsoPorAnoCalendario(itens, r, areas, partida), custoTotal: d.total,
+    anosObra: d.anosObra, fracoes: d.fracoes, anoBase: anoDe(partida), partida, totalDias: r.total, fracaoTransicao: fracaoTransicaoDe(r.total),
+    calendario: desembolsoPorAnoCalendario(itens, r, areas, partida), custoTotal: d.total, tempos: d.tempos,
   };
 }
 /** Dias corridos de `de` até `ate` (datas ISO). */
