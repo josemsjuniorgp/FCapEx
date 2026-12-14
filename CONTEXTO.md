@@ -67,7 +67,7 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   apaga em cascata e devolve as contas que ficaram sem empresa) — ambas só `service_role`. Função de servidor `supabase/functions/excluir-vencidos` (agendamento `x-cron-secret` = `AVISOS_SEGREDO`): apaga os arquivos
   do bucket `biblioteca` ANTES do banco, depois a empresa, depois as contas órfãs (`/auth/v1/admin/users`), e manda resumo a `CONTATO_DESTINO`. **Modo simulação por padrão**: só apaga com o segredo
   `EXCLUSAO_AUTOMATICA` = `ligada`; limite `EXCLUSAO_MAXIMO` (padrão 3). Testes: bloco 37 de `rls.test.sql` (inclui Mapa com revisão emitida), `exclusaoPlano.test.ts`; a função foi exercitada de ponta a ponta no
-  Supabase local (`supabase functions serve --env-file`). **Status em produção: nada publicado ainda** (migração 35, função e agendamento dependem de aprovação; ligar a exclusão só depois de ver a lista em simulação).
+  Supabase local (`supabase functions serve --env-file`). **Status em produção (2026-12-14):** migração 35 aplicada e verificada (tabela com RLS, funções só `service_role`, registrada); função `excluir-vencidos` publicada (Verify JWT desligado) e job `excluir-vencidos-diario` (`30 11 * * *` UTC = 8h30 em Brasília, jobid 2) criado copiando o comando do job dos avisos (mesma senha, que nunca passou pelo chat). Chamada de teste: 200, `modo: simulacao`, 0 candidatas. **`EXCLUSAO_AUTOMATICA` NÃO está definido: a função só simula.** Ligar só depois de ver a lista em simulação e com backup recente. Nenhuma empresa Individual tem `plano_fim` ainda.
 - **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática que preencha `plano_fim`, nota fiscal.
 
 ## Arquitetura
