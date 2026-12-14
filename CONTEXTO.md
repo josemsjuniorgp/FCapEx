@@ -19,6 +19,7 @@ Atualizado em 25/11/2026. O protótipo original (HTML único) está em `prototip
 | Domínio | Registro.br, DNS administrado pela Vercel |
 | Banco, login, arquivos, função de convite | Supabase, projeto `FCapEx` (ref `fpqhmdszcejrspezvvtb`, região us-east-2, plano grátis) |
 | E-mails | Resend via SMTP, remetente `nao-responda@fcapex.com.br`, limite 100/hora; modelos em português (`supabase/templates/`) |
+| E-mail recebido | `contato@` e `privacidade@fcapex.com.br` encaminham para a caixa do dono via ImprovMX (plano grátis; aliases no painel deles). O DNS do domínio fica na **Vercel** (o Registro.br só aponta `ns1/ns2.vercel-dns.com`); MX (`mx1`/`mx2.improvmx.com`, prioridades 10/20) e SPF (`v=spf1 include:spf.improvmx.com ~all`) no `@`. Testado em 2026-12-14. Não mexer nos servidores DNS no Registro.br. |
 | Código | GitHub `josemsjuniorgp/FCapEx`, branch `claude/busy-goodall-ivq6aj` (branch padrão do repositório) |
 
 **Publicar:** push no GitHub atualiza o site. Migrações (`supabase/migrations/`) e a função
