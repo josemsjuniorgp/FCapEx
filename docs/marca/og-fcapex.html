@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Imagem de compartilhamento do site (1200x630). Para regenerar public/og-fcapex.jpg:
+     node scripts/gerar-og.cjs  (usa Playwright; o texto e as cores ficam aqui) -->
+<html lang="pt-BR"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1200px;height:630px;overflow:hidden}
+body{font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:#fff;position:relative;
+  background:radial-gradient(900px 500px at 95% 0%,#14909a 0%,rgba(20,144,154,0) 60%),linear-gradient(135deg,#0b6b73 0%,#07474d 100%)}
+.marca{position:absolute;left:64px;top:52px;display:flex;align-items:center;gap:14px}
+.marca i{width:52px;height:52px;border-radius:12px;background:#fff;color:#0b6b73;display:grid;place-items:center;font:700 22px ui-monospace,Consolas,monospace;font-style:normal}
+.marca b{font-size:34px;letter-spacing:-.3px}
+h1{position:absolute;left:64px;top:132px;width:1000px;font-size:60px;line-height:1.08;letter-spacing:-1.2px;font-weight:700}
+.sub{position:absolute;left:64px;top:300px;width:1000px;font-size:26px;line-height:1.3;color:#cfe9ec}
+.sub b{color:#fff;font-weight:600}
+.tela{position:absolute;left:64px;top:392px;width:1072px;height:300px;border-radius:16px 16px 0 0;background:#fff;
+  box-shadow:0 -10px 40px rgba(0,0,0,.28);overflow:hidden}
+.tela .barra{height:30px;background:#eef3f5;display:flex;align-items:center;gap:7px;padding-left:16px;border-bottom:1px solid #d7dfe6}
+.tela .barra span{width:11px;height:11px;border-radius:50%;background:#c9d3da}
+.tela img{display:block;width:1072px;height:auto}
+.site{position:absolute;right:64px;top:62px;font-size:22px;color:#cfe9ec;letter-spacing:.2px}
+</style></head><body>
+<div class="marca"><i>FC</i><b>FCapEx</b></div>
+<div class="site">www.fcapex.com.br</div>
+<h1>Do orçamento de CapEx à decisão de investimento</h1>
+<p class="sub">Mapas de Preços, OpEx, cronograma, <b>VPL</b> e <b>TIR</b>, risco e carteira de investimentos, com as regras do orçamento no Brasil.</p>
+<div class="tela"><div class="barra"><span></span><span></span><span></span></div><img src="../../src/landing/img/indicadores.webp" alt=""></div>
+</body></html>
