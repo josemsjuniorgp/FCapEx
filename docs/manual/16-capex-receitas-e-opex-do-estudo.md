@@ -34,6 +34,11 @@ Na aba **CapEx**, o cartão **Mapas de Preços do projeto** lista os Mapas. Cada
 - Marque os Mapas que pertencem **a esta alternativa**. Se a alternativa é "sem a subestação nova", desmarque o Mapa da subestação.
 - O estudo acompanha o Mapa: se o **Total geral** do Mapa mudar, o CapEx do estudo muda junto.
 
+**Custo do CapEx dos Mapas: real ou nominal.** Logo abaixo da lista de Mapas, o campo **Custo do CapEx dos Mapas** tem duas opções:
+
+- **Real** (padrão): o CapEx é o **Total geral** dos Mapas, a preços da data-base de cada preço. A taxa de desconto do estudo é real.
+- **Nominal**: soma também o **escalation** e o **efeito cambial** de cada linha dos Mapas ([capítulo 9, seção 7](09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto)), no **ano do projeto da data do gasto** da linha. O CapEx total passa a mostrar *"inclui escalation e câmbio de R$ …"*. Esse valor adicional é depreciado, descontado e entra no VPL, na TIR e no payback como o resto do CapEx; o cenário de CapEx (±%) também o reajusta. **Use uma taxa de desconto nominal** neste regime. Linhas sem data do gasto não têm escalation; datas antes do ano 1 caem no ano 1 e depois do horizonte caem no último ano. Na **Carteira**, o CapEx desse estudo aparece com a marca *nom.*
+
 ### 2.2 CapEx adicional
 
 O **CapEx adicional (R$, fora dos Mapas)** serve para o que não passou pela orçamentação: **licenças ambientais, terreno, estudos, capital de giro inicial, custo do proprietário**. Escreva a **Descrição do adicional** para que quem ler o estudo saiba o que é.

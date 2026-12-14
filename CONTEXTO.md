@@ -319,15 +319,23 @@ data-base do preço e data prevista do gasto por linha (padrão por Mapa em "Dad
 `pxs.gasto_do_cronograma` ('inicio'|'meio'|'fim'|null) liga o Mapa ao Cronograma pela Área; `gastoPorArea` (`src/dominio/cronograma.ts`, média ponderada por %) e `gastoDaLinha`
 (`src/dominio/escalation.ts`; prioridade linha > Cronograma > padrão do Mapa). `lerDatasDoMapa` calcula as datas; `emitir_revisao(px, total, gasto_por_area)` congela em
 `parametros_congelados.datas.gasto_por_area`. Tolerante a banco sem a migração (a opção some). Roteiro `e2e/gastocrono.cjs`; manual cap. 5, 9 e 14 (seção 5.2).
-Melhorias futuras (implementar com o tempo, nesta ordem de interesse):
-- **E1. Índices mensais** (INCC, IPCA, IGP-M, PPI etc.): curva de índice por mês em vez de uma taxa única ao ano.
-- ~~E2. Data do gasto ligada ao Cronograma~~ (feito, migração 30; ver abaixo).
-- **E3. Escalation nos estudos**: o fluxo ano a ano e o VPL usam os valores escalonados na data de cada gasto (nominal x real).
-- **E4. Taxas diferentes por ano** (ex.: 6% em 2027, 4% em 2028) na mesma taxa.
-- ~~E5. Congelar taxas e datas padrão do Mapa na emissão da revisão~~ (feito, junto com câmbio, tributos e fretes; migração 28).
-- **E6. Câmbio projetado por ano** (desvalorização cambial prevista) separado do escalation na moeda original.
-- **E7. Escalation por insumo da CPU**.
-- **E8. Relatórios**: quadro "custo-base + escalation + contingência" no Excel e na Carteira; escalation por pacote/área.
+**Fase 2 do escalation (E1, E3, E4, E6, E7, E8) implementada (2026-12-14/15), local até o "pode publicar".** Migrações novas, **aplicar à mão em produção** (SQL Editor) e registrar
+em `supabase_migrations.schema_migrations` (`insert ... on conflict (version) do nothing`):
+- `20261215000031_escalation_curvas.sql` (`escalation_curvas`): `escalations.por_ano` e `serie` (jsonb com gatilho de validação), cópia e foto da revisão levam as curvas.
+  **E4** taxa por ano (`porAno`: período dividido nos anos civis) e **E1** índice mensal (`serie`: produto das variações mensais; mês sem dado usa a taxa do ano^(1/12)). Código: `fatorDaTaxa`,
+  `lerSerieMensal`, `rotuloTaxa` em `src/dominio/escalation.ts`; tela `src/telas/Escalation.tsx`; roteiro `e2e/curvas.cjs`; teste de banco bloco 34.
+- `20261215000032_escalation_por_insumo.sql` (`escalation_por_insumo`): `cpu_insumos.escalation_id` (sem FK; gatilho zera taxa inexistente); cópia troca a taxa pelo mesmo NOME no destino; a foto
+  da revisão guarda as CPUs usadas pelos itens (`FotoParametros.cpus`). **E7**: fator da linha = média dos fatores dos insumos ponderada pelo custo (`insumosComTaxa`); insumo sem taxa usa a da linha.
+  Roteiro `e2e/escinsumo.cjs`; teste de banco bloco 35.
+- `20261215000033_cambio_por_ano.sql` (`cambio_por_ano`): `moedas.cambio_por_ano` (jsonb ano → câmbio, gatilho de validação), cópia e foto levam a projeção; também acrescenta a coluna `camv`
+  ("Efeito cambial (R$)") ao modelo Mapa Padrão e aos Mapas que já têm `totesc`. **E6**: `fatorCambial` = câmbio previsto no ano do gasto ÷ câmbio atual (ano sem previsão usa o último anterior;
+  antes do primeiro vale o atual); `camv = total geral × fator do escalation × (fator cambial − 1)`, à parte do escalation; `totesc = ger + escv + camv`; `Parametros.cambioPorAno`.
+  Tela: Parâmetros → Moedas (textarea "AAAA valor"). Roteiro `e2e/cambioano.cjs`; teste de banco bloco 36.
+- **E3** (sem migração; `capex.regime` 'real'|'nominal' no jsonb do estudo): no nominal, o escalation + efeito cambial de cada linha dos Mapas (`escalacaoDosMapas` em `estudoDados.ts`) entra no CapEx
+  no ano do projeto da data do gasto (`EntradaEstudo.escalacaoPorAno`); deprecia, desconta e entra no VPL; `ResultadoEstudo.escalacaoCapex`. Seletor na aba CapEx; Carteira marca "nom.". Roteiro `e2e/estudonominal.cjs`.
+- **E8** (sem migração): Resumo do Excel do Mapa ganha "Quadro de custo" (custo-base = total parcial, contingência = provisão, escalation, efeito cambial) e tabelas "Escalation por pacote" e "por Área" (só quando há escalation).
+Todas as telas e leituras são **tolerantes a banco sem essas migrações** (a opção some / cai para o select antigo). Ordem de publicação: publicar o código primeiro, depois aplicar 31, 32 e 33.
+Melhorias futuras que sobraram: escalation por Área também no Excel da Carteira; desconto do VPL na data exata de cada gasto (hoje por ano do projeto).
 
 ## Pendências
 1. **Supabase Pro + mudar o banco para São Paulo** antes do primeiro cliente real (backup diário, sem pausa

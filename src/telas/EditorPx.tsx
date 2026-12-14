@@ -10,7 +10,7 @@ import { bdiFinal, calcular, detalheCheck, gruposPorTitulo, niveisTitulos, totai
 import { CENTRALIZADAS, colunasCompletas, idDoTributo, OBRIGATORIAS, OPCOES, type Coluna } from '../dominio/colunas';
 import { parseNum } from '../dominio/normalizacao';
 import { calcularCpu, precoNaMoeda, precosDesatualizados, ROTULO_SITUACAO_CPU, statusCpuDoItem } from '../dominio/cpu';
-import { escalationDaLinha, ROTULO_SITUACAO_ESCALATION, type DatasPadrao, type Escalation, type PontoGasto } from '../dominio/escalation';
+import { escalationDaLinha, rotuloTaxa, ROTULO_SITUACAO_ESCALATION, type DatasPadrao, type Escalation, type PontoGasto } from '../dominio/escalation';
 import { itemVazio } from '../dominio/pq';
 import type { Bdi, Frete, Resultado } from '../dominio/tipos';
 import type { Cpu } from '../dominio/cpu';
@@ -435,8 +435,8 @@ export function EditorPx() {
           <small>Total Geral Bruto (US$)</small><b>{usd ? usdCurto(t.ger / usd) : '—'}</b></div>
         <div className="kpi moldura usd" title={usd ? `Total Geral Líquido ÷ câmbio do dólar (R$ ${nf(usd, 4)})` : 'Cadastre o câmbio do dólar em Parâmetros'}>
           <small>Total Geral Líquido (US$)</small><b>{usd ? usdCurto(t.liq / usd) : '—'}</b></div>
-        {t.escv !== 0 && (
-          <div className="kpi moldura brl" title={`Total Geral Bruto + escalation de ${brl(t.escv)} (reajuste de preços até a data do gasto)`}>
+        {(t.escv !== 0 || t.camv !== 0) && (
+          <div className="kpi moldura brl" title={`Total Geral Bruto + escalation de ${brl(t.escv)}${t.camv !== 0 ? ` + efeito cambial de ${brl(t.camv)}` : ''} (reajuste de preços e câmbio previsto até a data do gasto)`}>
             <small>Total com Escalation (R$)</small><b>{brlCurto(t.totesc)}</b></div>
         )}
         <div className="kpi moldura neutro"><small>Itens</small><b>{itens.length - t.tit}</b></div>
@@ -480,7 +480,7 @@ export function EditorPx() {
             ['Total Geral Líquido (R$)', brlCurto(tf.liq), tf.liq, t.liq, 'brl'],
             ['Total Geral Bruto (US$)', usd ? usdCurto(tf.ger / usd) : '—', tf.ger, t.ger, 'usd'],
             ['Total Geral Líquido (US$)', usd ? usdCurto(tf.liq / usd) : '—', tf.liq, t.liq, 'usd'],
-            ...(t.escv !== 0 ? [['Total com Escalation (R$)', brlCurto(tf.totesc), tf.totesc, t.totesc, 'brl'] as const] : []),
+            ...(t.escv !== 0 || t.camv !== 0 ? [['Total com Escalation (R$)', brlCurto(tf.totesc), tf.totesc, t.totesc, 'brl'] as const] : []),
           ] as const).map(([rot, txt, v, tot]) => (
             <div key={rot} className="kpi moldura filtro"><small>{rot}</small><b>{txt}</b>
               <span className="kpi-pct">{tot ? `${nf((v / tot) * 100, 1)}% do projeto` : '—'}</span></div>
@@ -739,7 +739,7 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
       const [cls, txt] = ROTULO_CHK[r.chk];
       return <td className="calc chk" title={dica}><span className={'pill ' + cls}><i />{txt}</span></td>;
     }
-    const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'totesc'];
+    const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'camv' | 'totesc'];
     const semFrete = (c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv' || c.k === 'escv') && v === null && r.base !== null;
     return (
       <td className="calc" title={c.f}>
@@ -793,17 +793,17 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
     );
   }
   if (c.k === 'esc' || c.k === 'dbase' || c.k === 'dgasto') {
-    const e = escalationDaLinha(it, escalations, datas);
-    const alerta = it.esc && e.situacao !== 'ok' ? ROTULO_SITUACAO_ESCALATION[e.situacao] : '';
+    const e = escalationDaLinha(it, escalations, datas, { cpus, cambio });
+    const alerta = (it.esc || e.porInsumo) && e.situacao !== 'ok' ? ROTULO_SITUACAO_ESCALATION[e.situacao] : '';
     if (c.k === 'esc') {
       const atual = escalations.find(x => x.id === it.esc);
-      const rot = (x: Escalation) => `${x.nome} (${nf(x.taxa * 100, 2)}% a.a.)`;
-      if (!editavel) return <td className="txt" title={alerta}>{atual ? rot(atual) : ''}{alerta && <span className="cpu-alerta" aria-hidden="true"> ⚠</span>}</td>;
+      const rot = rotuloTaxa;
+      if (!editavel) return <td className="txt" title={alerta}>{atual ? rot(atual) : e.porInsumo ? 'por insumo (CPU)' : ''}{alerta && <span className="cpu-alerta" aria-hidden="true"> ⚠</span>}</td>;
       return (
         <td className="in-c cpu-cel">
           <select value={atual ? atual.id : ''} onChange={ev => onSalvar(ev.target.value || null)} aria-label="Taxa de escalation da linha"
-            title={alerta || (atual ? rot(atual) : 'Sem escalation')}>
-            <option value="">sem escalation</option>
+            title={alerta || (e.porInsumo ? 'Escalation por insumo da CPU' + (atual ? `; insumos sem taxa usam ${rot(atual)}` : '') : atual ? rot(atual) : 'Sem escalation')}>
+            <option value="">{e.porInsumo ? 'por insumo (CPU)' : 'sem escalation'}</option>
             {escalations.map(x => <option key={x.id} value={x.id}>{rot(x)}</option>)}
           </select>
           {alerta && <span className="cpu-alerta grave" title={alerta} role="img" aria-label={alerta}>⚠</span>}
@@ -819,7 +819,7 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
       : padrao ? `Em branco: usa a data do Mapa (${br(padrao)})` : 'Em branco: sem data. Informe aqui ou em Dados do Mapa.';
     if (!editavel) return <td className="txt" title={dica}>{propria ? br(propria) : doCrono ? <span className="do-crono">{br(e.gasto!)} (Cronograma)</span> : ''}</td>;
     return (
-      <td className={'in-c' + (it.esc && !propria && !padrao ? ' miss' : '') + (doCrono ? ' do-crono' : '')}>
+      <td className={'in-c' + ((it.esc || e.porInsumo) && !propria && !padrao ? ' miss' : '') + (doCrono ? ' do-crono' : '')}>
         <input type="date" className="data-in" value={propria ?? (doCrono ? e.gasto! : '')} title={dica} aria-label={c.h}
           onChange={ev => onSalvar(ev.target.value || null)} />
       </td>

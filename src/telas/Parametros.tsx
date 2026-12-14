@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useSessao } from '../app/Sessao';
 import { nf, useAcao } from '../app/ui';
+import type { Moeda } from '../dados/api';
 import { excluirFrete, excluirMoeda, excluirTributo, salvarFrete, salvarMoeda, salvarTributo } from '../dados/api';
 import { parseNum } from '../dominio/normalizacao';
+import { cambioDoAno, lerCambioPorAno, textoDoCambioPorAno } from '../dominio/escalation';
 import type { Frete, Tributo } from '../dominio/tipos';
 import { Confirmar } from '../app/ui';
 
@@ -29,7 +31,8 @@ export function Parametros({ projetoId = null }: { projetoId?: string | null }) 
           <thead><tr><th>Código</th><th>Nome</th><th>Símbolo</th><th className="num">Câmbio (R$)</th><th className="acoes" /></tr></thead>
           <tbody>
             {moedas.map(m => (
-              <tr key={m.codigo}>
+              <Fragment key={m.codigo}>
+              <tr>
                 <td className="mono">{m.codigo}</td><td>{m.nome}</td><td>{m.simbolo}</td>
                 <td className="num">{ehAdmin && m.codigo !== 'BRL'
                   ? <input key={String(m.cambio_brl)} className="in num" style={{ width: 120 }} defaultValue={m.cambio_brl === null ? '' : nf(m.cambio_brl, 4)}
@@ -37,6 +40,12 @@ export function Parametros({ projetoId = null }: { projetoId?: string | null }) 
                   : m.cambio_brl === null ? '—' : nf(m.cambio_brl, 4)}</td>
                 <td className="acoes">{ehAdmin && m.codigo !== 'BRL' && <button className="btn small danger" onClick={() => exec(() => excluirMoeda(empresa.id, projetoId, m.codigo))}>Excluir</button>}</td>
               </tr>
+              {m.codigo !== 'BRL' && (ehAdmin || m.cambio_por_ano) && m.cambio_por_ano !== undefined && (
+                <tr className="cambio-ano"><td colSpan={5}>
+                  <CambioPorAno key={textoDoCambioPorAno(m.cambio_por_ano)} moeda={m} editavel={ehAdmin} salvar={porAno => exec(() => salvarMoeda(empresa.id, projetoId, { ...m, cambio_por_ano: porAno }), `Câmbio previsto de ${m.codigo} salvo.`)} />
+                </td></tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -234,5 +243,36 @@ function Fretes({ tipo, projetoId }: { tipo: Frete['tipo']; projetoId: string | 
         </div>
       )}
     </section>
+  );
+}
+
+/** Câmbio previsto por ano de uma moeda (uma linha "AAAA valor" por ano); alimenta o efeito cambial das linhas em moeda estrangeira. */
+function CambioPorAno({ moeda, editavel, salvar }: { moeda: Moeda; editavel: boolean; salvar: (porAno: Record<string, number> | null) => void }) {
+  const [texto, setTexto] = useState(textoDoCambioPorAno(moeda.cambio_por_ano));
+  const [erros, setErros] = useState<string[]>([]);
+  const n = Object.keys(moeda.cambio_por_ano ?? {}).length;
+  const atual = moeda.cambio_brl;
+  const anos = Object.keys(moeda.cambio_por_ano ?? {}).sort();
+  const aoSair = () => {
+    const { porAno, erros: e } = lerCambioPorAno(texto);
+    setErros(e);
+    if (e.length) return;
+    if (textoDoCambioPorAno(porAno) === textoDoCambioPorAno(moeda.cambio_por_ano)) return;
+    salvar(Object.keys(porAno).length ? porAno : null);
+  };
+  return (
+    <details open={editavel && n > 0}>
+      <summary><b>Câmbio previsto por ano</b>{n ? <span className="note"> · {n} {n === 1 ? 'ano' : 'anos'}</span> : <span className="note"> · sem projeção (vale o câmbio atual)</span>}</summary>
+      <p className="note">Uma linha por ano: <span className="mono">2027  5,90</span>. A linha do Mapa em {moeda.codigo} ganha o <b>efeito cambial</b> (câmbio do ano do gasto ÷ câmbio atual),
+        mostrado à parte do escalation. Ano sem previsão usa o último ano anterior que tem; antes do primeiro ano vale o câmbio atual.</p>
+      {editavel
+        ? <textarea className="in mono" rows={4} aria-label={`Câmbio previsto por ano de ${moeda.codigo}`} placeholder={'2027  5,90\n2028  6,20'} value={texto}
+            onChange={e => setTexto(e.target.value)} onBlur={aoSair} />
+        : <pre className="note">{texto}</pre>}
+      {erros.length > 0 && <div className="bdi-erro">Não entendi: {erros.join(' · ')}. Use "AAAA valor" (ano de 1990 a 2100, valor maior que zero, sem repetir o ano).</div>}
+      {atual && anos.length > 0 && (
+        <p className="note">{anos.map(a => `${a}: ${nf(cambioDoAno(atual, moeda.cambio_por_ano!, Number(a))! / atual * 100 - 100, 1)}% vs. atual`).join(' · ')}</p>
+      )}
+    </details>
   );
 }

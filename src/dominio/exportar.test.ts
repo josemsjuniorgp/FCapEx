@@ -231,3 +231,48 @@ describe('exportação para Excel', async () => {
     expect(nomeArquivo('ORÇ 2026', 0)).toBe('ORÇ 2026_Rev0.xlsx');
   });
 });
+
+describe('resumo com escalation e efeito cambial (E8)', async () => {
+  const P2: Parametros = { ...P, escalations: [{ id: 'e1', nome: 'Civil 5%', taxa: 0.05, observacao: '' }], cambioPorAno: { USD: { '2028': 6.24 } } };
+  const itens2 = ITENS.map(i => {
+    if (i.id === 'i2') return { ...i, area: 'A1', esc: 'e1', dbase: '2026-01-01', dgasto: '2028-01-01' };
+    if (i.id === 'i6') return { ...i, area: 'A2', dbase: '2026-01-01', dgasto: '2028-06-01' };
+    return i;
+  });
+  const dados2 = { ...DADOS, itens: itens2, parametros: P2 };
+  const cols = new Set(DADOS.px.colunas);
+  const tot = totais(itens2, P2, cols);
+  const wb = await abrir(dados2);
+  const resumo = wb.getWorksheet('Resumo')!;
+  const valoresDaLinha = (rotulo: string) => {
+    let v: ExcelJS.CellValue[] = [];
+    resumo.eachRow(r => { if ([1, 2].some(i => r.getCell(i).value === rotulo)) v = [1, 2, 3, 4, 5, 6, 7].map(i => r.getCell(i).value); });
+    return v;
+  };
+
+  it('tem o quadro custo-base + contingência + escalation e as tabelas por pacote e por Área', () => {
+    const t = texto(resumo);
+    for (const v of ['QUADRO DE CUSTO: CUSTO-BASE + CONTINGÊNCIA + ESCALATION', 'Contingência (provisão de engenharia)', 'Efeito cambial (câmbio previsto até a data do gasto)', 'ESCALATION POR PACOTE', 'ESCALATION POR ÁREA', 'SERV-CIV-1', 'P-3', 'A1', 'A2'])
+      expect(t).toContain(v);
+  });
+  it('os valores do quadro fecham com os totais do Mapa', () => {
+    expect(tot.escv).toBeGreaterThan(0); expect(tot.camv).toBeGreaterThan(0);
+    const achou = (rot: string) => valoresDaLinha(rot)[3] as number;
+    expect(achou('Custo-base (total parcial: líquido, BDI, fretes e tributos)')).toBeCloseTo(tot.parc, 6);
+    expect(achou('Contingência (provisão de engenharia)')).toBeCloseTo(tot.ger - tot.parc, 6);
+    expect(achou('Escalation (reajuste de preços até a data do gasto)')).toBeCloseTo(tot.escv, 6);
+    expect(achou('Efeito cambial (câmbio previsto até a data do gasto)')).toBeCloseTo(tot.camv, 6);
+    expect(achou('Total com escalation')).toBeCloseTo(tot.ger + tot.escv + tot.camv, 6);
+  });
+  it('por Área: cada Área traz o escalation e o efeito cambial das suas linhas', () => {
+    const a1 = valoresDaLinha('A1'), a2 = valoresDaLinha('A2');
+    const r2 = calcular(itens2[1], P2, cols), r6 = calcular(itens2[5], P2, cols);
+    expect(a1[4]).toBeCloseTo(r2.escv!, 6);
+    expect(a2[5]).toBeCloseTo(r6.camv!, 6);
+    expect(a1[6]).toBeCloseTo(r2.totesc!, 6);
+  });
+  it('sem escalation nem efeito cambial o resumo não ganha o quadro', async () => {
+    expect(texto(resumo)).toContain('TOTAL COM ESCALATION (R$)');
+    expect(texto((await abrir(DADOS)).getWorksheet('Resumo')!)).not.toContain('QUADRO DE CUSTO');
+  });
+});

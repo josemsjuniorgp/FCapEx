@@ -40,7 +40,17 @@ export interface Arquivo {
   id: string; pasta_id: string | null; nome: string; tipo: string; disciplina: string;
   caminho: string; tamanho: number | null; itens_lidos: number | null; situacao: string; enviado_em: string;
 }
-export interface Moeda { codigo: string; nome: string; simbolo: string; cambio_brl: number | null }
+export interface Moeda {
+  codigo: string; nome: string; simbolo: string; cambio_brl: number | null;
+  /** câmbio previsto por ano ("2027" → 5,9); ausente = sem projeção (ou banco sem a atualização) */
+  cambio_por_ano?: Record<string, number> | null;
+}
+/** Projeção de câmbio vinda do banco (jsonb): só anos com número positivo; vazio vira null. */
+export function cambioPorAnoDoBanco(v: unknown): Record<string, number> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const e = Object.entries(v as Record<string, unknown>).map(([a, x]) => [a, Number(x)] as const).filter(([, x]) => Number.isFinite(x) && x > 0);
+  return e.length ? Object.fromEntries(e) : null;
+}
 
 function ok<T>(r: { data: T; error: { message: string } | null }): T {
   if (r.error) throw new Error(traduzErro(r.error.message));
@@ -52,7 +62,7 @@ export const MSG_SEM_CPU = 'O recurso de CPU ainda não está ativo no banco de 
 /** O banco ainda não recebeu a atualização do escalation (tabela escalations e colunas data_base, data_gasto, escalation_id). */
 export const MSG_SEM_ESCALATION = 'O recurso de escalation ainda não está ativo no banco de dados (falta aplicar a atualização do banco).';
 export function traduzErro(msg: string): string {
-  if (/(table|relation) .*\bescalations?\b|'escalations'|escalation_id|data_base|data_gasto|gasto_do_cronograma/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_ESCALATION;
+  if (/(table|relation) .*\bescalations?\b|'escalations'|escalation_id|data_base|data_gasto|gasto_do_cronograma|por_ano/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_ESCALATION;
   if (/escalations_empresa_id_projeto_id_nome_key/i.test(msg)) return 'Já existe uma taxa de escalation com esse nome.';
   if (/(table|relation) .*\bcpus?\b|cpu_insumos|cpu_id|'cpus'/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_CPU;
   if (ehMensagemDeLimite(msg)) return limpaMensagemDeLimite(msg);   // limite do plano: o banco já escreve a frase em português
@@ -151,8 +161,14 @@ export const ESCOPO_MODELO = 'modelo';
 
 /** Carrega de uma vez os parâmetros de TODOS os projetos da empresa + o padrão (modelo). Chave = id do projeto ou "modelo". */
 export async function carregarTodosParametros(emp: string): Promise<Record<string, ParametrosEscopo>> {
+  const lerMoedas = async () => {
+    const q = (campos: string) => supabase.from('moedas').select(campos).eq('empresa_id', emp).order('codigo');
+    const r = await q('projeto_id, codigo, nome, simbolo, cambio_brl, cambio_por_ano');
+    // banco sem a atualização do câmbio por ano (a coluna ainda não existe): segue sem projeção
+    return r.error && /cambio_por_ano/i.test(r.error.message) ? q('projeto_id, codigo, nome, simbolo, cambio_brl') : r;
+  };
   const [m, tr, fr, bd] = await Promise.all([
-    supabase.from('moedas').select('projeto_id, codigo, nome, simbolo, cambio_brl').eq('empresa_id', emp).order('codigo'),
+    lerMoedas(),
     supabase.from('tributos').select('projeto_id, id, nome, aliquota, aplica_fornecimento, aplica_servico, aplica_nacional, aplica_importado')
       .eq('empresa_id', emp).order('ordem').order('criado_em'),
     supabase.from('fretes').select('projeto_id, id, tipo, nome, local, criterio, valor, moeda').eq('empresa_id', emp).order('criado_em'),
@@ -164,9 +180,11 @@ export async function carregarTodosParametros(emp: string): Promise<Record<strin
   const out: Record<string, ParametrosEscopo> = {};
   const get = (k: string) => (out[k] ??= { p: { cambio: {}, tributos: [], fretes: [], bdis: [], cpus: [], escalations: [] }, moedas: [] });
   get(ESCOPO_MODELO);
-  for (const x of ok(m) as (Moeda & { projeto_id: string | null })[]) {
+  for (const x of ok(m) as unknown as (Moeda & { projeto_id: string | null })[]) {
     const e = get(chave(x)); const cambio = x.cambio_brl === null ? null : Number(x.cambio_brl);
-    e.moedas.push({ codigo: x.codigo, nome: x.nome, simbolo: x.simbolo, cambio_brl: cambio }); e.p.cambio[x.codigo] = cambio;
+    const porAno = cambioPorAnoDoBanco(x.cambio_por_ano);
+    e.moedas.push({ codigo: x.codigo, nome: x.nome, simbolo: x.simbolo, cambio_brl: cambio, ...(x.cambio_por_ano !== undefined ? { cambio_por_ano: porAno } : {}) }); e.p.cambio[x.codigo] = cambio;
+    if (porAno) (e.p.cambioPorAno ??= {})[x.codigo] = porAno;
   }
   for (const x of ok(tr) as (TributoDb & { projeto_id: string | null })[]) get(chave(x)).p.tributos.push(tributoDoBanco(x));
   for (const x of ok(fr) as (Frete & { projeto_id: string | null })[]) get(chave(x)).p.fretes.push({ id: x.id, tipo: x.tipo, nome: x.nome, local: x.local, criterio: x.criterio, valor: Number(x.valor), moeda: x.moeda });
@@ -177,15 +195,27 @@ export async function carregarTodosParametros(emp: string): Promise<Record<strin
 }
 
 // ------------------------------------------------------------------ escalation (reajuste de preços no tempo)
-interface EscalationDb { projeto_id: string | null; id: string; nome: string; taxa: number | string; observacao: string }
-/** Todas as taxas de escalation da empresa (padrão e de cada projeto). Banco sem a atualização: segue sem taxas. */
+type CurvaDb = Record<string, number | string> | null | undefined;
+interface EscalationDb { projeto_id: string | null; id: string; nome: string; taxa: number | string; observacao: string; por_ano?: CurvaDb; serie?: CurvaDb }
+/** Curva (jsonb) do banco → objeto com números; `undefined` quando o banco não tem a coluna (sem a atualização), `{}` quando vazia. */
+const curvaDoBanco = (c: CurvaDb): Record<string, number> | undefined =>
+  c === undefined ? undefined : Object.fromEntries(Object.entries(c ?? {}).map(([k, v]) => [k, Number(v)]));
+const escalationDoBanco = (e: EscalationDb): Escalation => {
+  const porAno = curvaDoBanco(e.por_ano), serie = curvaDoBanco(e.serie);
+  return { id: e.id, nome: e.nome, taxa: Number(e.taxa), observacao: e.observacao ?? '', ...(porAno ? { porAno } : {}), ...(serie ? { serie } : {}) };
+};
+/** Todas as taxas de escalation da empresa (padrão e de cada projeto). Banco sem a atualização: segue sem taxas (ou sem as curvas). */
 async function carregarEscalations(emp: string): Promise<{ projeto_id: string | null; esc: Escalation }[]> {
   try {
     const out: { projeto_id: string | null; esc: Escalation }[] = [];
+    const consulta = (campos: string, de: number) => supabase.from('escalations').select(campos)
+      .eq('empresa_id', emp).order('ordem').order('nome').order('id').range(de, de + 999);
     for (let de = 0; ; de += 1000) {
-      const lote = ok(await supabase.from('escalations').select('projeto_id, id, nome, taxa, observacao')
-        .eq('empresa_id', emp).order('ordem').order('nome').order('id').range(de, de + 999)) as unknown as EscalationDb[];
-      out.push(...lote.map(e => ({ projeto_id: e.projeto_id, esc: { id: e.id, nome: e.nome, taxa: Number(e.taxa), observacao: e.observacao ?? '' } })));
+      let r = await consulta('projeto_id, id, nome, taxa, observacao, por_ano, serie', de);
+      // banco sem a migração das curvas (colunas por_ano e serie): lê só a taxa simples
+      if (r.error && /por_ano|serie/i.test(r.error.message)) { r = await consulta('projeto_id, id, nome, taxa, observacao', de); }
+      const lote = ok(r) as unknown as EscalationDb[];
+      out.push(...lote.map(e => ({ projeto_id: e.projeto_id, esc: escalationDoBanco(e) })));
       if (lote.length < 1000) return out;
     }
   } catch (e) { if (e instanceof Error && e.message === MSG_SEM_ESCALATION) return []; throw e; }
@@ -193,7 +223,12 @@ async function carregarEscalations(emp: string): Promise<{ projeto_id: string | 
 export const excluirEscalation = async (id: string) => ok(await supabase.from('escalations').delete().eq('id', id));
 /** Grava a taxa de escalation no escopo dado: projeto, ou null = padrão da empresa. Taxa nova: id vazio. Devolve o id. */
 export async function gravarEscalation(emp: string, projeto: Escopo, e: Omit<Escalation, 'id'> & { id?: string }): Promise<string> {
-  const campos = { nome: e.nome.trim(), taxa: e.taxa, observacao: e.observacao.trim() };
+  const vazia = (c?: Record<string, number>) => !c || !Object.keys(c).length;
+  const temCurvas = !vazia(e.porAno) || !vazia(e.serie);
+  // as colunas das curvas só são enviadas quando há curva ou quando a taxa veio do banco já com elas (assim, banco sem a migração segue funcionando)
+  const curvas = temCurvas || (e.id && (e.porAno !== undefined || e.serie !== undefined))
+    ? { por_ano: vazia(e.porAno) ? null : e.porAno, serie: vazia(e.serie) ? null : e.serie } : {};
+  const campos = { nome: e.nome.trim(), taxa: e.taxa, observacao: e.observacao.trim(), ...curvas };
   if (e.id) { ok(await supabase.from('escalations').update(campos).eq('id', e.id)); return e.id; }
   return (ok(await supabase.from('escalations').insert({ empresa_id: emp, projeto_id: projeto, ...campos }).select('id').single()) as { id: string }).id;
 }
@@ -245,12 +280,14 @@ export const gravarDatasDoMapa = async (pxId: string, d: DatasPadrao) =>
 interface InsumoDb {
   id: string; ordem: number; tipo: TipoInsumo; descricao: string; unidade: string;
   coeficiente: number | string | null; preco: number | string | null; moeda: string; perda: number | string; fonte: string;
+  escalation_id?: string | null;
 }
 interface CpuDb { projeto_id: string | null; id: string; nome: string; unidade: string; observacao: string; cpu_insumos: InsumoDb[] }
 const numOuNulo = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
 const insumoDoBanco = (i: InsumoDb): CpuInsumo => ({
   id: i.id, ordem: i.ordem, tipo: i.tipo, descricao: i.descricao, unidade: i.unidade,
   coef: numOuNulo(i.coeficiente), preco: numOuNulo(i.preco), moeda: i.moeda, perda: Number(i.perda) || 0, fonte: i.fonte,
+  ...(i.escalation_id === undefined ? {} : { esc: i.escalation_id }),   // indefinido = banco sem a atualização (E7)
 });
 /** Todas as CPUs da empresa (padrão e de cada projeto) com os insumos, de mil em mil. */
 async function carregarCpus(emp: string): Promise<{ projeto_id: string | null; cpu: Cpu }[]> {
@@ -259,10 +296,14 @@ async function carregarCpus(emp: string): Promise<{ projeto_id: string | null; c
 }
 async function lerCpus(emp: string): Promise<{ projeto_id: string | null; cpu: Cpu }[]> {
   const out: { projeto_id: string | null; cpu: Cpu }[] = [];
+  const base = 'projeto_id, id, nome, unidade, observacao, cpu_insumos(id, ordem, tipo, descricao, unidade, coeficiente, preco, moeda, perda, fonte';
+  let campos = base + ', escalation_id)';
   for (let de = 0; ; de += 1000) {
-    const lote = ok(await supabase.from('cpus')
-      .select('projeto_id, id, nome, unidade, observacao, cpu_insumos(id, ordem, tipo, descricao, unidade, coeficiente, preco, moeda, perda, fonte)')
-      .eq('empresa_id', emp).order('ordem').order('nome').order('id').range(de, de + 999)) as unknown as CpuDb[];
+    const consulta = (c: string) => supabase.from('cpus').select(c).eq('empresa_id', emp).order('ordem').order('nome').order('id').range(de, de + 999);
+    let r = await consulta(campos);
+    // banco sem a migração do escalation por insumo: lê sem a taxa do insumo
+    if (r.error && /escalation_id/i.test(r.error.message)) { campos = base + ')'; r = await consulta(campos); }
+    const lote = ok(r) as unknown as CpuDb[];
     for (const c of lote) out.push({
       projeto_id: c.projeto_id,
       cpu: { id: c.id, nome: c.nome, unidade: c.unidade, observacao: c.observacao,
@@ -275,6 +316,8 @@ export const excluirCpu = async (id: string) => ok(await supabase.from('cpus').d
 const insumoParaBanco = (i: CpuInsumo, ordem: number) => ({
   id: i.id, ordem, tipo: i.tipo, descricao: i.descricao.trim(), unidade: i.unidade.trim(),
   coeficiente: i.coef, preco: i.preco, moeda: (i.moeda || 'BRL').toUpperCase(), perda: i.perda || 0, fonte: i.fonte.trim(),
+  // a taxa do insumo só é enviada quando o banco tem a coluna (veio com `esc`) ou quando há taxa escolhida
+  ...(i.esc === undefined ? {} : { escalation_id: i.esc || null }),
 });
 /**
  * Grava a CPU inteira (nome, unidade, observação e insumos) no escopo dado: projeto, ou null = padrão da empresa.
@@ -317,8 +360,10 @@ export type Escopo = string | null;
 export async function salvarMoeda(emp: string, projeto: Escopo, m: Moeda) {
   const q = supabase.from('moedas');
   const ex = ok(await (projeto ? q.select('id').eq('projeto_id', projeto) : q.select('id').is('projeto_id', null)).eq('empresa_id', emp).eq('codigo', m.codigo).maybeSingle()) as { id: string } | null;
-  if (ex) ok(await supabase.from('moedas').update({ nome: m.nome, simbolo: m.simbolo, cambio_brl: m.cambio_brl }).eq('id', ex.id));
-  else ok(await supabase.from('moedas').insert({ empresa_id: emp, projeto_id: projeto, ...m }));
+  // o câmbio por ano só vai ao banco quando a moeda o trouxe de lá (ou o usuário o mexeu): banco sem a coluna segue funcionando
+  const porAno = m.cambio_por_ano === undefined ? {} : { cambio_por_ano: m.cambio_por_ano && Object.keys(m.cambio_por_ano).length ? m.cambio_por_ano : null };
+  if (ex) ok(await supabase.from('moedas').update({ nome: m.nome, simbolo: m.simbolo, cambio_brl: m.cambio_brl, ...porAno }).eq('id', ex.id));
+  else ok(await supabase.from('moedas').insert({ empresa_id: emp, projeto_id: projeto, codigo: m.codigo, nome: m.nome, simbolo: m.simbolo, cambio_brl: m.cambio_brl, ...porAno }));
 }
 export async function excluirMoeda(emp: string, projeto: Escopo, codigo: string) {
   const q = supabase.from('moedas').delete().eq('empresa_id', emp).eq('codigo', codigo);
@@ -386,13 +431,20 @@ export async function copiarSelecao(emp: string, destino: string, origem: Parame
     const ja = pd.bdis.find(x => x.nome.trim() === b.nome.trim());
     await salvarBdi(emp, destino, { ...b, id: ja?.id });
   }
+  // taxas antes das CPUs: o insumo leva a taxa de mesmo nome do destino
+  const taxasDoDestino = [...(pd.escalations ?? [])];
+  for (const e of (po.escalations ?? []).filter(x => (sel.escalations ?? []).includes(x.id))) {
+    const ja = taxasDoDestino.find(x => x.nome.trim() === e.nome.trim());
+    const id = await gravarEscalation(emp, destino, { ...e, id: ja?.id });
+    if (!ja) taxasDoDestino.push({ ...e, id });
+  }
+  const taxaDoDestino = (id: string | null | undefined) => {
+    const o = (po.escalations ?? []).find(x => x.id === id);
+    return o ? taxasDoDestino.find(x => x.nome.trim() === o.nome.trim())?.id ?? null : null;
+  };
   for (const c of (po.cpus ?? []).filter(x => sel.cpus.includes(x.id))) {
     const ja = (pd.cpus ?? []).find(x => x.nome.trim() === c.nome.trim());
-    await gravarCpu(emp, destino, { ...c, id: ja?.id, insumos: c.insumos.map(i => ({ ...i, id: crypto.randomUUID() })) });
-  }
-  for (const e of (po.escalations ?? []).filter(x => (sel.escalations ?? []).includes(x.id))) {
-    const ja = (pd.escalations ?? []).find(x => x.nome.trim() === e.nome.trim());
-    await gravarEscalation(emp, destino, { ...e, id: ja?.id });
+    await gravarCpu(emp, destino, { ...c, id: ja?.id, insumos: c.insumos.map(i => ({ ...i, id: crypto.randomUUID(), ...(i.esc === undefined ? {} : { esc: taxaDoDestino(i.esc) }) })) });
   }
 }
 export const excluirFrete = async (id: string) => ok(await supabase.from('fretes').delete().eq('id', id));
@@ -436,15 +488,16 @@ const CAMPOS_REVISAO = 'id, px_id, numero, emitida_em, total, bdis_congelados';
 /** Converte a foto dos parâmetros vinda do banco (jsonb) para o formato do domínio; formato inesperado = sem foto. */
 function fotoDoBanco(f: unknown): FotoParametros | null {
   if (!f || typeof f !== 'object') return null;
-  const x = f as { cambio?: Record<string, number | string | null>; moedas?: Moeda[]; tributos?: TributoDb[]; fretes?: Frete[]; escalations?: EscalationDb[]; datas?: { base?: string | null; gasto?: string | null; gasto_por_area?: Record<string, string> } };
+  const x = f as { cambio?: Record<string, number | string | null>; moedas?: Moeda[]; tributos?: TributoDb[]; fretes?: Frete[]; escalations?: EscalationDb[]; cpus?: { id: string; nome: string; unidade: string; observacao: string; insumos: InsumoDb[] }[]; datas?: { base?: string | null; gasto?: string | null; gasto_por_area?: Record<string, string> } };
   if (!x.cambio || typeof x.cambio !== 'object') return null;
   const num = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
   return {
     cambio: Object.fromEntries(Object.entries(x.cambio).map(([k, v]) => [k, num(v)])),
-    moedas: (x.moedas ?? []).map(m => ({ codigo: m.codigo, nome: m.nome, simbolo: m.simbolo, cambio_brl: num(m.cambio_brl) })),
+    moedas: (x.moedas ?? []).map(m => ({ codigo: m.codigo, nome: m.nome, simbolo: m.simbolo, cambio_brl: num(m.cambio_brl), ...(cambioPorAnoDoBanco(m.cambio_por_ano) ? { cambio_por_ano: cambioPorAnoDoBanco(m.cambio_por_ano)! } : {}) })),
     tributos: (x.tributos ?? []).map(tributoDoBanco),
     fretes: (x.fretes ?? []).map(r => ({ id: r.id, tipo: r.tipo, nome: r.nome, local: r.local, criterio: r.criterio, valor: Number(r.valor), moeda: r.moeda })),
-    escalations: (x.escalations ?? []).map(e => ({ id: e.id, nome: e.nome, taxa: Number(e.taxa), observacao: e.observacao ?? '' })),
+    escalations: (x.escalations ?? []).map(escalationDoBanco),
+    ...(x.cpus ? { cpus: x.cpus.map(c => ({ id: c.id, nome: c.nome, unidade: c.unidade, observacao: c.observacao ?? '', insumos: [...(c.insumos ?? [])].sort((a, b) => a.ordem - b.ordem).map(insumoDoBanco) })) } : {}),
     datas: {
       base: x.datas?.base ?? null, gasto: x.datas?.gasto ?? null,
       ...(x.datas?.gasto_por_area && typeof x.datas.gasto_por_area === 'object' ? { gastoPorArea: x.datas.gasto_por_area } : {}),

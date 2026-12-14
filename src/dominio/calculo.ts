@@ -1,5 +1,5 @@
 import { COLUNAS, PADROES } from './colunas';
-import { escalationDaLinha, type DatasPadrao } from './escalation';
+import { escalationDaLinha, fatorCambial, type DatasPadrao } from './escalation';
 import { vazio } from './normalizacao';
 import type { Bdi, Frete, Item, Parametros, Resultado, Tributo } from './tipos';
 
@@ -51,7 +51,7 @@ function valorFrete(f: Frete | null, liq: number, p: Parametros): number | null 
  * Calcula uma linha. `datas` = datas padrão do Mapa (data-base e data do gasto), usadas quando a linha não tem as suas.
  */
 export function calcular(item: Item, p: Parametros, cols?: Set<string> | null, datas?: DatasPadrao | null): Resultado {
-  const vazioRes = { liq: null, fnacv: null, fintv: null, bdiv: null, base: null, trib: null, parc: null, ger: null, fesc: null, escv: null, totesc: null, ligados: {}, tribs: {}, aliquota: 0 };
+  const vazioRes = { liq: null, fnacv: null, fintv: null, bdiv: null, base: null, trib: null, parc: null, ger: null, fesc: null, escv: null, fcamb: null, camv: null, totesc: null, ligados: {}, tribs: {}, aliquota: 0 };
   if (item.titulo) return { chk: 'TITULO', ...vazioRes };
   const r = comPadroes(item, cols);
   const fx = p.cambio[String(r.moeda).toUpperCase()] ?? undefined;
@@ -87,11 +87,18 @@ export function calcular(item: Item, p: Parametros, cols?: Set<string> | null, d
     for (const t of p.tributos) if (ligados[t.id]) out.tribs[t.id] = out.parc * t.aliquota;
     out.ger = out.parc * (1 + (r.prov || 0));
     out.totesc = out.ger;
-    const e = escalationDaLinha(r, p.escalations ?? [], datas);
+    const e = escalationDaLinha(r, p.escalations ?? [], datas, { cpus: p.cpus, cambio: p.cambio });
     if (e.fator !== null) {
       out.fesc = e.fator;
       out.escv = out.ger * (e.fator - 1);
       out.totesc = out.ger + out.escv;
+    }
+    // efeito cambial: câmbio previsto para o ano do gasto (à parte do escalation; o escalation entra na base da conta)
+    const fc = fatorCambial(r.moeda, e.gasto, p);
+    if (fc !== null) {
+      out.fcamb = fc;
+      out.camv = out.ger * (e.fator ?? 1) * (fc - 1);
+      out.totesc = out.ger + (out.escv ?? 0) + out.camv;
     }
   }
   return out;
@@ -127,13 +134,13 @@ export function detalheCheck(item: Item, res: Resultado, p: Parametros, cols?: S
   return msgs.join('\n') || 'Verifique os dados da linha.';
 }
 
-export interface Totais { ger: number; escv: number; totesc: number; parc: number; liq: number; trib: number; bdiv: number; inc: number; err: number; tit: number; ok: number; porTributo: Record<string, number> }
+export interface Totais { ger: number; escv: number; camv: number; totesc: number; parc: number; liq: number; trib: number; bdiv: number; inc: number; err: number; tit: number; ok: number; porTributo: Record<string, number> }
 
 export function totais(itens: Item[], p: Parametros, cols?: Set<string> | null, datas?: DatasPadrao | null): Totais {
-  const t: Totais = { ger: 0, escv: 0, totesc: 0, parc: 0, liq: 0, trib: 0, bdiv: 0, inc: 0, err: 0, tit: 0, ok: 0, porTributo: {} };
+  const t: Totais = { ger: 0, escv: 0, camv: 0, totesc: 0, parc: 0, liq: 0, trib: 0, bdiv: 0, inc: 0, err: 0, tit: 0, ok: 0, porTributo: {} };
   for (const it of itens) {
     const c = calcular(it, p, cols, datas);
-    t.ger += c.ger || 0; t.escv += c.escv || 0; t.totesc += c.totesc || 0; t.parc += c.parc || 0; t.liq += c.liq || 0; t.trib += c.trib || 0; t.bdiv += c.bdiv || 0;
+    t.ger += c.ger || 0; t.escv += c.escv || 0; t.camv += c.camv || 0; t.totesc += c.totesc || 0; t.parc += c.parc || 0; t.liq += c.liq || 0; t.trib += c.trib || 0; t.bdiv += c.bdiv || 0;
     for (const [id, v] of Object.entries(c.tribs)) t.porTributo[id] = (t.porTributo[id] || 0) + v;
     if (c.chk === 'INCOMPLETO') t.inc++; else if (c.chk === 'ERRO') t.err++; else if (c.chk === 'TITULO') t.tit++; else t.ok++;
   }

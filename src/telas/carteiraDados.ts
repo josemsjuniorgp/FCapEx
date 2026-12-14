@@ -9,7 +9,7 @@ import { capexPorAnoCalendario } from '../dominio/cronograma';
 import {
   calcularEstudo, capexIniPorAno, normalizarCapex, type EntradaEstudo, type ResultadoEstudo,
 } from '../dominio/viabilidade';
-import { comCronograma, dadosDosMapas, entradaDoEstudo, linhasDosOrcamentos, resumoComAreas } from './estudoDados';
+import { comCronograma, dadosDosMapas, entradaDoEstudo, escalacaoSeNominal, linhasDosOrcamentos, resumoComAreas } from './estudoDados';
 
 export interface EstudoCarteira {
   estudo: Estudo;
@@ -35,6 +35,7 @@ export async function carregarCarteira(empresaId: string, parametrosDe: (projeto
   const comEstudo = new Set(estudos.map(e => e.projeto_id));
   const pxsUsados = pxs.filter(x => comEstudo.has(x.projeto_id));
   const mapas = await dadosDosMapas(pxsUsados, revs, id => parametrosDe(id));
+  const escalacao = await escalacaoSeNominal(estudos, pxsUsados, revs, id => parametrosDe(id));
   // maturidade por projeto: preço firme ÷ total, somando os Mapas
   const matProj = new Map<string, { firme: number; total: number }>();
   for (const x of pxsUsados) {
@@ -58,7 +59,7 @@ export async function carregarCarteira(empresaId: string, parametrosDe: (projeto
     const tot = Object.fromEntries(pxsUsados.map(x => [x.id, mapas[x.id]?.total ?? 0]));
     const crono = cronos[e.projeto_id] ?? null;
     const [linhas, orc] = await Promise.all([listarLinhasEstudo(e.id), linhasDosOrcamentos(e)]);
-    const entrada = entradaDoEstudo(e, linhas, tot, par, orc, crono);
+    const entrada = entradaDoEstudo(e, linhas, tot, par, orc, crono, escalacao);
     const r = calcularEstudo(entrada);
     const ef = comCronograma(e, crono);
     // CapEx por ano-calendário: exato quando vinculado (atividade a atividade, na escala do CapEx do estudo); senão, proporcional aos dias

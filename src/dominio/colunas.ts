@@ -48,7 +48,8 @@ export const COLUNAS: Coluna[] = [
   { k: 'dbase', h: 'Data-base do preço', g: 'Escalation', t: 'in', w: 140 },
   { k: 'dgasto', h: 'Data do gasto', g: 'Escalation', t: 'in', w: 140 },
   { k: 'escv', h: 'Escalation (R$)', g: 'Escalation', t: 'calc', f: 'total geral × ((1 + taxa)^anos − 1), anos entre a data-base e a data do gasto' },
-  { k: 'totesc', h: 'Total com escalation (R$)', g: 'Escalation', t: 'calc', f: 'total geral + escalation' },
+  { k: 'camv', h: 'Efeito cambial (R$)', g: 'Escalation', t: 'calc', f: 'total geral × fator do escalation × (câmbio previsto no ano do gasto ÷ câmbio atual − 1); só moeda com câmbio por ano' },
+  { k: 'totesc', h: 'Total com escalation (R$)', g: 'Escalation', t: 'calc', f: 'total geral + escalation + efeito cambial' },
 ];
 
 export const coluna = (k: string) => COLUNAS.find(c => c.k === k);

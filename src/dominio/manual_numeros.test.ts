@@ -118,16 +118,16 @@ describe('manual — capítulo 6 (biblioteca e importação da PQ)', () => {
 });
 
 describe('manual — capítulo 7 (criar um Mapa de Preços)', () => {
-  it('Mapa Padrão: 34 colunas = Nº + 23 de entrada + 10 calculadas; 6 são obrigatórias', () => {
-    expect(COLUNAS).toHaveLength(34);
+  it('Mapa Padrão: 35 colunas = Nº + 23 de entrada + 11 calculadas; 6 são obrigatórias', () => {
+    expect(COLUNAS).toHaveLength(35);
     expect(COLUNAS.filter(c => c.t === 'seq')).toHaveLength(1);
     expect(COLUNAS.filter(c => c.t === 'in')).toHaveLength(23);
-    expect(COLUNAS.filter(c => c.t === 'calc')).toHaveLength(10);
+    expect(COLUNAS.filter(c => c.t === 'calc')).toHaveLength(11);
     expect(OBRIGATORIAS).toEqual(['seq', 'desc', 'qtd', 'preco', 'ger', 'chk']);
   });
 
   it('colunas calculadas do Mapa (não se digita): frete (R$), BDI (R$), base, tributos, parcial, geral e Check', () => {
-    expect(COLUNAS.filter(c => c.t === 'calc').map(c => c.k)).toEqual(['fnacv', 'fintv', 'bdiv', 'base', 'trib', 'parc', 'ger', 'chk', 'escv', 'totesc']);
+    expect(COLUNAS.filter(c => c.t === 'calc').map(c => c.k)).toEqual(['fnacv', 'fintv', 'bdiv', 'base', 'trib', 'parc', 'ger', 'chk', 'escv', 'camv', 'totesc']);
   });
 });
 

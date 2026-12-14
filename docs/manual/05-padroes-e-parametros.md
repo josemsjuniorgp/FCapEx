@@ -60,6 +60,8 @@ O câmbio é o **valor de 1 unidade da moeda em reais** (R$). Toda nova empresa 
 
 **Excluir:** o botão **Excluir** da linha (menos o **BRL**) retira a moeda.
 
+**Câmbio previsto por ano.** Abaixo de cada moeda estrangeira, a seção **Câmbio previsto por ano** aceita a projeção do câmbio, **uma linha por ano**: `2027  5,90` (separador: espaço, tab ou `;`; vírgula ou ponto decimal; dá para colar de uma planilha). O sistema avisa as linhas que não entendeu (ano fora de 1990–2100, valor zero ou ano repetido) e só grava quando todas estão corretas. Com a projeção, as linhas do Mapa nessa moeda ganham o **Efeito cambial**, mostrado à parte do escalation ([capítulo 9, seção 7](09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto)). **Regra dos anos:** o ano da data do gasto usa o câmbio do próprio ano; ano sem previsão usa o do **último ano anterior** que tem; antes do primeiro ano previsto vale o câmbio atual (sem efeito). A projeção é copiada com a moeda e entra no congelamento da revisão.
+
 ---
 
 ## 4. Tributos
@@ -204,6 +206,8 @@ Na grade do Mapa, a coluna **CPU** (bloco **Cotação**) traz a lista das CPUs d
 
 O preço fica **gravado na linha**. Se você mudar a CPU depois, a linha **não muda sozinha**: aparece um aviso **⚠** na célula da CPU e, na barra de ferramentas, o botão **Atualizar preços das CPUs** (com o número de linhas desatualizadas). Ao clicar, o sistema mostra o preço **de → para** de cada linha e só atualiza depois da sua confirmação; dá para **Desfazer**. Revisões já **emitidas** nunca mudam.
 
+**Escalation por insumo.** Na tabela de insumos da CPU, a coluna **Escalation** deixa escolher, para cada insumo, uma taxa de escalation (*Equipamentos 10%* para o cimento, *Mão de obra 4%* para o pedreiro…) ou manter **da linha**. Numa linha do Mapa ligada à CPU, o escalation é a **média ponderada** dos reajustes dos insumos, pelo custo de cada um na CPU; o insumo **da linha** usa a taxa escolhida na linha (e fica sem escalation se a linha também não tem taxa: a célula mostra **por insumo (CPU)**). Ao copiar CPUs entre projetos, a taxa do insumo vira a taxa de **mesmo nome** no destino. A foto da revisão guarda as CPUs usadas, então a Rev emitida segue calculando igual.
+
 > **Quem altera as CPUs:** nos **Padrões da empresa**, só o **Administrador**; no projeto, quem edita o projeto (como nos fretes e no BDI). Projetos novos recebem **uma cópia** das CPUs dos Padrões.
 
 ---
@@ -220,6 +224,10 @@ Os preços de uma cotação valem **na data em que foram dados**. Se o gasto só
 2. Dê um **nome** (ex.: *Obras civis*, *Equipamentos importados*) e a **taxa em % ao ano**. A **observação** é opcional: use-a para anotar a fonte (INCC, IPCA, premissa do projeto…).
 3. O cartão mostra um **exemplo** (R$ 100.000,00 hoje viram quanto em 2 anos) para você conferir a taxa. A taxa precisa estar entre **−50% e 499% ao ano** (negativa significa queda de preço).
 4. Clique em **Criar taxa**. Dá para **Duplicar** e **Excluir** (as linhas que a usavam ficam **sem escalation**; revisões emitidas não mudam).
+
+**Taxa diferente por ano.** Na seção **Taxa diferente por ano** do cartão, **+ Ano** acrescenta um ano e a taxa dele (ex.: 6% em 2027 e 4% em 2028). Anos que **não** estão na lista usam a **taxa ao ano** do cartão; um gasto que atravessa a virada do ano usa a taxa de cada ano, dia a dia.
+
+**Índice mensal (INCC, IPCA, IGP-M…).** Na seção **Índice mensal**, cole a variação de cada mês, uma por linha: `2026-03  0,45` ou `03/2026  0,45%`. Com a série, o escalation segue o índice **mês a mês**: o fator é o produto das variações dos meses **depois** do mês da data-base até o mês do gasto (o dia não conta). Mês sem dado na série usa a taxa do ano em base mensal. Máximo de 600 meses e variação mensal entre −50% e +50%. O nome da taxa na lista mostra o tipo: *(5,00% a.a.)*, *(taxa por ano)* ou *(índice mensal)*.
 
 Cada categoria de custo tem a sua taxa, e **você escolhe a taxa linha a linha**, na coluna **Taxa de escalation**. Nada é ligado automaticamente. Projetos novos recebem **uma cópia** das taxas dos Padrões.
 

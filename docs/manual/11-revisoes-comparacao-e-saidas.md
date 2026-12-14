@@ -48,7 +48,7 @@ A lista de revisões fica no painel **Dados do Mapa**, com data, hora e o total 
 | As **composições de BDI** usadas |
 | O **câmbio** das moedas |
 | As **alíquotas dos tributos** e os **valores dos fretes** |
-| As **taxas de escalation** e as **datas padrão do Mapa** (base e gasto) |
+| As **taxas de escalation** (inclusive por ano e índice mensal), o **câmbio previsto por ano**, as **CPUs usadas** (com a taxa de cada insumo) e as **datas padrão do Mapa** (base e gasto) |
 
 Na prática: depois de emitir a Rev 0, você pode alterar o dólar de R$ 5,20 para R$ 5,50 sem mexer nela. Ao abrir a Rev 0, ela continua mostrando o britador a R$ 4.420.000,00 e o total de R$ 8.193.162,87. O Mapa em edição (Rev 1) passa a usar o dólar novo. A faixa da revisão emitida informa *"Câmbio, tributos e fretes congelados na emissão"*, com o dólar usado.
 

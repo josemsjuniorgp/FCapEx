@@ -119,7 +119,7 @@ Logo que você preenche as premissas, o topo do estudo já se atualiza com sete 
 
 - **O horizonte é obra + operação.** Mais anos de operação aumentam o VPL, mas com peso decrescente: um ano daqui a 20 anos vale pouco a 10% ao ano.
 - **A rampa pesa.** Sem a rampa de 70% e 90%, o mesmo projeto parece melhor do que é. Se a planta realmente sai a 100% no primeiro ano, deixe vazio; se não, ponha a rampa.
-- **Taxa real, preço real.** Não misture: se você usar uma taxa **nominal** (com inflação), os preços e custos teriam de ser nominais também.
+- **Taxa real, preço real.** Não misture: se você usar uma taxa **nominal** (com inflação), os preços e custos teriam de ser nominais também. Por isso o CapEx dos Mapas é **real** por padrão. Se escolher o CapEx **nominal** ([capítulo 16, seção 2.1](16-capex-receitas-e-opex-do-estudo.md#21-escolher-os-mapas-de-preços)), que inclui o escalation e o câmbio previstos, use também uma taxa de desconto nominal (e lembre que o reajuste das linhas de OpEx e receita é só o que você informou nelas).
 - **IR 0 é um estudo "antes dos impostos".** Útil para comparar tecnologias; não serve para a decisão final.
 - **Nome da alternativa.** Será usado na Carteira. Evite *"Estudo 1"* e *"Novo estudo"*.
 - **Um estudo, uma alternativa.** Não misture duas ideias num estudo só: crie outro estudo e compare.

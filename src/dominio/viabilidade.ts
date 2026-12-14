@@ -80,6 +80,11 @@ export interface CapexEstudo {
   paradas?: ParadaRecorrente[];  // paradas de manutenção recorrentes
   vinculoCronograma?: boolean; // anos de obra, ano 1 e desembolso vêm do Cronograma do projeto
   semTransicao?: boolean;      // vinculado, mas sem ano de transição: a operação só começa no 1º ano inteiro depois da obra
+  /**
+   * Regime do CapEx dos Mapas. 'real' (padrão): Total geral, a preços da data-base de cada preço. 'nominal': soma também o escalation e o efeito
+   * cambial de cada linha, no ano da data do gasto (a taxa de desconto do estudo deve ser nominal). O reajuste do OpEx segue o das linhas.
+   */
+  regime?: 'real' | 'nominal';
 }
 
 /** Orçamentos de OpEx do projeto que o estudo usa (o OpEx próprio do estudo fica em estudo_linhas). */
@@ -153,6 +158,7 @@ export function normalizarCapex(c: Partial<CapexEstudo> | null | undefined): Cap
     desembolso: Array.isArray(q.desembolso) ? q.desembolso.map(x => num(x, 0)) : CAPEX_PADRAO.desembolso,
     vinculoCronograma: q.vinculoCronograma === true,
     semTransicao: q.semTransicao === true,
+    regime: q.regime === 'nominal' ? 'nominal' as const : 'real' as const,
     reinvestimentos: Array.isArray(q.reinvestimentos)
       ? q.reinvestimentos.map(r => ({ ano: Math.round(num(r?.ano, 1)), descricao: String(r?.descricao ?? ''), valor: num(r?.valor, 0) })) : [],
     paradas: Array.isArray(q.paradas) ? q.paradas.filter(x => x && typeof x === 'object').map((x, i) => ({
@@ -194,7 +200,8 @@ export interface ResultadoEstudo {
   tir: number | null;
   payback: number | null;            // ano do projeto em que o acumulado fica ≥ 0
   paybackDescontado: number | null;
-  capexTotal: number;                 // CapEx inicial (Mapas + adicional), já com o ajuste do cenário
+  capexTotal: number;                 // CapEx inicial (Mapas + adicional + escalation, no regime nominal), já com o ajuste do cenário
+  escalacaoCapex: number;             // parte do CapEx que é escalation e efeito cambial dos Mapas (0 no regime real), com o ajuste do cenário
   vpCapex: number;                    // valor presente do CapEx inicial (sem reinvestimentos), à taxa do estudo
   reinvestimentos: number;
   opexAnoCheio: number;               // OpEx de um ano com produção plena
@@ -212,6 +219,8 @@ export interface EntradaEstudo {
   linhas: LinhaEstudo[];
   cambio: Record<string, number | null>;
   fracaoTransicao?: number;           // 0 < f < 1: o ano `anosObra` já opera essa fração do ano (partida no meio do ano)
+  /** regime nominal: escalation + efeito cambial dos Mapas (R$) em cada ano do projeto (posição t − 1); ausente = regime real */
+  escalacaoPorAno?: number[];
 }
 
 export interface Sensibilidade { preco?: number; volume?: number; capex?: number; opexFixo?: number; opexVariavel?: number; taxa?: number }
@@ -281,7 +290,10 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
   const taxa = p.taxa + (s.taxa ?? 0);
   const fPreco = 1 + (s.preco ?? 0), fVol = 1 + (s.volume ?? 0), fCapex = 1 + (s.capex ?? 0);
   const fOpFixo = 1 + (s.opexFixo ?? 0), fOpVar = 1 + (s.opexVariavel ?? 0);
-  const capexTotal = (e.capexMapas + e.capex.adicional) * fCapex;
+  const escAno = e.escalacaoPorAno ?? [];
+  const escalacaoCapex = escAno.reduce((a, b) => a + b, 0) * fCapex;
+  const capexBase = (e.capexMapas + e.capex.adicional) * fCapex;
+  const capexTotal = capexBase + escalacaoCapex;
   // desembolso: frações normalizadas nos anos de obra (sem obra → tudo no ano 1)
   const fr = p.anosObra > 0 ? Array.from({ length: p.anosObra }, (_, i) => Math.max(0, e.capex.desembolso[i] ?? 0)) : [1];
   const somaFr = fr.reduce((a, b) => a + b, 0) || 1;
@@ -315,7 +327,7 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     const paradaDespesa = (paradaDespAno.get(t) ?? 0) * fOpFixo;
     opex += paradaDespesa;
     if (e.tipo === 'economia') receita = 0; else economia = 0;
-    const capexIni = t <= fr.length ? capexTotal * fr[t - 1] / somaFr : 0;
+    const capexIni = (t <= fr.length ? capexBase * fr[t - 1] / somaFr : 0) + (escAno[t - 1] ?? 0) * fCapex;
     vpCapex += capexIni / Math.pow(1 + taxa, t);
     const capexAno = capexIni + reinv.filter(r => r.ano === t).reduce((a, r) => a + r.valor, 0);
     const paradaCapex = (paradaCapexAno.get(t) ?? 0) * fCapex;
@@ -359,6 +371,7 @@ export function calcularEstudo(e: EntradaEstudo, s: Sensibilidade = {}): Resulta
     payback: recupera(anos, x => x.acumulado),
     paybackDescontado: recupera(anos, x => x.acumuladoDescontado),
     capexTotal,
+    escalacaoCapex,
     vpCapex,
     reinvestimentos: reinv.reduce((a, r) => a + r.valor, 0),
     opexAnoCheio: (primeiroPleno?.opex ?? 0) - (primeiroPleno?.paradaDespesa ?? 0),
@@ -403,5 +416,8 @@ export function capexIniPorAno(e: EntradaEstudo): number[] {
   const p = e.premissas, total = e.capexMapas + e.capex.adicional;
   const fr = p.anosObra > 0 ? Array.from({ length: p.anosObra }, (_, i) => Math.max(0, e.capex.desembolso[i] ?? 0)) : [1];
   const soma = fr.reduce((a, b) => a + b, 0) || 1;
-  return fr.map(f => total * f / soma);
+  const porAno = fr.map(f => total * f / soma);
+  // regime nominal: o escalation entra no ano do gasto (pode cair depois da obra)
+  (e.escalacaoPorAno ?? []).forEach((v, i) => { if (v) { while (porAno.length <= i) porAno.push(0); porAno[i] += v; } });
+  return porAno;
 }

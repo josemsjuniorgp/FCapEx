@@ -15,7 +15,7 @@ import { calcularCronograma, emMeses } from '../dominio/cronograma';
 import { calcularEstudo, normalizarCapex, opexAnualBase } from '../dominio/viabilidade';
 import { PaginaBdi } from './Bdi';
 import { CopiarDeProjeto } from './CopiarDeProjeto';
-import { entradaCompleta, resumoDoCronograma, totaisDosMapas } from './estudoDados';
+import { entradaCompleta, escalacaoSeNominal, resumoDoCronograma, totaisDosMapas } from './estudoDados';
 import { PaginaMaturidade } from './Maturidade';
 import { NovaPx } from './NovaPx';
 import { AbaCronograma } from './Cronograma';
@@ -86,7 +86,8 @@ export function ProjetoEspaco() {
       if (estudos.length) {
         const tot = await totaisDosMapas(meus, revs, parametrosDe);
         const crono = projeto && estudos.some(e => normalizarCapex(e.capex).vinculoCronograma) ? await resumoDoCronograma(projeto, meus, revs, parametrosDe) : null;
-        const rs = await Promise.all(estudos.map(async e => calcularEstudo(await entradaCompleta(e, tot, par, crono))));
+        const escal = await escalacaoSeNominal(estudos, meus, revs, parametrosDe);
+        const rs = await Promise.all(estudos.map(async e => calcularEstudo(await entradaCompleta(e, tot, par, crono, escal))));
         const melhor = rs.sort((a, b) => b.vpl - a.vpl)[0];
         if (vivo) setVplMelhor({ vpl: melhor.vpl, tir: melhor.tir });
       } else if (vivo) setVplMelhor(null);

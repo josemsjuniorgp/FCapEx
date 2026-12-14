@@ -25,7 +25,8 @@ O sistema calcula, **nesta ordem** ([capítulo 9](09-do-preco-ao-total-geral.md)
 | 6 | **Tributos** | Total parcial − Base; cada tributo = Total parcial × sua alíquota |
 | 7 | **Total geral** | Total parcial × (1 + Provisão eng.) |
 | 8 | **Escalation (R$)** (à parte do custo-base) | Total geral × ((1 + taxa ao ano)^anos − 1), com anos = dias entre a Data-base do preço e a Data do gasto ÷ 365,25 (gasto antes da data-base = 0 ano) |
-| 9 | **Total com escalation (R$)** | Total geral + Escalation |
+| 9 | **Efeito cambial (R$)** (à parte; só moeda com câmbio por ano) | Total geral × fator do escalation × (câmbio previsto no ano do gasto ÷ câmbio atual − 1) |
+| 10 | **Total com escalation (R$)** | Total geral + Escalation + Efeito cambial |
 
 **Condições do cálculo.** A linha só calcula se tiver **quantidade, preço, moeda, tipo e natureza**, se a moeda (e a do frete por valor) tiver **câmbio**, e se a soma das alíquotas ligadas for **menor que 100%**. Senão, o Check mostra **Incompleto** ou **Erro**, e a linha fica de fora dos totais ([capítulo 8](08-a-grade-de-trabalho.md)).
 

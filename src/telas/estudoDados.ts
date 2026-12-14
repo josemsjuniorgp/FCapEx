@@ -1,6 +1,8 @@
 /** Dados de apoio dos estudos: total geral dos Mapas de Preços (revisão em edição) e entrada do cálculo. */
-import { listarCronograma, listarItens, listarLinhasEstudo, listarLinhasOpex, type Estudo, type Projeto, type Px, type Revisao } from '../dados/api';
+import { lerDatasDoMapa, listarCronograma, listarItens, listarLinhasEstudo, listarLinhasOpex, type Estudo, type Projeto, type Px, type Revisao } from '../dados/api';
 import { calcular, totais } from '../dominio/calculo';
+import { escalationDaLinha } from '../dominio/escalation';
+import { datasDaRevisao } from '../dominio/revisoes';
 import { calcularMaturidade, type Maturidade } from '../dominio/maturidade';
 import { resumoParaEstudo, type AreasDosMapas, type ResumoCrono } from '../dominio/cronograma';
 import type { Parametros } from '../dominio/tipos';
@@ -68,12 +70,54 @@ export async function resumoDoCronograma(projeto: Projeto, pxs: Px[], revs: Revi
   return resumoParaEstudo(itens, deps, areas, projeto.data_partida);
 }
 
+/** Escalation + efeito cambial (R$) de cada Mapa, por ano-calendário do gasto: mapaId → ano → valor. Só o regime nominal do CapEx usa. */
+export type EscalacaoMapas = Record<string, Record<number, number>>;
+
+/**
+ * Soma, por ano-calendário da data do gasto, o escalation e o efeito cambial das linhas de cada Mapa (revisão em edição, ou a última
+ * emitida, com as datas da emissão). Mapa sem data do gasto nas linhas não tem escalation.
+ */
+export async function escalacaoDosMapas(pxs: Px[], revs: Revisao[], parametrosDe: (projetoId: string) => { p: Parametros } | null): Promise<EscalacaoMapas> {
+  const pares = await Promise.all(pxs.map(async x => {
+    const dele = revs.filter(r => r.px_id === x.id);
+    const rev = dele.find(r => !r.emitida_em) ?? dele.sort((a, b) => b.numero - a.numero)[0];
+    const p = parametrosDe(x.projeto_id)?.p;
+    const porAno: Record<number, number> = {};
+    if (rev && p) {
+      const cols = new Set(x.colunas), datas = datasDaRevisao(await lerDatasDoMapa(x.id), rev.emitida_em ? rev.parametros_congelados : null);
+      for (const it of await listarItens(rev.id)) {
+        const r = calcular(it, p, cols, datas);
+        const v = (r.escv ?? 0) + (r.camv ?? 0);
+        const gasto = escalationDaLinha(it, p.escalations ?? [], datas, { cpus: p.cpus, cambio: p.cambio }).gasto;
+        if (v && gasto) { const ano = Number(gasto.slice(0, 4)); porAno[ano] = (porAno[ano] ?? 0) + v; }
+      }
+    }
+    return [x.id, porAno] as const;
+  }));
+  return Object.fromEntries(pares);
+}
+
+/** Lê o escalation dos Mapas só se algum dos estudos usa o regime nominal do CapEx (senão devolve vazio, sem ler os itens). */
+export async function escalacaoSeNominal(estudos: Pick<Estudo, 'capex'>[], pxs: Px[], revs: Revisao[], parametrosDe: (projetoId: string) => { p: Parametros } | null): Promise<EscalacaoMapas> {
+  const usados = new Set(estudos.flatMap(e => { const c = normalizarCapex(e.capex); return c.regime === 'nominal' ? c.mapas : []; }));
+  return usados.size ? escalacaoDosMapas(pxs.filter(x => usados.has(x.id)), revs, parametrosDe) : {};
+}
+
 /** `linhasOrcamentos`: linhas dos orçamentos de OpEx do projeto que o estudo usa (somam-se ao OpEx próprio do estudo). */
-export function entradaDoEstudo(e: Estudo, linhas: LinhaEstudo[], totaisMapas: Record<string, number>, p: Parametros, linhasOrcamentos: LinhaEstudo[] = [], crono: ResumoCrono | null = null): EntradaEstudo {
+export function entradaDoEstudo(e: Estudo, linhas: LinhaEstudo[], totaisMapas: Record<string, number>, p: Parametros, linhasOrcamentos: LinhaEstudo[] = [], crono: ResumoCrono | null = null, escalacao: EscalacaoMapas = {}): EntradaEstudo {
   const { premissas, capex, fracaoTransicao } = comCronograma(e, crono);
+  let escalacaoPorAno: number[] | undefined;
+  if (capex.regime === 'nominal') {
+    // cada valor cai no ano do projeto da data do gasto (antes do ano 1 = ano 1; depois do horizonte = último ano)
+    const n = Math.max(1, premissas.anosObra + premissas.anosOperacao);
+    escalacaoPorAno = Array.from({ length: n }, () => 0);
+    for (const id of capex.mapas) for (const [ano, v] of Object.entries(escalacao[id] ?? {}))
+      escalacaoPorAno[Math.min(n, Math.max(1, Number(ano) - premissas.anoBase + 1)) - 1] += v;
+  }
   return {
     tipo: e.tipo, premissas, capex, linhas: [...linhasOrcamentos, ...linhas], cambio: p.cambio, fracaoTransicao,
     capexMapas: capex.mapas.reduce((s, id) => s + (totaisMapas[id] ?? 0), 0),
+    ...(escalacaoPorAno ? { escalacaoPorAno } : {}),
   };
 }
 
@@ -96,7 +140,7 @@ export function comCronograma(e: Estudo, crono: ResumoCrono | null) {
   };
 }
 
-export async function entradaCompleta(e: Estudo, totaisMapas: Record<string, number>, p: Parametros, crono: ResumoCrono | null = null) {
+export async function entradaCompleta(e: Estudo, totaisMapas: Record<string, number>, p: Parametros, crono: ResumoCrono | null = null, escalacao: EscalacaoMapas = {}) {
   const [linhas, orc] = await Promise.all([listarLinhasEstudo(e.id), linhasDosOrcamentos(e)]);
-  return entradaDoEstudo(e, linhas, totaisMapas, p, orc, crono);
+  return entradaDoEstudo(e, linhas, totaisMapas, p, orc, crono, escalacao);
 }

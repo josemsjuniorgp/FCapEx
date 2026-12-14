@@ -82,6 +82,8 @@ export interface Parametros {
   cpus?: Cpu[];
   /** taxas de escalation; ausente = nenhuma */
   escalations?: Escalation[];
+  /** câmbio projetado para R$ por moeda e ano ("USD" → {"2027": 5,9}); ausente = sem projeção (vale o câmbio atual) */
+  cambioPorAno?: Record<string, Record<string, number>>;
 }
 
 export type Check = 'OK' | 'INCOMPLETO' | 'ERRO' | 'TITULO';
@@ -100,7 +102,11 @@ export interface Resultado {
   fesc: number | null;
   /** escalation (R$) = total geral × (fator − 1); null = sem escalation */
   escv: number | null;
-  /** total com escalation (R$) = total geral + escalation (igual ao total geral quando não há escalation) */
+  /** fator cambial (câmbio projetado do ano do gasto ÷ câmbio atual); null = moeda sem projeção ou linha sem data do gasto */
+  fcamb: number | null;
+  /** efeito cambial (R$) = total geral × fator do escalation × (fator cambial − 1); null = sem efeito cambial */
+  camv: number | null;
+  /** total com escalation e efeito cambial (R$) = total geral + escalation + efeito cambial (igual ao total geral quando não há nenhum) */
   totesc: number | null;
   /** tributos ligados nesta linha (id → ligado) */
   ligados: Record<string, boolean>;

@@ -7,7 +7,7 @@ import { GraficoFluxo, GraficoTornado } from '../app/graficos';
 import {
   atualizarEstudo, atualizarLinhaEstudo, excluirEstudo, excluirLinhasEstudo, inserirLinhasEstudo, lerEstudo, listarClientes,
   listarEstudos, listarLinhasEstudo, listarLinhasOpex, listarOrcamentosOpex, listarProjetos, listarPxs, revisoesDaEmpresa,
-  type Cliente, type Estudo as EstudoDb, type OrcamentoOpex, type Projeto, type Px,
+  type Cliente, type Estudo as EstudoDb, type OrcamentoOpex, type Projeto, type Px, type Revisao,
 } from '../dados/api';
 import { parseNum } from '../dominio/normalizacao';
 import {
@@ -19,7 +19,7 @@ import { QuadroCusto } from './QuadroCusto';
 import { IncentivoPremissas, IncentivoResultados } from './IncentivoIR';
 import { Reinvestimentos } from './Reinvestimentos';
 import { ParadasResultados, type ParadasComparacao } from './ParadasResultados';
-import { comCronograma, entradaCompleta, entradaDoEstudo, resumoDoCronograma, totaisDosMapas } from './estudoDados';
+import { comCronograma, entradaCompleta, entradaDoEstudo, escalacaoSeNominal, resumoDoCronograma, totaisDosMapas, type EscalacaoMapas } from './estudoDados';
 import { capexPorAnoCalendario, dataBrCompleta, somarDias, type ResumoCrono } from '../dominio/cronograma';
 
 type Aba = 'premissas' | 'capex' | 'opex' | 'receitas' | 'resultados' | 'risco' | 'relatorio';
@@ -46,6 +46,8 @@ export function Estudo() {
   const [orcs, setOrcs] = useState<OrcamentoOpex[]>([]);
   const [linhasOrc, setLinhasOrc] = useState<Record<string, LinhaEstudo[]>>({});
   const [totaisMapas, setTotaisMapas] = useState<Record<string, number>>({});
+  const [revs, setRevs] = useState<Revisao[]>([]);
+  const [escalacao, setEscalacao] = useState<EscalacaoMapas>({});
   const [outros, setOutros] = useState<EstudoDb[]>([]);
   const [aba, setAba] = useState<Aba>('resultados');
   const [erro, setErro] = useState<string | null>(null);
@@ -64,10 +66,21 @@ export function Estudo() {
       setCrono(p && normalizarCapex(e.capex).vinculoCronograma ? await resumoDoCronograma(p, doProjeto, revs, parametrosDe) : null);
       setOrcs(orcsProj); setLinhasOrc(await listarLinhasOpex(orcsProj.map(o => o.id)));
       setMapas(doProjeto); setOutros(est.filter(x => x.projeto_id === e.projeto_id && x.id !== e.id));
-      setTotaisMapas(await totaisDosMapas(doProjeto, revs, parametrosDe));
+      setTotaisMapas(await totaisDosMapas(doProjeto, revs, parametrosDe)); setRevs(revs);
     } catch (x) { setErro(x instanceof Error ? x.message : String(x)); }
   }, [id, empresa, parametrosDe]);
   useEffect(() => { carregar(); }, [carregar]);
+  // regime nominal do CapEx (do estudo ou dos outros do projeto, na comparação): lê o escalation dos Mapas; no regime real nem lê os itens
+  const regimeNominal = estudo ? normalizarCapex(estudo.capex).regime === 'nominal' : false;
+  const outrosNominais = outros.some(o => normalizarCapex(o.capex).regime === 'nominal');
+  const precisaEscalacao = !!estudo && (regimeNominal || outrosNominais);
+  useEffect(() => {
+    if (!estudo || !precisaEscalacao) return;
+    let vivo = true;
+    escalacaoSeNominal([estudo, ...outros], mapas, revs, parametrosDe).then(x => { if (vivo) setEscalacao(x); }).catch(() => { if (vivo) setEscalacao({}); });
+    return () => { vivo = false; };
+  }, [estudo, precisaEscalacao, outros, mapas, revs, parametrosDe]);
+  const escalacaoEfetiva = useMemo<EscalacaoMapas>(() => (precisaEscalacao ? escalacao : {}), [precisaEscalacao, escalacao]);
 
   // premissas e CapEx gravados no estudo; os "efetivos" trocam anos de obra, ano 1 e desembolso pelos do cronograma quando vinculado
   const premissasBase = useMemo(() => normalizarPremissas(estudo?.premissas), [estudo]);
@@ -78,7 +91,7 @@ export function Estudo() {
   const vinculado = !!efetivo?.vinculado;
   const opexSel = useMemo(() => normalizarOpex(estudo?.opex).orcamentos.filter(id => orcs.some(o => o.id === id)), [estudo, orcs]);
   const linhasOrcSel = useMemo(() => opexSel.flatMap(id => linhasOrc[id] ?? []), [opexSel, linhasOrc]);
-  const entrada = useMemo(() => (estudo && parametros ? entradaDoEstudo(estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono) : null), [estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono]);
+  const entrada = useMemo(() => (estudo && parametros ? entradaDoEstudo(estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono, escalacaoEfetiva) : null), [estudo, linhas, totaisMapas, parametros, linhasOrcSel, crono, escalacaoEfetiva]);
   const r = useMemo(() => (entrada ? calcularEstudo(entrada) : null), [entrada]);
   // CapEx por ano-calendário: exato (atividade a atividade) quando vinculado ao cronograma; senão, proporcional aos dias a partir da partida
   const calendario = useMemo(() => {
@@ -246,7 +259,7 @@ export function Estudo() {
           quadro={<QuadroCusto paradaDespesaAnual={r.anos.reduce((s, a) => s + a.paradaDespesa, 0) / Math.max(1, premissas.anosOperacao)} linhas={[...linhas.filter(l => l.secao === 'opex'), ...linhasOrcSel]} cambio={parametros.cambio} producao={premissas.producaoRef ?? 0}
             unidade={premissas.unidadeProducao ?? 't'} editavel={editavel} onProducao={(producaoRef, unidadeProducao) => salvarPremissas({ producaoRef, unidadeProducao })} />} />}
         {aba === 'risco' && (
-          <AbaRisco base={r} entrada={entrada} p={premissas} editavel={editavel} nome={estudo.nome} outros={outros} totaisMapas={totaisMapas} crono={crono}
+          <AbaRisco base={r} entrada={entrada} p={premissas} editavel={editavel} nome={estudo.nome} outros={outros} totaisMapas={totaisMapas} crono={crono} escalacao={escalacaoEfetiva}
             onCenarios={c => salvarPremissas({ cenarios: c })} />
         )}
         {aba === 'relatorio' && (
@@ -383,7 +396,17 @@ function AbaCapex({ c, p, vinculado, onDesvincular, mapas, totais, r, editavel, 
             <input className="in" value={desc} disabled={!editavel} placeholder="ex.: contingência, licenças, terreno"
               onChange={e => setDesc(e.target.value)} onBlur={() => { if (desc !== c.adicionalDescricao) onCapex({ adicionalDescricao: desc }); }} /></label>
         </div>
-        <div className="estudo-total-capex">CapEx total: <b>{brl(r.capexTotal)}</b></div>
+        <div className="estudo-campos" style={{ marginTop: 10 }}>
+          <label className="fld" style={{ flex: 2 }}>Custo do CapEx dos Mapas
+            <select className="in" aria-label="Regime do CapEx" value={c.regime === 'nominal' ? 'nominal' : 'real'} disabled={!editavel} onChange={e => onCapex({ regime: e.target.value === 'nominal' ? 'nominal' : 'real' })}>
+              <option value="real">Real: Total geral, preços da data-base</option>
+              <option value="nominal">Nominal: com escalation e câmbio previstos até a data do gasto</option>
+            </select></label>
+        </div>
+        <p className="note">{c.regime === 'nominal'
+          ? 'No regime nominal, o escalation e o efeito cambial de cada linha dos Mapas entram no CapEx no ano da data do gasto (a depreciação, o desconto e o VPL já os incluem). Use uma taxa de desconto nominal.'
+          : 'No regime real o CapEx é o Total geral dos Mapas, sem reajuste de preços; a taxa de desconto do estudo é real.'}</p>
+        <div className="estudo-total-capex">CapEx total: <b>{brl(r.capexTotal)}</b>{c.regime === 'nominal' && <span className="note" data-testid="capex-escalacao"> · inclui escalation e câmbio de {brl(r.escalacaoCapex)}</span>}</div>
       </section>
       <section className="card estudo-bloco">
         <h2>Cronograma de desembolso</h2>
@@ -490,9 +513,9 @@ function AbaResultados({ r, p, tipo, torn, editavel, calendario, ligacao, onTran
   );
 }
 
-function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, crono, onCenarios }: {
+function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, crono, escalacao, onCenarios }: {
   base: ResultadoEstudo; entrada: ReturnType<typeof entradaDoEstudo>; p: Premissas; editavel: boolean; nome: string;
-  outros: EstudoDb[]; totaisMapas: Record<string, number>; crono: ResumoCrono | null; onCenarios: (c: Premissas['cenarios']) => void;
+  outros: EstudoDb[]; totaisMapas: Record<string, number>; crono: ResumoCrono | null; escalacao: EscalacaoMapas; onCenarios: (c: Premissas['cenarios']) => void;
 }) {
   const { parametrosDe } = useSessao();
   const pess = cenario(entrada, p.cenarios.pessimista), otim = cenario(entrada, p.cenarios.otimista);
@@ -500,9 +523,9 @@ function AbaRisco({ base, entrada, p, editavel, nome, outros, totaisMapas, crono
   useEffect(() => {
     Promise.all(outros.map(async e => {
       const p = parametrosDe(e.projeto_id)?.p;
-      return p ? { nome: e.nome, r: calcularEstudo(await entradaCompleta(e, totaisMapas, p, crono)) } : null;
+      return p ? { nome: e.nome, r: calcularEstudo(await entradaCompleta(e, totaisMapas, p, crono, escalacao)) } : null;
     })).then(l => setComp(l.filter((x): x is NonNullable<typeof x> => !!x))).catch(() => setComp([]));
-  }, [outros, totaisMapas, parametrosDe, crono]);
+  }, [outros, totaisMapas, parametrosDe, crono, escalacao]);
   const ajuste = (qual: 'pessimista' | 'otimista', k: keyof AjusteCenario, v: number) =>
     onCenarios({ ...p.cenarios, [qual]: { ...p.cenarios[qual], [k]: v } });
   const card = (rot: string, r: ResultadoEstudo, cls = '') => (

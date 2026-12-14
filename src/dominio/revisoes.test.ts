@@ -14,6 +14,15 @@ describe('consulta de revisões emitidas', () => {
     expect(parametrosDaRevisao(base, null)).toBe(base);
     expect(parametrosDaRevisao(base, [])).toBe(base);
   });
+  it('o câmbio por ano vem da foto da emissão: o que existe hoje não vale, e foto sem projeção não tem efeito cambial', () => {
+    const foto: FotoParametros = {
+      cambio: { USD: 5 }, moedas: [{ codigo: 'USD', nome: 'Dólar', simbolo: 'US$', cambio_brl: 5, cambio_por_ano: { '2028': 6 } }, { codigo: 'EUR', nome: 'Euro', simbolo: '€', cambio_brl: 6 }],
+      tributos: [], fretes: [], escalations: [], datas: { base: null, gasto: null },
+    };
+    const hoje = { ...base, cambioPorAno: { USD: { '2028': 9 }, EUR: { '2028': 9 } } } as unknown as Parametros;
+    expect(parametrosDaRevisao(hoje, null, foto).cambioPorAno).toEqual({ USD: { '2028': 6 } });
+    expect(parametrosDaRevisao(hoje, null, { ...foto, moedas: [] }).cambioPorAno).toEqual({});
+  });
   it('com a foto dos parâmetros, câmbio, tributos, fretes e escalation são os da emissão e o cadastro de hoje não interfere', () => {
     const foto: FotoParametros = {
       cambio: { USD: 4.8, BRL: 1 }, moedas: [{ codigo: 'USD', nome: 'Dólar', simbolo: 'US$', cambio_brl: 4.8 }],

@@ -5,16 +5,19 @@
  * ou as alíquotas tenham mudado depois. Revisões emitidas ANTES desta foto existir não a têm: são lidas com os valores de hoje,
  * e a tela avisa quando o total recalculado diverge do emitido.
  */
+import type { Cpu } from './cpu';
 import type { Bdi, Frete, Parametros, Tributo } from './tipos';
 import type { DatasPadrao, Escalation } from './escalation';
 
 /** Foto dos parâmetros do projeto no momento da emissão da revisão. */
 export interface FotoParametros {
   cambio: Record<string, number | null>;
-  moedas: { codigo: string; nome: string; simbolo: string; cambio_brl: number | null }[];
+  moedas: { codigo: string; nome: string; simbolo: string; cambio_brl: number | null; cambio_por_ano?: Record<string, number> }[];
   tributos: Tributo[];
   fretes: Frete[];
   escalations: Escalation[];
+  /** CPUs usadas pelos itens (insumos e taxa de cada um), para o escalation por insumo; ausente em revisões anteriores */
+  cpus?: Cpu[];
   datas: DatasPadrao;
 }
 
@@ -27,7 +30,9 @@ export function parametrosDaRevisao(p: Parametros, bdisCongelados?: Bdi[] | null
     ? { ...p, bdis: [...bdisCongelados, ...p.bdis.filter(b => !bdisCongelados.some(f => f.id === b.id))] }
     : p;
   if (!foto) return comBdis;
-  return { ...comBdis, cambio: foto.cambio, tributos: foto.tributos, fretes: foto.fretes, escalations: foto.escalations };
+  // câmbio por ano da emissão (sem projeção na foto = sem efeito cambial, mesmo que hoje exista)
+  const cambioPorAno = Object.fromEntries(foto.moedas.filter(m => m.cambio_por_ano && Object.keys(m.cambio_por_ano).length).map(m => [m.codigo, m.cambio_por_ano!]));
+  return { ...comBdis, cambio: foto.cambio, cambioPorAno, tributos: foto.tributos, fretes: foto.fretes, escalations: foto.escalations, ...(foto.cpus ? { cpus: foto.cpus } : {}) };
 }
 
 /** Moedas (para a exportação) com o câmbio da emissão, quando a revisão tem foto. */

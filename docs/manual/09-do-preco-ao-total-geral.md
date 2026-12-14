@@ -213,6 +213,14 @@ O **Total geral** é o custo **na data-base** do preço. Se o gasto acontece dep
 
 **Exemplo.** Uma linha de fornecimento nacional com valor líquido de R$ 1.000,00 e tributos de 9,25% tem Total geral de **R$ 1.101,93** (1.000 ÷ 0,9075). Com a taxa *Obras civis* de **5% ao ano**, data-base **01/01/2026** e gasto em **01/01/2030** (4 anos): fator = 1,05⁴ = 1,2155; **Escalation = R$ 237,47** e **Total com escalation = R$ 1.339,40**.
 
+**Taxa por ano e índice mensal.** Se a taxa tem **taxa por ano**, o período é dividido nos anos civis e cada pedaço usa a taxa do seu ano. Se tem **índice mensal**, o fator é o produto das variações mensais entre a data-base e o mês do gasto ([capítulo 5, seção 8](05-padroes-e-parametros.md#8-escalation-reajuste-de-preços-no-tempo)). Linha ligada a uma **CPU** com taxa por insumo usa a média ponderada dos fatores dos insumos.
+
+**Efeito cambial (R$).** Para linhas em **moeda estrangeira**, o Total geral usa o câmbio **de hoje**. Se a moeda tem **câmbio previsto por ano** ([capítulo 5, seção 3](05-padroes-e-parametros.md#3-moedas-e-câmbio)), a coluna **Efeito cambial (R$)** mostra quanto a variação do câmbio até o ano do gasto muda o valor, **separada** do escalation (que reajusta o preço na moeda original):
+
+> **Efeito cambial (R$) = Total geral × fator do escalation × (câmbio previsto no ano do gasto ÷ câmbio atual − 1)**  ·  **Total com escalation = Total geral + Escalation + Efeito cambial**
+
+Exemplo: £ 100 × 10 a R$ 7,00 (Total geral R$ 7.000,00 sem tributos), gasto em 2029 com câmbio previsto de R$ 8,40 e sem taxa de escalation: Efeito cambial = 7.000 × (8,40 ÷ 7,00 − 1) = **R$ 1.400,00**. Sem Data do gasto, ou em moeda sem projeção, ou em R$, não há efeito cambial. O indicador **Total com Escalation (R$)** passa a aparecer também quando só há efeito cambial.
+
 Linhas sem taxa, de título ou incompletas **não têm escalation** (a coluna *Total com escalation* repete o Total geral nas linhas completas). A taxa escolhida sem datas **não calcula** nada e a célula mostra **⚠**.
 
 ---

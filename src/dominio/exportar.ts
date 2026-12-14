@@ -50,7 +50,7 @@ const ROT_CHK = { OK: 'OK', INCOMPLETO: 'Incompleto', ERRO: 'Erro de classifica�
 
 const LARGURA: Record<string, number> = {
   seq: 6, pqdoc: 16, item: 11, area: 8, subarea: 9, ativo: 11, desc: 52, un: 7, qtd: 12, prov: 10, hh: 9,
-  pacote: 13, tipo: 17, orig: 13, moeda: 9, preco: 15, bdi: 22, bdiv: 15, base: 17, trib: 16, parc: 17, ger: 18, chk: 20, esc: 26, dbase: 13, dgasto: 13, escv: 16, totesc: 19,
+  pacote: 13, tipo: 17, orig: 13, moeda: 9, preco: 15, bdi: 22, bdiv: 15, base: 17, trib: 16, parc: 17, ger: 18, chk: 20, esc: 26, dbase: 13, dgasto: 13, escv: 16, camv: 16, totesc: 19,
 };
 
 function rotuloOpcao(k: 'tipo' | 'orig', v: string) {
@@ -232,7 +232,7 @@ function abaPx(
           cel.fill = fill(fundo);
           cel.alignment = { horizontal: 'center', vertical: 'middle' };
         } else {
-          const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'totesc'];
+          const v = r[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'camv' | 'totesc'];
           cel.value = v ?? ((c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv' || c.k === 'escv') && r.base !== null ? 0 : null);
           cel.numFmt = FMT_BRL;
           cel.fill = fill(par ? 'FFE7ECF0' : COR.calc);
@@ -245,7 +245,7 @@ function abaPx(
       else if (c.k === 'tipo' || c.k === 'orig') cel.value = v ? rotuloOpcao(c.k, String(v)) : null;
       else if (c.k === 'origem') cel.value = nomeOrigem(String(v ?? '')) || null;
       else if (c.k === 'esc') { const e = d.parametros.escalations?.find(x => x.id === v); cel.value = e ? `${e.nome} (${pctBr(e.taxa)} a.a.)` : null; }
-      else if (c.k === 'dbase' || c.k === 'dgasto') { const e = escalationDaLinha(it, d.parametros.escalations ?? [], d.datas); const dt = c.k === 'dbase' ? e.base : e.gasto; cel.value = dt ? dt.split('-').reverse().join('/') : null; cel.alignment = { horizontal: 'center' }; }
+      else if (c.k === 'dbase' || c.k === 'dgasto') { const e = escalationDaLinha(it, d.parametros.escalations ?? [], d.datas, { cpus: d.parametros.cpus, cambio: d.parametros.cambio }); const dt = c.k === 'dbase' ? e.base : e.gasto; cel.value = dt ? dt.split('-').reverse().join('/') : null; cel.alignment = { horizontal: 'center' }; }
       else if (c.k === 'cpu') cel.value = d.parametros.cpus?.find(x => x.id === v)?.nome ?? null;
       else if (c.k === 'bdi') { const b = bdiDe(d.parametros, it.bdi); cel.value = b ? `${b.nome} (${pctBr(bdiFinal(b))})` : '-'; }
       else if (c.k === 'fnac' || c.k === 'fint') { const f = d.parametros.fretes.find(x => x.id === v); cel.value = f ? `${f.nome}${f.local ? ` · ${f.local}` : ''}` : null; }
@@ -267,7 +267,7 @@ function abaPx(
   // --- linha de total
   const ultimaItem = linha - 1;
   const rt = ws.getRow(linha);
-  const somas: Record<string, number> = { bdiv: 0, fnacv: 0, fintv: 0, base: 0, trib: 0, parc: 0, ger: 0, escv: 0, totesc: 0 };
+  const somas: Record<string, number> = { bdiv: 0, fnacv: 0, fintv: 0, base: 0, trib: 0, parc: 0, ger: 0, escv: 0, camv: 0, totesc: 0 };
   for (const it of d.itens) for (const k of Object.keys(somas)) somas[k] += res.get(it.id)?.[k as 'base'] || 0;
   for (const c of colunas) { const id = idDoTributo(c.k); if (id) somas[c.k] = tot.porTributo[id] || 0; }
   colunas.forEach((c, i) => {
@@ -309,7 +309,7 @@ function abaResumo(
   tot: ReturnType<typeof totais>, quando: string, revTxt: string,
 ) {
   const ws = wb.addWorksheet('Resumo', { views: [{ showGridLines: false }] });
-  [12, 52, 10, 20, 20, 10].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  [12, 52, 10, 20, 20, 16, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   const t = ws.getCell('A1'); t.value = 'RESUMO DO MAPA';
   t.font = { name: FONTE, size: 16, bold: true, color: { argb: COR.tinta } };
   const s = ws.getCell('A2'); s.value = `${d.px.codigo} · ${d.px.nome} · ${revTxt} · exportado em ${quando}`;
@@ -392,13 +392,39 @@ function abaResumo(
   }
   agrupar(i => i.moeda || padrao('moeda', 'BRL'), k => d.moedas.find(m => m.codigo === k)?.nome ?? 'sem cadastro', 'Por moeda', 'Moeda');
 
+  if (tot.escv !== 0 || tot.camv !== 0) {
+    // quadro: custo-base + contingência + escalation (e câmbio), no total e por pacote e por Área
+    const contingencia = tot.ger - tot.parc;
+    tabela('Quadro de custo: custo-base + contingência + escalation', ['', 'Componente', '', 'Valor (R$)', '% do custo-base'], [
+      ['', 'Custo-base (total parcial: líquido, BDI, fretes e tributos)', null, tot.parc, 1],
+      ['', 'Contingência (provisão de engenharia)', null, contingencia, tot.parc ? contingencia / tot.parc : 0],
+      ['', 'Total geral bruto', null, tot.ger, tot.parc ? tot.ger / tot.parc : 0],
+      ['', 'Escalation (reajuste de preços até a data do gasto)', null, tot.escv, tot.parc ? tot.escv / tot.parc : 0],
+      ['', 'Efeito cambial (câmbio previsto até a data do gasto)', null, tot.camv, tot.parc ? tot.camv / tot.parc : 0],
+      ['', 'Total com escalation', null, tot.totesc, tot.parc ? tot.totesc / tot.parc : 0],
+    ], [null, null, null, FMT_BRL, '0.0%']);
+    const porChave = (titulo: string, rot: string, chave: (i: Item) => string, semRotulo: string) => {
+      const m = new Map<string, { n: number; parc: number; ger: number; esc: number; cam: number }>();
+      for (const it of itensValidos) {
+        const k = chave(it) || '', r = res.get(it.id), a = m.get(k) ?? { n: 0, parc: 0, ger: 0, esc: 0, cam: 0 };
+        a.n++; a.parc += r?.parc || 0; a.ger += r?.ger || 0; a.esc += r?.escv || 0; a.cam += r?.camv || 0; m.set(k, a);
+      }
+      const linhas = [...m.entries()].filter(([, a]) => a.esc !== 0 || a.cam !== 0).sort((a, b) => (b[1].esc + b[1].cam) - (a[1].esc + a[1].cam))
+        .map(([k, a]) => [k || semRotulo, a.n, a.parc, a.ger - a.parc, a.esc, a.cam, a.ger + a.esc + a.cam]);
+      if (linhas.length) tabela(titulo, [rot, 'Itens', 'Custo-base (R$)', 'Contingência (R$)', 'Escalation (R$)', 'Efeito cambial (R$)', 'Total com escalation (R$)'], linhas, [null, '0', FMT_BRL, FMT_BRL, FMT_BRL, FMT_BRL, FMT_BRL]);
+    };
+    porChave('Escalation por pacote', 'Pacote', i => i.pacote || padrao('pacote', 'N/A'), 'N/A');
+    porChave('Escalation por Área', 'Área', i => i.area || '', '(sem área)');
+  }
+
   const tt = ws.getCell(linha, 1); tt.value = 'TOTAL GERAL BRUTO (R$)';
   tt.font = { name: FONTE, size: 10.5, bold: true, color: { argb: COR.acentoEscuro } };
   const tv = ws.getCell(linha, 4); tv.value = tot.ger; tv.numFmt = FMT_BRL;
   tv.font = { name: FONTE, size: 12, bold: true, color: { argb: COR.acentoEscuro } };
-  if (tot.escv !== 0) {
-    // escalation à parte do custo-base
-    for (const [rot, v] of [['ESCALATION (R$)', tot.escv], ['TOTAL COM ESCALATION (R$)', tot.totesc]] as const) {
+  if (tot.escv !== 0 || tot.camv !== 0) {
+    // escalation e efeito cambial à parte do custo-base
+    const linhas = [...(tot.escv !== 0 ? [['ESCALATION (R$)', tot.escv] as const] : []), ...(tot.camv !== 0 ? [['EFEITO CAMBIAL (R$)', tot.camv] as const] : []), ['TOTAL COM ESCALATION (R$)', tot.totesc] as const];
+    for (const [rot, v] of linhas) {
       linha++;
       const a = ws.getCell(linha, 1); a.value = rot; a.font = { name: FONTE, size: 10.5, bold: true, color: { argb: COR.acentoEscuro } };
       const b = ws.getCell(linha, 4); b.value = v; b.numFmt = FMT_BRL; b.font = { name: FONTE, size: 12, bold: true, color: { argb: COR.acentoEscuro } };
@@ -436,8 +462,11 @@ function abaParametros(wb: ExcelJS.Workbook, d: DadosExportacao, quando: string)
     });
     linha += 2;
   };
-  bloco('Moedas e câmbio', ['Código', 'Nome', 'Símbolo', 'Câmbio (R$)'],
-    d.moedas.map(m => [m.codigo, m.nome, m.simbolo, m.cambio_brl ?? 'sem câmbio']), [null, null, null, '#,##0.0000']);
+  const projecoes = d.parametros.cambioPorAno ?? {};
+  const comProjecao = Object.keys(projecoes).length > 0;
+  const textoProj = (cod: string) => Object.entries(projecoes[cod] ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([a, v]) => `${a}: ${v.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}`).join(' · ');
+  bloco('Moedas e câmbio', ['Código', 'Nome', 'Símbolo', 'Câmbio (R$)', ...(comProjecao ? ['Câmbio previsto por ano (R$)'] : [])],
+    d.moedas.map(m => [m.codigo, m.nome, m.simbolo, m.cambio_brl ?? 'sem câmbio', ...(comProjecao ? [textoProj(m.codigo) || '—'] : [])]), [null, null, null, '#,##0.0000', ...(comProjecao ? [null] : [])]);
   const sim = (v: boolean) => (v ? 'sim' : '—');
   const CRIT = { valor: 'Valor por linha', percentual: '% do valor líquido' };
   for (const tipo of ['nacional', 'internacional'] as const) {

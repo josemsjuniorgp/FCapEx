@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anosDaParada, calcularEstudo, cenario, indiceLucratividade, INCENTIVO_PADRAO, normalizarCapex, normalizarIncentivo, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
+  anosDaParada, calcularEstudo, capexIniPorAno, cenario, indiceLucratividade, INCENTIVO_PADRAO, normalizarCapex, normalizarIncentivo, normalizarOpex, normalizarPremissas, opexAnualBase, problemaLinha, tirDe, tornado, valorLinha,
   type EntradaEstudo, type LinhaEstudo, type ParadaRecorrente,
 } from './viabilidade';
 
@@ -403,3 +403,39 @@ describe('parada de manutenção recorrente', () => {
   });
 });
 
+
+describe('CapEx em regime nominal (E3)', () => {
+  const nominal = (esc: number[]): EntradaEstudo => ({ ...britagem(), escalacaoPorAno: esc });
+  it('sem escalação informada o resultado é o do regime real', () => {
+    const real = calcularEstudo(britagem());
+    const r = calcularEstudo({ ...britagem(), escalacaoPorAno: [0, 0, 0] });
+    expect(r.vpl).toBeCloseTo(real.vpl, 6);
+    expect(r.escalacaoCapex).toBe(0);
+    expect(real.escalacaoCapex).toBe(0);
+  });
+  it('o escalation soma ao CapEx no ano do gasto, deprecia, desconta e aparece no total', () => {
+    const real = calcularEstudo(britagem());
+    const r = calcularEstudo(nominal([1_000_000, 3_000_000]));          // ano 1 e ano 2 da obra
+    expect(r.escalacaoCapex).toBe(4_000_000);
+    expect(r.capexTotal).toBe(52_000_000);
+    expect(r.anos[0].capex).toBeCloseTo(48_000_000 * 0.3 + 1_000_000, 6);
+    expect(r.anos[1].capex).toBeCloseTo(48_000_000 * 0.7 + 3_000_000, 6);
+    expect(r.vpCapex).toBeCloseTo(real.vpCapex + 1_000_000 / 1.1 + 3_000_000 / 1.1 ** 2, 4);
+    expect(r.vpl).toBeLessThan(real.vpl);
+    expect(r.lcc).toBeCloseTo(real.lcc + 4_000_000, 4);
+    expect(r.anos[2].depreciacao).toBeCloseTo(52_000_000 / 10, 6);       // a depreciação parte do CapEx com escalation
+  });
+  it('escalation depois da obra (gasto na operação) entra no ano em que acontece; o cenário de CapEx também o reajusta', () => {
+    const r = calcularEstudo(nominal([0, 0, 500_000]));
+    expect(r.anos[2].capex).toBeCloseTo(500_000, 6);
+    const s = calcularEstudo(nominal([1_000_000, 0]), { capex: 0.1 });
+    expect(s.escalacaoCapex).toBeCloseTo(1_100_000, 6);
+    expect(s.capexTotal).toBeCloseTo(48_000_000 * 1.1 + 1_100_000, 4);
+  });
+  it('normaliza o regime (padrão real) e lê o desembolso nominal por ano-calendário', () => {
+    expect(normalizarCapex({}).regime).toBe('real');
+    expect(normalizarCapex({ regime: 'nominal' }).regime).toBe('nominal');
+    expect(normalizarCapex({ regime: 'xyz' as never }).regime).toBe('real');
+    expect(capexIniPorAno(nominal([1_000_000, 0, 250_000]))).toEqual([48_000_000 * 0.3 + 1_000_000, 48_000_000 * 0.7, 250_000]);
+  });
+});

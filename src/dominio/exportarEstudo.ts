@@ -79,7 +79,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
   [32, 22, 22, 22].forEach((w, i) => { res.getColumn(i + 1).width = w; });
   const ind: [string, number | string | null, string | null][] = [
     ['VPL (valor presente líquido)', r.vpl, BRL], ['TIR (taxa interna de retorno)', r.tir, PCT],
-    ['Taxa de desconto (real)', p.taxa, PCT], ['Payback simples (ano do projeto)', r.payback ?? 'não paga', null],
+    [`Taxa de desconto (${e.capex.regime === 'nominal' ? 'nominal' : 'real'})`, p.taxa, PCT], ['Payback simples (ano do projeto)', r.payback ?? 'não paga', null],
     ['Payback descontado (ano do projeto)', r.paybackDescontado ?? 'fora do horizonte', null],
     ['CapEx', r.capexTotal, BRL], ['Reinvestimentos', r.reinvestimentos, BRL], ['OpEx anual (ano cheio)', r.opexAnoCheio, BRL],
     [d.tipo === 'economia' ? 'Economia anual (ano cheio)' : 'Receita líquida anual (ano cheio)', r.receitaAnoCheio, BRL],
@@ -114,6 +114,7 @@ export async function gerarExcelEstudo(d: DadosEstudo): Promise<ArrayBuffer> {
   cabecalho(cx, 'CAPEX', d, quando);
   let lc = tabela(cx, 4, ['Mapa de Preços', 'Nome', 'Total geral (R$)'],
     [...d.mapas.map(m => [m.codigo, m.nome, m.total]), ...(e.capex.adicional ? [['Adicional', e.capex.adicionalDescricao || 'fora dos Mapas', e.capex.adicional]] : []),
+      ...(e.capex.regime === 'nominal' && r.escalacaoCapex !== 0 ? [['Escalation e câmbio', 'regime nominal: até a data do gasto de cada linha', r.escalacaoCapex]] : []),
       ['TOTAL', '', r.capexTotal]], [null, null, BRL], [28, 48, 22]);
   lc += 1;
   lc = tabela(cx, lc + 1, ['Ano de obra', 'Ano', 'Desembolso (R$)'],

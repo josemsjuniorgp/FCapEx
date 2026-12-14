@@ -954,3 +954,81 @@ select pg_temp.confere((select count(*) from pg_proc where proname = 'emitir_rev
 reset role;
 -- só quem está logado executa (visitante anônimo não)
 select pg_temp.confere(not has_function_privilege('anon', 'public.emitir_revisao(uuid, numeric, jsonb)', 'execute'), 'anônimo não executa emitir_revisao');
+
+-- 34) Escalation E4/E1: taxa por ano e série mensal (escalations.por_ano / serie): validação, cópia e foto da revisão
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into public.escalations (empresa_id, projeto_id, nome, taxa, por_ano, serie)
+  select (select v from ids where k='A'), (select v from ids where k='projA'), 'Curva INCC', 0.05,
+         '{"2027": 0.06, "2028": 0.04}'::jsonb, '{"2026-01": 0.0045, "2026-02": -0.001}'::jsonb;
+select pg_temp.confere((select (por_ano ->> '2027')::numeric from public.escalations where nome = 'Curva INCC') = 0.06, 'guarda a taxa por ano');
+select pg_temp.confere((select (serie ->> '2026-02')::numeric from public.escalations where nome = 'Curva INCC') = -0.001, 'guarda a série mensal');
+select pg_temp.confere((select count(*) from public.escalations where nome = 'Mão de obra' and por_ano is null and serie is null) = 1, 'taxa antiga segue sem curvas');
+select pg_temp.deve_falhar(format($q$update public.escalations set por_ano = '{"27": 0.06}' where id = %L$q$, (select id from public.escalations where nome = 'Curva INCC')), 'ano da taxa por ano precisa ter 4 dígitos');
+select pg_temp.deve_falhar(format($q$update public.escalations set por_ano = '{"2027": 9}' where id = %L$q$, (select id from public.escalations where nome = 'Curva INCC')), 'taxa por ano fora do limite');
+select pg_temp.deve_falhar(format($q$update public.escalations set serie = '{"2026-13": 0.01}' where id = %L$q$, (select id from public.escalations where nome = 'Curva INCC')), 'mês inválido na série');
+select pg_temp.deve_falhar(format($q$update public.escalations set serie = '{"2026-01": 0.9}' where id = %L$q$, (select id from public.escalations where nome = 'Curva INCC')), 'variação mensal fora do limite');
+select pg_temp.deve_falhar(format($q$update public.escalations set serie = '[1]' where id = %L$q$, (select id from public.escalations where nome = 'Curva INCC')), 'série que não é objeto');
+select pg_temp.deve_falhar(format($q$update public.escalations set serie = '{"2026-01": "x"}' where id = %L$q$, (select id from public.escalations where nome = 'Curva INCC')), 'variação que não é número');
+-- cópia item a item (copiar parâmetros) leva as curvas
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) values ((select v from ids where k='A'), (select v from ids where k='cliA'), 'Projeto Curvas') returning id) insert into ids select 'projCurva', id from x;
+select public.copiar_parametros((select v from ids where k='projCurva'), (select v from ids where k='projA'), array['escalations']);
+select pg_temp.confere((select (serie ->> '2026-01')::numeric from public.escalations where nome = 'Curva INCC' and projeto_id = (select v from ids where k='projCurva')) = 0.0045, 'a cópia leva a série mensal');
+select pg_temp.confere((select (por_ano ->> '2028')::numeric from public.escalations where nome = 'Curva INCC' and projeto_id = (select v from ids where k='projCurva')) = 0.04, 'a cópia leva a taxa por ano');
+-- foto da revisão leva as curvas
+insert into ids values ('pxcurva', public.criar_px((select v from ids where k='projA'), 'Curva', 'PX Padrão', array['seq'], '', '{}'::jsonb, 'PX-CURVA-01'));
+select public.emitir_revisao((select v from ids where k='pxcurva'), 0);
+select pg_temp.confere((select e ->> 'por_ano' is not null and e -> 'serie' ->> '2026-01' = '0.0045' from public.revisoes r, jsonb_array_elements(r.parametros_congelados -> 'escalations') e
+                          where r.px_id = (select v from ids where k='pxcurva') and r.numero = 0 and e ->> 'nome' = 'Curva INCC'), 'a foto da revisão guarda as curvas');
+reset role;
+
+-- 35) Escalation E7: taxa por insumo da CPU (cpu_insumos.escalation_id): vínculo, cópia por nome e foto da revisão
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into public.cpus (id, empresa_id, projeto_id, nome, unidade)
+  values ('cccccccc-0000-0000-0000-0000000000e7', (select v from ids where k='A'), (select v from ids where k='projA'), 'Laje E7', 'm²');
+insert into public.cpu_insumos (cpu_id, ordem, tipo, descricao, unidade, coeficiente, preco, moeda, perda, fonte, escalation_id)
+  select 'cccccccc-0000-0000-0000-0000000000e7', 0, 'material', 'Cimento', 'sc', 1, 300, 'BRL', 0, '',
+         (select id from public.escalations where nome = 'Mão de obra' and projeto_id = (select v from ids where k='projA'));
+select pg_temp.confere((select escalation_id is not null from public.cpu_insumos where cpu_id = 'cccccccc-0000-0000-0000-0000000000e7' and descricao = 'Cimento'), 'o insumo guarda a taxa');
+-- taxa que não existe: o insumo fica sem taxa (não quebra)
+update public.cpu_insumos set escalation_id = gen_random_uuid() where cpu_id = 'cccccccc-0000-0000-0000-0000000000e7';
+select pg_temp.confere((select escalation_id is null from public.cpu_insumos where cpu_id = 'cccccccc-0000-0000-0000-0000000000e7' and descricao = 'Cimento'), 'taxa inexistente vira nulo');
+update public.cpu_insumos set escalation_id = (select id from public.escalations where nome = 'Mão de obra' and projeto_id = (select v from ids where k='projA')) where cpu_id = 'cccccccc-0000-0000-0000-0000000000e7';
+-- copiar para outro projeto: a taxa do insumo vira a taxa de mesmo nome do destino
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) values ((select v from ids where k='A'), (select v from ids where k='cliA'), 'Projeto Insumo') returning id) insert into ids select 'projIns', id from x;
+select public.copiar_parametros((select v from ids where k='projIns'), (select v from ids where k='projA'), array['escalations', 'cpus']);
+select pg_temp.confere((select i.escalation_id = (select id from public.escalations where nome = 'Mão de obra' and projeto_id = (select v from ids where k='projIns'))
+                          from public.cpu_insumos i join public.cpus c on c.id = i.cpu_id where c.projeto_id = (select v from ids where k='projIns') and c.nome = 'Laje E7'),
+                       'a cópia troca a taxa do insumo pela de mesmo nome do destino');
+-- foto da revisão guarda as CPUs usadas pelos itens (com a taxa do insumo)
+insert into ids values ('pxe7', public.criar_px((select v from ids where k='projA'), 'Insumo', 'PX Padrão', array['seq'], '', '{}'::jsonb, 'PX-INS-01'));
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, cpu_id)
+  select (select v from ids where k='A'), r.id, 1, 1, 'Laje', 'cccccccc-0000-0000-0000-0000000000e7' from public.revisoes r where r.px_id = (select v from ids where k='pxe7') and r.emitida_em is null;
+select public.emitir_revisao((select v from ids where k='pxe7'), 0);
+select pg_temp.confere((select parametros_congelados -> 'cpus' -> 0 -> 'insumos' -> 0 ->> 'escalation_id' is not null from public.revisoes where px_id = (select v from ids where k='pxe7') and numero = 0), 'a foto guarda a CPU usada e a taxa do insumo');
+select pg_temp.confere((select jsonb_array_length(parametros_congelados -> 'cpus') = 1 from public.revisoes where px_id = (select v from ids where k='pxe7') and numero = 0), 'a foto traz só as CPUs usadas');
+select pg_temp.confere((select jsonb_array_length(parametros_congelados -> 'cpus') = 0 from public.revisoes where px_id = (select v from ids where k='pxcurva') and numero = 0), 'revisão sem CPU: foto sem CPUs');
+reset role;
+
+-- 36) Escalation E6: câmbio projetado por ano (moedas.cambio_por_ano): validação, cópia e foto da revisão
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+update public.moedas set cambio_brl = 5.00, cambio_por_ano = '{"2027": 5.5, "2028": 6}'::jsonb
+ where codigo = 'USD' and projeto_id = (select v from ids where k='projA');
+select pg_temp.confere((select (cambio_por_ano ->> '2028')::numeric = 6 from public.moedas where codigo = 'USD' and projeto_id = (select v from ids where k='projA')), 'guarda o câmbio por ano');
+select pg_temp.confere((select count(*) from public.moedas where codigo = 'BRL' and cambio_por_ano is null) >= 1, 'moeda sem projeção segue sem câmbio por ano');
+select pg_temp.deve_falhar(format($q$update public.moedas set cambio_por_ano = '{"27": 5}' where id = %L$q$, (select id from public.moedas where codigo = 'USD' and projeto_id = (select v from ids where k='projA'))), 'ano com 4 dígitos');
+select pg_temp.deve_falhar(format($q$update public.moedas set cambio_por_ano = '{"2027": 0}' where id = %L$q$, (select id from public.moedas where codigo = 'USD' and projeto_id = (select v from ids where k='projA'))), 'câmbio zero');
+select pg_temp.deve_falhar(format($q$update public.moedas set cambio_por_ano = '{"2027": -1}' where id = %L$q$, (select id from public.moedas where codigo = 'USD' and projeto_id = (select v from ids where k='projA'))), 'câmbio negativo');
+select pg_temp.deve_falhar(format($q$update public.moedas set cambio_por_ano = '{"2027": "x"}' where id = %L$q$, (select id from public.moedas where codigo = 'USD' and projeto_id = (select v from ids where k='projA'))), 'câmbio que não é número');
+select pg_temp.deve_falhar(format($q$update public.moedas set cambio_por_ano = '[1]' where id = %L$q$, (select id from public.moedas where codigo = 'USD' and projeto_id = (select v from ids where k='projA'))), 'projeção que não é objeto');
+-- cópia item a item leva a projeção
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) values ((select v from ids where k='A'), (select v from ids where k='cliA'), 'Projeto Câmbio') returning id) insert into ids select 'projCamb', id from x;
+select public.copiar_parametros((select v from ids where k='projCamb'), (select v from ids where k='projA'), array['moedas']);
+select pg_temp.confere((select (cambio_por_ano ->> '2027')::numeric = 5.5 from public.moedas where codigo = 'USD' and projeto_id = (select v from ids where k='projCamb')), 'a cópia leva o câmbio por ano');
+-- foto da revisão leva a projeção
+insert into ids values ('pxcamb', public.criar_px((select v from ids where k='projA'), 'Câmbio', 'PX Padrão', array['seq'], '', '{}'::jsonb, 'PX-CAMB-01'));
+select public.emitir_revisao((select v from ids where k='pxcamb'), 0);
+select pg_temp.confere((select m -> 'cambio_por_ano' ->> '2028' = '6' from public.revisoes r, jsonb_array_elements(r.parametros_congelados -> 'moedas') m
+                          where r.px_id = (select v from ids where k='pxcamb') and r.numero = 0 and m ->> 'codigo' = 'USD'), 'a foto da revisão guarda o câmbio por ano');
+-- a coluna Efeito cambial entra no modelo Mapa Padrão, logo antes do Total com escalation
+select pg_temp.confere((select array_position(colunas, 'camv') = array_position(colunas, 'totesc') - 1 from public.modelos where empresa_id is null and nome = 'Mapa Padrão'), 'o modelo Mapa Padrão tem a coluna Efeito cambial antes do total com escalation');
+reset role;

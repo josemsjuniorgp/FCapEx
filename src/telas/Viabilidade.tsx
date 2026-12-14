@@ -7,7 +7,7 @@ import {
   type Cliente, type Estudo, type Projeto, type Px,
 } from '../dados/api';
 import { calcularEstudo, normalizarCapex, normalizarPremissas, PREMISSAS_PADRAO, CAPEX_PADRAO, type ResultadoEstudo, type TipoEstudo } from '../dominio/viabilidade';
-import { entradaCompleta, resumoDoCronograma, totaisDosMapas } from './estudoDados';
+import { entradaCompleta, escalacaoSeNominal, resumoDoCronograma, totaisDosMapas } from './estudoDados';
 
 /** Página Viabilidade: estudos de todos os projetos (VPL, TIR, payback) e criação de um estudo novo. */
 export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
@@ -32,6 +32,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
       setClientes(c); setProjetos(p); setPxs(x); setEstudos(e); setCarregando(false);
       const usados = x.filter(px => e.some(s => (s.capex?.mapas ?? []).includes(px.id)));
       const tot = await totaisDosMapas(usados, r, parametrosDe);
+      const escal = await escalacaoSeNominal(e, usados, r, parametrosDe);
       // estudos vinculados ao cronograma herdam anos de obra, ano 1 e desembolso dele (uma leitura por projeto)
       const vinc = [...new Set(e.filter(s => normalizarCapex(s.capex).vinculoCronograma).map(s => s.projeto_id))];
       const cronos = Object.fromEntries(await Promise.all(vinc.map(async pid => {
@@ -40,7 +41,7 @@ export function Viabilidade({ projetoId }: { projetoId?: string } = {}) {
       })));
       const pares = await Promise.all(e.map(async s => {
         const p = parametrosDe(s.projeto_id)?.p;
-        return p ? [s.id, calcularEstudo(await entradaCompleta(s, tot, p, cronos[s.projeto_id] ?? null))] as const : null;
+        return p ? [s.id, calcularEstudo(await entradaCompleta(s, tot, p, cronos[s.projeto_id] ?? null, escal))] as const : null;
       }));
       if (vivo) setRes(Object.fromEntries(pares.filter((x): x is NonNullable<typeof x> => !!x)));
     })().catch(() => setCarregando(false));

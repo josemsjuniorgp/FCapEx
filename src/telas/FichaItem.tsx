@@ -6,7 +6,7 @@ import { bdiFinal, calcular, detalheCheck } from '../dominio/calculo';
 import { campoEditavel, itemComRascunho, mudancas, rascunhoDoItem } from '../dominio/ficha';
 import { idDoTributo, OPCOES, PADROES, type Coluna } from '../dominio/colunas';
 import { ORIGENS } from '../dominio/maturidade';
-import { escalationDaLinha, ROTULO_SITUACAO_ESCALATION, type DatasPadrao } from '../dominio/escalation';
+import { escalationDaLinha, rotuloTaxa, ROTULO_SITUACAO_ESCALATION, type DatasPadrao } from '../dominio/escalation';
 import { calcularCpu, precoNaMoeda, ROTULO_SITUACAO_CPU, statusCpuDoItem } from '../dominio/cpu';
 import type { Bdi, Frete, Parametros } from '../dominio/tipos';
 
@@ -107,17 +107,18 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, da
       return escolha(parametros.fretes.filter(f => f.tipo === tipo).map(f => [f.id, rotuloFrete(f)] as const), 'sem frete');
     }
     if (c.k === 'esc') {
-      const e = escalationDaLinha(vivo, parametros.escalations ?? [], datas);
+      const e = escalationDaLinha(vivo, parametros.escalations ?? [], datas, { cpus: parametros.cpus, cambio: parametros.cambio });
       return (
         <>
-          {escolha((parametros.escalations ?? []).map(x => [x.id, `${x.nome} (${nf(x.taxa * 100, 2)}% a.a.)`] as const), 'sem escalation')}
-          {vivo.esc && e.situacao !== 'ok' && <span className="note">{ROTULO_SITUACAO_ESCALATION[e.situacao]}</span>}
+          {escolha((parametros.escalations ?? []).map(x => [x.id, rotuloTaxa(x)] as const), 'sem escalation')}
+          {(vivo.esc || e.porInsumo) && e.situacao !== 'ok' && <span className="note">{ROTULO_SITUACAO_ESCALATION[e.situacao]}</span>}
+          {e.porInsumo && <span className="note">Escalation por insumo da CPU: cada insumo usa a sua taxa{vivo.esc ? '; os sem taxa usam a taxa da linha' : ''}.</span>}
         </>
       );
     }
     if (c.k === 'dbase' || c.k === 'dgasto') {
       const br = (d: string) => d.split('-').reverse().join('/');
-      const e = escalationDaLinha(vivo, parametros.escalations ?? [], datas);
+      const e = escalationDaLinha(vivo, parametros.escalations ?? [], datas, { cpus: parametros.cpus, cambio: parametros.cambio });
       const padrao = c.k === 'dbase' ? datas?.base : e.gasto;
       const doCrono = c.k === 'dgasto' && e.origemGasto === 'cronograma';
       return (
@@ -190,7 +191,7 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, da
         </div>
       );
     }
-    const v = res[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'totesc'];
+    const v = res[c.k as 'base' | 'trib' | 'parc' | 'ger' | 'fnacv' | 'fintv' | 'bdiv' | 'escv' | 'camv' | 'totesc'];
     const semFrete = (c.k === 'fnacv' || c.k === 'fintv' || c.k === 'bdiv' || c.k === 'escv') && v === null && res.base !== null;
     return (
       <div key={c.k} className="fld">

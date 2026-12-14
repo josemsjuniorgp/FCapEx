@@ -26,6 +26,8 @@ export interface CpuInsumo {
   moeda: string;
   perda: number;         // fração: 0,05 = 5%
   fonte: string;         // de onde veio o preço (cotação, histórico…)
+  /** taxa de escalation própria do insumo (id); em branco = vale a taxa da linha */
+  esc?: string | null;
 }
 
 export interface Cpu {

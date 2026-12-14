@@ -247,7 +247,7 @@ export function Carteira() {
                         <td className="c"><span className="ct-rk-n">{i + 1}</span></td>
                         <td><b>{l.ec.projeto.nome}</b><br /><span className="note">{l.ec.estudo.nome}{l.ec.cliente && dados.clientes.length > 1 ? ` · ${l.ec.cliente.nome}` : ''}</span></td>
                         <td className="c"><span className="pill p-mut" title={l.ec.estudo.tipo === 'economia' ? 'Redução de custo' : 'Com receita'}>{l.ec.estudo.tipo === 'economia' ? 'Redução' : 'Receita'}</span></td>
-                        <td className="n">{mi(l.r.capexTotal)}</td>
+                        <td className="n" title={l.r.escalacaoCapex ? `CapEx nominal: inclui escalation e câmbio de R$ ${mi(l.r.escalacaoCapex)} mi` : undefined}>{mi(l.r.capexTotal)}{l.r.escalacaoCapex ? <sup data-testid="capex-nominal"> nom.</sup> : null}</td>
                         <td className={'n' + (l.r.vpl < 0 ? ' neg' : '')}><b>{mi(l.r.vpl)}</b></td>
                         <td className="n"><span className="ct-ilbar"><span className="b" style={{ width: Math.max(0, (l.il ?? 0) / maxIL * 56) }} /><b className={(l.il ?? 0) < 0 ? 'neg' : ''}>{l.il === null ? '—' : nf(l.il, 2)}</b></span></td>
                         <td className="n">{l.r.tir === null ? '—' : <>{nf(l.r.tir * 100, 1)}% <span style={{ color: l.r.tir >= l.taxa ? 'var(--ok)' : 'var(--err)' }}>{l.r.tir >= l.taxa ? '▲' : '▼'}</span></>}</td>

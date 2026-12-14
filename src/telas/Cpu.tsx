@@ -3,10 +3,11 @@ import { useSessao } from '../app/Sessao';
 import { brl, Confirmar, nf, plural, useAcao } from '../app/ui';
 import { excluirCpu, gravarCpu, usoDasCpus } from '../dados/api';
 import { calcularCpu, nomeTipoInsumo, TIPOS_INSUMO, type Cpu, type CpuInsumo, type TipoInsumo } from '../dominio/cpu';
+import { rotuloTaxa, type Escalation } from '../dominio/escalation';
 import { parseNum } from '../dominio/normalizacao';
 
 /** Rascunho de um insumo: números como texto digitado ("1,5"). */
-interface InsRasc { id: string; tipo: TipoInsumo; descricao: string; unidade: string; coef: string; preco: string; moeda: string; perda: string; fonte: string }
+interface InsRasc { id: string; tipo: TipoInsumo; descricao: string; unidade: string; coef: string; preco: string; moeda: string; perda: string; fonte: string; esc?: string }
 interface Rascunho { id?: string; nome: string; unidade: string; observacao: string; insumos: InsRasc[] }
 
 const txt = (n: number | null, min = 0) => (n === null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: 6 }));
@@ -14,6 +15,7 @@ const insumoVazio = (): InsRasc => ({ id: crypto.randomUUID(), tipo: 'material',
 const doInsumo = (i: CpuInsumo): InsRasc => ({
   id: i.id, tipo: i.tipo, descricao: i.descricao, unidade: i.unidade, coef: txt(i.coef), preco: txt(i.preco, 2), moeda: i.moeda,
   perda: i.perda ? txt(i.perda * 100) : '', fonte: i.fonte,
+  ...(i.esc === undefined ? {} : { esc: i.esc ?? '' }),   // indefinido = banco sem a atualização do escalation por insumo
 });
 const doCpu = (c: Cpu): Rascunho => ({ id: c.id, nome: c.nome, unidade: c.unidade, observacao: c.observacao, insumos: c.insumos.map(doInsumo) });
 const VAZIO = (): Rascunho => ({ nome: '', unidade: '', observacao: '', insumos: [insumoVazio()] });
@@ -35,7 +37,7 @@ export function paraCpu(r: Rascunho): { cpu?: Omit<Cpu, 'id'>; erro?: string } {
     if (coef === undefined) return { erro: `${nome}: coeficiente inválido.` };
     if (preco === undefined) return { erro: `${nome}: preço inválido.` };
     if (perda === undefined || (perda ?? 0) >= 1000) return { erro: `${nome}: perda inválida (use um percentual, como 5).` };
-    insumos.push({ id: i.id, ordem: n, tipo: i.tipo, descricao: i.descricao, unidade: i.unidade, coef, preco, moeda: i.moeda, perda: (perda ?? 0) / 100, fonte: i.fonte });
+    insumos.push({ id: i.id, ordem: n, tipo: i.tipo, descricao: i.descricao, unidade: i.unidade, coef, preco, moeda: i.moeda, perda: (perda ?? 0) / 100, fonte: i.fonte, ...(i.esc === undefined ? {} : { esc: i.esc || null }) });
   }
   return { cpu: { nome: r.nome.trim(), unidade: r.unidade, observacao: r.observacao, insumos } };
 }
@@ -51,7 +53,7 @@ export function PaginaCpu({ projetoId = null }: { projetoId?: string | null }) {
   const carregarUso = useCallback(() => { if (empresa && projetoId) usoDasCpus(empresa.id).then(setUso).catch(() => {}); }, [empresa, projetoId]);
   useEffect(() => { carregarUso(); }, [carregarUso, par]);
   if (!empresa || !par) return <p className="note">Carregando…</p>;
-  const cpus = par.p.cpus ?? [], cambio = par.p.cambio, moedas = par.moedas.map(m => m.codigo);
+  const cpus = par.p.cpus ?? [], cambio = par.p.cambio, moedas = par.moedas.map(m => m.codigo), taxas = par.p.escalations ?? [];
 
   async function salvar(r: Rascunho, msg: string): Promise<boolean> {
     const { cpu, erro } = paraCpu(r);
@@ -88,11 +90,11 @@ export function PaginaCpu({ projetoId = null }: { projetoId?: string | null }) {
 
       <div className="cpu-lista">
         {novo && (
-          <CartaoCpu r={novo} editavel novo moedas={moedas} cambio={cambio} onMudar={setNovo} onCancelar={() => setNovo(null)}
+          <CartaoCpu r={novo} editavel novo moedas={moedas} cambio={cambio} taxas={taxas} onMudar={setNovo} onCancelar={() => setNovo(null)}
             onSalvar={async r => { if (await salvar(r, `${r.nome.trim()} criada.`)) setNovo(null); }} />
         )}
         {cpus.map(c => (
-          <CartaoSalvo key={c.id + JSON.stringify(c)} c={c} uso={projetoId ? uso[c.id] ?? 0 : undefined} editavel={podeEditar} moedas={moedas} cambio={cambio}
+          <CartaoSalvo key={c.id + JSON.stringify(c)} c={c} uso={projetoId ? uso[c.id] ?? 0 : undefined} editavel={podeEditar} moedas={moedas} cambio={cambio} taxas={taxas}
             onSalvar={r => salvar(r, `${r.nome.trim()} salva.`)} onDuplicar={() => duplicar(c)} onExcluir={() => excluir(c)} />
         ))}
         {!cpus.length && !novo && (
@@ -106,18 +108,18 @@ export function PaginaCpu({ projetoId = null }: { projetoId?: string | null }) {
   );
 }
 
-function CartaoSalvo({ c, uso, editavel, moedas, cambio, onSalvar, onDuplicar, onExcluir }: {
-  c: Cpu; uso?: number; editavel: boolean; moedas: string[]; cambio: Record<string, number | null>;
+function CartaoSalvo({ c, uso, editavel, moedas, cambio, taxas, onSalvar, onDuplicar, onExcluir }: {
+  c: Cpu; uso?: number; editavel: boolean; moedas: string[]; cambio: Record<string, number | null>; taxas: Escalation[];
   onSalvar: (r: Rascunho) => Promise<boolean>; onDuplicar: () => void; onExcluir: () => void;
 }) {
   const [r, setR] = useState(() => doCpu(c));
   const mudou = JSON.stringify(r) !== JSON.stringify(doCpu(c));
-  return <CartaoCpu r={r} editavel={editavel} uso={uso} mudou={mudou} moedas={moedas} cambio={cambio} onMudar={setR} onCancelar={() => setR(doCpu(c))}
+  return <CartaoCpu r={r} editavel={editavel} uso={uso} mudou={mudou} moedas={moedas} cambio={cambio} taxas={taxas} onMudar={setR} onCancelar={() => setR(doCpu(c))}
     onSalvar={onSalvar} onDuplicar={onDuplicar} onExcluir={onExcluir} />;
 }
 
-function CartaoCpu({ r, editavel, novo, uso, mudou, moedas, cambio, onMudar, onSalvar, onCancelar, onDuplicar, onExcluir }: {
-  r: Rascunho; editavel: boolean; novo?: boolean; uso?: number; mudou?: boolean; moedas: string[]; cambio: Record<string, number | null>;
+function CartaoCpu({ r, editavel, novo, uso, mudou, moedas, cambio, taxas, onMudar, onSalvar, onCancelar, onDuplicar, onExcluir }: {
+  r: Rascunho; editavel: boolean; novo?: boolean; uso?: number; mudou?: boolean; moedas: string[]; cambio: Record<string, number | null>; taxas: Escalation[];
   onMudar: (r: Rascunho) => void; onSalvar: (r: Rascunho) => void; onCancelar: () => void; onDuplicar?: () => void; onExcluir?: () => void;
 }) {
   const [apagar, setApagar] = useState(false);
@@ -152,7 +154,7 @@ function CartaoCpu({ r, editavel, novo, uso, mudou, moedas, cambio, onMudar, onS
         <table className="t cpu-tab">
           <thead>
             <tr><th>Tipo</th><th>Insumo</th><th>Unid</th><th className="num">Coeficiente</th><th className="num">Preço unit.</th><th>Moeda</th>
-              <th className="num">Perda (%)</th><th>Fonte do preço</th><th className="num">Custo (R$)</th><th /></tr>
+              <th className="num">Perda (%)</th><th>Fonte do preço</th><th title="Taxa de escalation própria do insumo. Em branco: vale a taxa da linha do Mapa.">Escalation</th><th className="num">Custo (R$)</th><th /></tr>
           </thead>
           <tbody>
             {r.insumos.map((i, n) => {
@@ -175,6 +177,12 @@ function CartaoCpu({ r, editavel, novo, uso, mudou, moedas, cambio, onMudar, onS
                     onChange={e => setIns(i.id, { perda: e.target.value })} /></td>
                   <td><input className="in" maxLength={120} placeholder="cotação, histórico…" aria-label={`Fonte do preço do insumo ${n + 1}`} value={i.fonte} disabled={!editavel}
                     onChange={e => setIns(i.id, { fonte: e.target.value })} /></td>
+                  <td><select className="in" aria-label={`Escalation do insumo ${n + 1}`} value={i.esc ?? ''} disabled={!editavel}
+                    title="Taxa de escalation própria deste insumo. Em branco: vale a taxa da linha do Mapa."
+                    onChange={e => setIns(i.id, { esc: e.target.value })}>
+                    <option value="">da linha</option>
+                    {taxas.map(t => <option key={t.id} value={t.id}>{rotuloTaxa(t)}</option>)}
+                    {i.esc && !taxas.some(t => t.id === i.esc) && <option value={i.esc}>(taxa excluída)</option>}</select></td>
                   <td className="num cpu-custo">{custo === undefined ? '—' : nf(custo, 2)}</td>
                   <td className="acoes">{editavel && (
                     <button className="linkbtn" aria-label={`Remover o insumo ${n + 1}`} title="Remover insumo"
