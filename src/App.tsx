@@ -14,6 +14,8 @@ import { Empresas } from './telas/Empresas';
 import { Entrar } from './telas/Entrar';
 import { Equipe } from './telas/Equipe';
 import { Plano } from './telas/Plano';
+import { AceiteTermos } from './telas/AceiteTermos';
+import { aceitouVersaoAtual } from './dominio/legal';
 import { FaixaPlano } from './app/FaixaPlano';
 import { Privacidade, Termos } from './telas/Legal';
 import { Padroes } from './telas/Padroes';
@@ -49,6 +51,8 @@ function Shell() {
     return <Entrar />;
   }
   if (definirSenha) return <DefinirSenha />;
+  // a versão dos Termos mudou (ou a conta nunca aceitou): só segue depois do aceite
+  if (!aceitouVersaoAtual(sessao.user.user_metadata)) return <AceiteTermos />;
   if (!empresa) return <Empresas />;
   return (
     <div className="app">

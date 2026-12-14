@@ -30,7 +30,12 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 - **Termos de Uso e Política de Privacidade:** páginas públicas `/termos` e `/privacidade` (`src/telas/Legal.tsx`, dados em `src/dominio/legal.ts`).
   Rascunho em revisão jurídica: o encarregado é a "Equipe de Privacidade da NTEC…" (decisão: nenhum nome de pessoa; sem campos pendentes, some a faixa "versão preliminar");
   razão social, CNPJ e endereço vêm do cartão CNPJ (NTEC Educação e Treinamentos Ltda, 50.959.187/0001-23) e o foro é a sede (Divinópolis/MG), a confirmar na revisão jurídica; os e-mails já são `contato@` e `privacidade@fcapex.com.br` (a caixa de entrada desses endereços precisa existir/encaminhar). Cadastro exige "Li e aceito"; o aceite grava `termos_versao` e `termos_aceito_em` nos metadados da conta
-  (mude `VERSAO_TERMOS` ao alterar o texto de forma relevante). Desde 2026-12-11 o texto diz que o banco fica nos EUA (us-east-2), que é a realidade; ao migrar para São Paulo, trocar o texto (Privacidade seção 4 e FAQ "Onde ficam armazenados…") e `VERSAO_TERMOS`. Seção 8 (cookies) diz que não há analytics: se passar a haver, pedir consentimento (banner) e atualizar.
+  (mude `VERSAO_TERMOS` e `RESUMO_MUDANCAS` ao alterar o texto de forma relevante). Desde 2026-12-11 o texto diz que o banco fica nos EUA (us-east-2), que é a realidade; ao migrar para São Paulo, trocar o texto (Privacidade seção 4 e FAQ "Onde ficam armazenados…") e `VERSAO_TERMOS`. Seção 8 (cookies) diz que não há analytics: se passar a haver, pedir consentimento (banner) e atualizar.
+- **Termos v. 2026-12-14 (revisão jurídica, decisões do dono):** plano Individual também para pessoa física (arrependimento de 7 dias, CDC art. 49); o FCapEx é só um sistema e o conteúdo e os resultados são de responsabilidade do usuário;
+  Política separa controlador x operador; novas cláusulas (capacidade/idade, suspensão e rescisão, suporte, confidencialidade, licença, incidentes, nota fiscal). Removida a promessa de "cópias de segurança periódicas" (o Supabase está no plano Free, sem backups automáticos: ao migrar para o Pro, reescrever Termos §9 e Política §5/§6).
+  Relatório com achados e pendências: `docs/juridico/revisao-termos-2026-12.md`. Ainda NÃO foi revisado por advogado.
+- **Novo aceite dos Termos:** `AceiteTermos` (`src/telas/AceiteTermos.tsx`) aparece depois do login (e depois de criar a senha do convite) quando `user_metadata.termos_versao` ≠ `VERSAO_TERMOS`: mostra `RESUMO_MUDANCAS`, exige o aceite e grava `metadadosAceite()` via `auth.updateUser`. Roteiro e2e `aceite`. O histórico de aceites não é guardado (só o último, na conta); se for preciso prova de cada aceite, criar tabela `aceites_termos`.
+- **Registro de acessos (Marco Civil, art. 15):** migração `20261215000036_registros_acesso.sql` (tabela fechada a clientes, `limpar_registros_acesso()` apaga > 6 meses), função `registrar-acesso` (Verify JWT LIGADO; lê o IP nos cabeçalhos e grava com a chave de serviço), chamada por `Sessao.tsx` uma vez por sessão do navegador. Operação (publicar a função e agendar a limpeza): `docs/operacao/registro-de-acessos.md`. Em produção ainda NÃO está publicado.
 - **Monitoramento de erros** (`src/app/monitoramento.ts`): Sentry, só liga com `VITE_SENTRY_DSN` (chunk separado, carregado sob demanda).
   Coleta de usuário, cookies, cabeçalhos, corpos e parâmetros desligada; trilha de cliques desligada; `limparEvento` é a segunda camada.
   `VITE_AMBIENTE` nomeia o ambiente (producao/homologacao). `ErroGeral` mostra uma tela amigável se uma tela quebrar.
@@ -304,7 +309,7 @@ npm test          # cálculo, leitura de PQ, código, exportação Excel (Vitest
 npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributos, fretes, BDIs (Postgres local)
 npm run test:e2e  # 19 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
-Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, legal, convite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
+Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, legal, convite, aceite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
 
 ## Plano comercial (em pausa, retomar depois)
 Documento com o checklist completo (fases 0 a 5, decisões, preços, custos):

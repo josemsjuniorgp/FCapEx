@@ -38,65 +38,97 @@ export function Termos() {
       <p>O FCapEx é operado por <V v={RESPONSAVEL.razaoSocial} />, CNPJ <V v={RESPONSAVEL.cnpj} />, com sede em <V v={RESPONSAVEL.endereco} />.
         Contato e suporte: <V v={RESPONSAVEL.emailContato} />.</p>
 
-      <h2>2. Cadastro e conta</h2>
+      <h2>2. Quem pode usar, cadastro e conta</h2>
       <ul>
+        <li>O sistema é para <b>pessoas maiores de 18 anos e com capacidade civil</b>, que o usam como pessoa física ou em nome de uma empresa. Se você se cadastra em nome de uma empresa, declara ter poderes para isso.</li>
         <li>Você precisa informar um e-mail válido e confirmá-lo pelo link que enviamos. Cada pessoa usa a sua própria conta; não compartilhe sua senha.</li>
+        <li>Mantenha o e-mail de cadastro atualizado: é para ele que enviamos os avisos do plano e dos Termos. Aviso enviado ao e-mail cadastrado vale como comunicação.</li>
         <li>Quem cria uma empresa no sistema torna-se o <b>Administrador</b> dela e responde pelas pessoas que convida e pelo papel que dá a cada uma
           (Administrador, Orçamentista, Gerência ou Somente leitura).</li>
-        <li>Você é responsável por manter as informações do cadastro corretas e por tudo que for feito com a sua conta.</li>
+        <li>Você é responsável por manter as informações do cadastro corretas e por tudo que for feito com a sua conta. Se desconfiar de acesso indevido, avise-nos de imediato e troque a senha.</li>
       </ul>
 
       <h2>3. Planos</h2>
       <p>O FCapEx tem planos <b>Grátis</b>, <b>Individual</b> e <b>Empresa</b>. Os limites, valores e condições de cada plano estão na página de Planos vigente na data da contratação.</p>
       <ul>
         <li><b>Grátis:</b> para conhecer o sistema, com limites de uso (por exemplo, número de projetos, de linhas por Mapa e de usuários).</li>
-        <li><b>Individual:</b> compra por projeto, com validade de 12 meses, sem renovação automática, para um usuário de cada papel (até 4 pessoas).</li>
+        <li><b>Individual:</b> compra por projeto, com validade de 12 meses, sem renovação automática, para um usuário de cada papel (até 4 pessoas). Pode ser contratado por pessoa física ou por empresa.</li>
         <li><b>Empresa:</b> assinatura mensal ou anual, de acordo com o número de usuários contratado; cada usuário é uma pessoa.</li>
       </ul>
-      <p>Podemos ajustar planos e preços. A mudança não afeta o período já pago e só vale para você a partir da próxima renovação, com aviso prévio por e-mail.</p>
+      <p>Podemos ajustar planos e preços. A mudança não afeta o período já pago e só vale para você a partir da próxima contratação ou renovação, com aviso prévio por e-mail.</p>
 
-      <h2>4. Pagamento, renovação e cancelamento</h2>
+      <h2>4. Pagamento, nota fiscal, cancelamento e desistência</h2>
       <ul>
-        <li>As assinaturas do plano Empresa renovam automaticamente a cada período (mensal ou anual) até serem canceladas. Você pode cancelar quando quiser, e o acesso continua até o fim do período já pago.</li>
+        <li>O valor, a forma de pagamento e o prazo de cada plano são os informados na contratação. O plano Empresa é uma assinatura por período (mensal ou anual): antes de qualquer cobrança recorrente, informamos como ela funciona, e você pode cancelar quando quiser, mantendo o acesso até o fim do período já pago.</li>
+        <li>Emitimos <b>nota fiscal</b> dos valores pagos, em nome do CPF ou CNPJ informado na contratação. Informe dados corretos: a correção posterior depende do que a legislação fiscal permitir.</li>
         <li>Se um pagamento atrasar, avisamos por e-mail e, passado o prazo informado no aviso, o acesso passa a <b>somente leitura</b>. Seus dados não são apagados por atraso de pagamento.</li>
         <li>Os pagamentos são processados por um provedor de pagamento; o FCapEx não guarda os dados completos do seu cartão.</li>
+        <li><b>Direito de desistência.</b> Se você contratar como consumidor (por exemplo, como pessoa física), pela internet, pode desistir em até <b>7 dias corridos</b> da contratação, sem precisar justificar, e devolvemos integralmente o valor pago. Para isso, escreva para <V v={RESPONSAVEL.emailContato} />.</li>
       </ul>
 
       <h2>5. Fim do acesso e exclusão dos dados</h2>
       <ul>
         <li>No plano Individual, ao fim dos 12 meses o projeto fica por <b>3 meses em somente leitura</b>; depois disso os dados são excluídos.</li>
-        <li>Antes de excluir qualquer dado por fim de plano, avisamos por e-mail <b>30, 7 e 1 dia antes</b>, e você pode <b>baixar tudo em Excel</b> a qualquer momento.</li>
-        <li>No plano Empresa, se a assinatura for cancelada, o acesso passa a somente leitura ao fim do período pago. Nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de baixá-lo.</li>
+        <li>Antes de excluir qualquer dado por fim de plano, avisamos por e-mail os administradores da empresa <b>30, 7 e 1 dia antes</b> (se o prazo for combinado com menos antecedência, avisamos nos marcos que ainda restarem), e só excluímos depois de enviado ao menos um aviso.</li>
+        <li>Enquanto o acesso estiver disponível, mesmo em somente leitura, você pode <b>exportar em Excel</b> cada Mapa de Preços, revisão emitida, estudo de viabilidade e a Carteira de Investimentos.</li>
+        <li>A exclusão alcança os projetos, Mapas, estudos, arquivos da Biblioteca e as contas de acesso das pessoas da empresa que não pertençam a outra empresa. Não é possível recuperar o que foi excluído.</li>
+        <li>No plano Empresa, se a assinatura for cancelada, o acesso passa a somente leitura ao fim do período pago. Nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de exportá-lo.</li>
         <li>Você pode pedir a exclusão da sua conta e dos seus dados a qualquer momento, pelo contato indicado acima.</li>
       </ul>
 
-      <h2>6. Os seus dados continuam seus</h2>
+      <h2>6. Seus dados e a sua responsabilidade pelo conteúdo</h2>
       <p>Tudo o que você e sua equipe cadastram (clientes, projetos, Mapas de Preços, parâmetros, cronogramas, estudos e arquivos) pertence à sua empresa. Você nos dá apenas a permissão
-        necessária para guardar, processar e exibir esses dados, de forma a prestar o serviço. Nenhuma empresa enxerga os dados de outra. Você pode exportar seus Mapas e estudos em Excel.</p>
+        necessária para guardar, processar e exibir esses dados, de forma a prestar o serviço. Nenhuma empresa enxerga os dados de outra.</p>
+      <p>O FCapEx é <b>somente um sistema</b>: quem alimenta os dados é você e a sua equipe. Por isso, <b>o conteúdo que você cadastra é de sua inteira responsabilidade</b>: a exatidão, a origem, a
+        atualização e a licitude dos dados e dos arquivos, e o direito de usá-los. Isso inclui dados pessoais de terceiros (por exemplo, nomes e contatos de clientes e fornecedores): você deve ter
+        fundamento legal para inseri-los, e, quanto a eles, é você o responsável (controlador) e nós somos apenas o operador, como explica a <Link to="/privacidade">Política de Privacidade</Link>.
+        Não somos responsáveis por dados informados de forma errada, incompleta ou desatualizada, nem por conteúdo que viole direitos de terceiros.</p>
 
       <h2>7. Uso adequado</h2>
       <p>Você concorda em não: tentar acessar dados de outras empresas ou áreas do sistema que não sejam suas; usar o sistema para fins ilegais; sobrecarregar, copiar em massa ou
-        fazer engenharia reversa do sistema; enviar arquivos com vírus ou conteúdo ilícito. Podemos suspender contas que violem estes Termos, com aviso quando possível.</p>
+        fazer engenharia reversa do sistema; enviar arquivos com vírus ou conteúdo ilícito; compartilhar a sua conta com quem não esteja contratado.</p>
 
-      <h2>8. Disponibilidade e backup</h2>
-      <p>Trabalhamos para manter o sistema disponível e fazemos cópias de segurança periódicas, mas não prometemos funcionamento sem interrupções: podem ocorrer manutenções e falhas
-        fora do nosso controle. Recomendamos que você exporte periodicamente os documentos importantes em Excel.</p>
+      <h2>8. Suspensão e encerramento</h2>
+      <ul>
+        <li><b>Por você:</b> pode parar de usar e pedir o encerramento da conta quando quiser; a exclusão segue o que está na seção 5.</li>
+        <li><b>Por nós:</b> podemos suspender ou encerrar uma conta que descumpra estes Termos, por exemplo por uso ilícito, fraude, tentativa de acesso a dados de outros, violação de direitos de terceiros ou risco à segurança do sistema. Quando possível, avisamos por e-mail e damos prazo razoável para corrigir; havendo risco imediato ou ilegalidade, a suspensão pode ser imediata.</li>
+        <li>No encerramento, o acesso e a exclusão seguem a seção 5. Nada disso afasta direitos que a lei garante a você.</li>
+      </ul>
 
-      <h2>9. Responsabilidade pelos resultados</h2>
-      <p>O FCapEx é uma ferramenta de apoio. Preços, quantidades, impostos, taxas, prazos e premissas são informados por você e por sua equipe; os cálculos (como totais de Mapas, BDI,
-        VPL, TIR e caminho crítico) dependem desses dados. Confira os resultados antes de usá-los em propostas, contratos ou decisões de investimento, que seguem sob a responsabilidade
-        de quem as toma. O sistema não substitui parecer técnico, contábil, tributário ou jurídico.</p>
+      <h2>9. Suporte e disponibilidade</h2>
+      <p>O suporte é prestado por e-mail, em <V v={RESPONSAVEL.emailContato} />, em dias úteis, e buscamos responder em prazo razoável. Trabalhamos para manter o sistema disponível,
+        mas não prometemos funcionamento sem interrupções nem recuperação de dados perdidos ou apagados: podem ocorrer manutenções e falhas fora do nosso controle, e, quando programadas, procuramos avisar antes.
+        Por isso recomendamos que você exporte periodicamente os documentos importantes em Excel.</p>
+
+      <h2>10. Responsabilidade pelos resultados</h2>
+      <p>O FCapEx é uma ferramenta de apoio. Preços, quantidades, impostos, taxas, prazos e premissas são informados por você e por sua equipe, e os resultados (como totais de Mapas, BDI, escalation,
+        VPL, TIR e caminho crítico) refletem apenas esses dados. <b>Os resultados são de responsabilidade do usuário</b>, que deve conferi-los antes de usá-los em propostas, contratos ou decisões de investimento,
+        que seguem sob a responsabilidade de quem as toma. O sistema não substitui parecer técnico, contábil, tributário ou jurídico. Se você achar que há erro no cálculo do sistema (e não nos dados informados), avise-nos para que possamos analisar e corrigir.</p>
       <p>Dentro dos limites da lei, nossa responsabilidade se restringe a danos diretos comprovados e, no caso de planos pagos, ao valor pago nos 12 meses anteriores ao fato.
         Isso não afasta direitos que a lei assegura ao consumidor, quando aplicável.</p>
 
-      <h2>10. Propriedade intelectual</h2>
-      <p>O software, a marca <b>FCapEx</b>, os textos e o visual do sistema são nossos ou de quem nos licenciou. Estes Termos não transferem nenhum direito sobre eles além do direito de usar o sistema conforme o seu plano.</p>
+      <h2>11. Confidencialidade</h2>
+      <p>Tratamos o conteúdo da sua conta como confidencial. Somente a nossa equipe e os prestadores listados na Política de Privacidade têm acesso, e apenas no que for necessário para prestar o serviço, dar suporte, manter a segurança e cumprir a lei.
+        Não divulgamos o seu conteúdo a terceiros, não o usamos para publicidade e não o usamos para outra finalidade. Você também deve manter em sigilo o que não for público sobre o sistema (por exemplo, acessos e credenciais). O dever de sigilo continua depois do fim do contrato.</p>
 
-      <h2>11. Mudanças nestes Termos</h2>
-      <p>Podemos atualizar estes Termos. Mudanças relevantes são avisadas por e-mail com antecedência razoável; continuar usando o sistema depois da vigência significa concordar com a nova versão.
-        A versão aceita por cada conta fica registrada.</p>
+      <h2>12. Licença de uso e propriedade intelectual</h2>
+      <p>O software, a marca <b>FCapEx</b>, os textos e o visual do sistema são nossos ou de quem nos licenciou. Damos a você uma <b>licença de uso limitada, não exclusiva, pessoal, intransferível e revogável</b>,
+        durante o seu plano, para usar o sistema conforme estes Termos. Não é permitido sublicenciar, revender, ceder, copiar o sistema ou usá-lo para oferecer serviço concorrente. Estes Termos não transferem nenhum outro direito sobre o sistema.
+        Sugestões e comentários que você nos enviar podem ser usados para melhorar o sistema, sem custo e sem incluir o conteúdo da sua conta.</p>
 
-      <h2>12. Lei aplicável e foro</h2>
+      <h2>13. Segurança e incidentes</h2>
+      <p>Adotamos medidas técnicas e administrativas razoáveis para proteger os dados (conexão criptografada, senhas criptografadas, isolamento entre empresas e acesso por papéis). Se houver um incidente de segurança que possa trazer risco relevante aos seus dados,
+        avisamos os administradores da empresa por e-mail, sem demora e com as informações disponíveis, e comunicamos a Autoridade Nacional de Proteção de Dados quando a lei exigir. Você deve proteger as suas credenciais e nos avisar se souber de qualquer incidente.</p>
+
+      <h2>14. Proteção de dados pessoais</h2>
+      <p>O tratamento de dados pessoais segue a <Link to="/privacidade">Política de Privacidade</Link> e a LGPD. Sobre o conteúdo que você cadastra, tratamos os dados apenas para prestar o serviço, conforme estes Termos e as suas instruções, com sigilo e segurança,
+        ajudamos você a atender pedidos dos titulares e, ao fim do contrato, excluímos os dados conforme a seção 5. Se a sua empresa precisar de um acordo específico de tratamento de dados, escreva para <V v={RESPONSAVEL.emailPrivacidade} />.</p>
+
+      <h2>15. Mudanças nestes Termos</h2>
+      <p>Podemos atualizar estes Termos. Sempre que a versão mudar, o sistema mostra uma mensagem com o que mudou e pede que você <b>aceite a nova versão</b> para continuar usando; também podemos avisar por e-mail.
+        O aceite de cada conta (versão e data) fica registrado. Se você não concordar, pode pedir a exportação e a exclusão dos seus dados pelo contato indicado acima.</p>
+
+      <h2>16. Lei aplicável e foro</h2>
       <p>Estes Termos seguem a lei brasileira. Eventuais disputas serão resolvidas no foro de <V v={RESPONSAVEL.foro} />, sem prejuízo do foro do consumidor, quando a lei o garantir.</p>
     </Pagina>
   );
@@ -111,14 +143,18 @@ export function Privacidade() {
       <h2>1. Quem é o responsável</h2>
       <p><V v={RESPONSAVEL.razaoSocial} />, CNPJ <V v={RESPONSAVEL.cnpj} />, <V v={RESPONSAVEL.endereco} />. Encarregado pelo tratamento de dados pessoais:
         <> </><V v={RESPONSAVEL.encarregado} />, e-mail <V v={RESPONSAVEL.emailPrivacidade} />.</p>
+      <p>Nosso papel depende do dado. Quanto aos dados da conta, de contato, de pagamento e de uso, somos o <b>controlador</b>. Quanto ao <b>conteúdo que você ou a sua empresa cadastram</b> (inclusive dados pessoais de terceiros que estejam nele),
+        somos apenas o <b>operador</b>: tratamos somente para prestar o serviço, conforme os Termos e as instruções do cliente, e o <b>cliente é o controlador</b>, responsável por ter fundamento legal para inserir esses dados no sistema.</p>
 
       <h2>2. Quais dados tratamos</h2>
       <ul>
         <li><b>Dados da conta:</b> e-mail e senha (a senha é guardada de forma criptografada, nunca em texto aberto), nome da empresa e papel de cada pessoa na equipe.</li>
         <li><b>Conteúdo que você cadastra:</b> clientes, projetos, Mapas de Preços, parâmetros, cronogramas, estudos de viabilidade, planilhas e arquivos da Biblioteca. Esse conteúdo é, em regra, técnico e comercial,
           e não deve conter dados pessoais de terceiros além dos estritamente necessários.</li>
-        <li><b>Dados de uso e técnicos:</b> data e hora de acesso, endereço IP, tipo de navegador e registros de erros do sistema, usados para segurança e para corrigir falhas.</li>
+        <li><b>Registros de acesso:</b> a data, a hora (em UTC) e o endereço IP de cada acesso à sua conta, guardados sob sigilo, em ambiente controlado e de segurança, por <b>6 meses</b>, como exige o art. 15 do Marco Civil da Internet (Lei nº 12.965/2014).</li>
+        <li><b>Dados técnicos:</b> tipo de navegador e registros de erros do sistema, usados para segurança e para corrigir falhas.</li>
         <li><b>Aceite dos Termos:</b> a versão dos Termos de Uso aceita e a data do aceite.</li>
+        <li><b>Dados de contratação e fiscais:</b> nome, CPF ou CNPJ e endereço informados na compra, para emitir a nota fiscal.</li>
         <li><b>Contato:</b> informações que você enviar ao pedir suporte ou demonstração.</li>
       </ul>
 
@@ -128,7 +164,7 @@ export function Privacidade() {
         <li>Enviar e-mails do sistema (confirmação de cadastro, convites, recuperação de senha, avisos de plano e de exclusão de dados) — <b>execução de contrato</b>.</li>
         <li>Responder a pedidos de contato e de demonstração enviados pelo formulário do site (nome, e-mail, empresa, telefone, assunto e mensagem) — <b>procedimentos preliminares a contrato</b> e, quando você concordar ao enviar, <b>consentimento</b>. Esses pedidos ficam registrados em nosso banco de dados e geram um aviso por e-mail para a nossa equipe comercial.</li>
         <li>Proteger o sistema contra fraudes e acessos indevidos, medir desempenho e corrigir erros — <b>legítimo interesse</b>.</li>
-        <li>Cumprir obrigações fiscais e legais (por exemplo, notas fiscais) — <b>obrigação legal</b>.</li>
+        <li>Cumprir obrigações fiscais e legais (por exemplo, notas fiscais e a guarda dos registros de acesso do Marco Civil da Internet) — <b>obrigação legal</b>.</li>
         <li>Se passarmos a enviar novidades por e-mail ou a medir visitas ao site de apresentação, isso será feito somente com o seu <b>consentimento</b>, que você pode retirar a qualquer momento.</li>
       </ul>
       <p>Não vendemos dados pessoais e não usamos o conteúdo dos seus projetos para publicidade.</p>
@@ -150,14 +186,15 @@ export function Privacidade() {
       <ul>
         <li>Conexão criptografada (HTTPS) e senhas guardadas com criptografia.</li>
         <li>Isolamento entre empresas: cada empresa só acessa os próprios dados, garantido por regras no banco de dados, e acesso por papéis (Administrador, Orçamentista, Gerência, Somente leitura).</li>
-        <li>Cópias de segurança periódicas e acesso restrito à infraestrutura.</li>
+        <li>Acesso restrito à infraestrutura e registro dos acessos à conta.</li>
       </ul>
       <p>Nenhum sistema é totalmente imune a falhas. Se houver um incidente que possa trazer risco relevante aos titulares, comunicaremos você e a Autoridade Nacional de Proteção de Dados nos termos da lei.</p>
 
       <h2>6. Por quanto tempo guardamos</h2>
       <p>Os pedidos de contato enviados pelo formulário do site são guardados pelo tempo necessário para responder e negociar com você e podem ser excluídos a seu pedido.</p>
-      <p>Guardamos os dados enquanto a conta existir. Depois que o acesso terminar, seguimos o que está nos Termos de Uso: aviso por e-mail, prazo para baixar tudo em Excel e só então exclusão.
-        Podemos manter por mais tempo apenas o que a lei exigir (por exemplo, registros fiscais) e cópias de segurança até o fim do seu ciclo de rotação.</p>
+      <p>Guardamos os dados enquanto a conta existir. Depois que o acesso terminar, seguimos o que está nos Termos de Uso: aviso por e-mail, prazo para exportar em Excel e só então exclusão, que alcança também os arquivos da Biblioteca e as contas de acesso.</p>
+      <p>Os <b>registros de acesso</b> ficam por 6 meses e depois são apagados, salvo ordem judicial ou requisição de autoridade para guardar por mais tempo. Os dados fiscais ficam pelo prazo que a lei exigir.
+        Se existirem cópias de segurança da infraestrutura, elas deixam de existir no fim do ciclo de rotação do provedor.</p>
 
       <h2>7. Seus direitos</h2>
       <p>Você pode pedir, a qualquer momento: confirmação de que tratamos seus dados; acesso; correção de dados incompletos ou errados; anonimização, bloqueio ou eliminação de dados desnecessários;
@@ -166,7 +203,7 @@ export function Privacidade() {
 
       <h2>8. Cookies e armazenamento no navegador</h2>
       <p>O sistema usa o armazenamento local do navegador somente para o que é necessário ao funcionamento: manter você conectado (sessão de login), lembrar a empresa que você selecionou e as suas
-        preferências de tela, como filtros, colunas ocultas e larguras de coluna. Esses itens são essenciais e ficam no seu próprio navegador.</p>
+        preferências de tela, como filtros, colunas ocultas e larguras de coluna, além de um marcador de que o acesso desta sessão já foi registrado. Esses itens são essenciais e ficam no seu próprio navegador.</p>
       <p>Hoje <b>não usamos</b> cookies de publicidade, ferramentas de análise de visitas nem rastreadores de terceiros, no sistema e no site de apresentação. O monitoramento de erros (Sentry) não usa cookies
         e não recebe o seu e-mail nem o conteúdo dos seus projetos. Se um dia passarmos a medir visitas ou a usar cookies não essenciais, pediremos o seu consentimento antes e atualizaremos esta Política.</p>
 
@@ -174,7 +211,7 @@ export function Privacidade() {
       <p>O FCapEx é voltado a profissionais e empresas e não se destina a menores de 18 anos.</p>
 
       <h2>10. Mudanças nesta Política</h2>
-      <p>Podemos atualizar esta Política. Mudanças relevantes serão comunicadas por e-mail ou no próprio sistema. A data da versão está no início desta página.</p>
+      <p>Podemos atualizar esta Política. Mudanças relevantes serão comunicadas no próprio sistema, junto com o pedido de aceite da nova versão dos Termos, e por e-mail quando for o caso. A data da versão está no início desta página.</p>
     </Pagina>
   );
 }

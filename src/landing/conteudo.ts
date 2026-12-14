@@ -95,12 +95,13 @@ export const PERGUNTAS: { p: string; r: string }[] = [
   { p: 'Como o FCapEx trata dados pessoais (LGPD)?', r: 'Tratamos só o necessário para prestar o serviço: e-mail, senha (guardada criptografada), dados de uso e os contatos que você nos envia. Não vendemos dados pessoais e não usamos o conteúdo dos seus projetos para publicidade. Os detalhes estão na Política de Privacidade.' },
   { p: 'Onde ficam armazenados os meus dados?', r: 'Em servidores do Supabase nos Estados Unidos, com conexão criptografada e isolamento entre empresas. Por isso há transferência internacional de dados, com as garantias previstas na LGPD, como explicado na Política de Privacidade.' },
   { p: 'O FCapEx usa cookies ou rastreadores?', r: 'Não usamos cookies de publicidade nem ferramentas de análise de visitas. O navegador guarda apenas o necessário para manter você conectado e lembrar preferências de tela, como filtros e larguras de coluna.' },
-  { p: 'Posso pedir a exclusão da minha conta e dos meus dados?', r: `Sim. Escreva para ${RESPONSAVEL.emailPrivacidade}. Você também pode pedir acesso, correção ou portabilidade dos seus dados, e respondemos em até 15 dias. Antes de excluir, você pode baixar tudo em Excel.` },
+  { p: 'Posso pedir a exclusão da minha conta e dos meus dados?', r: `Sim. Escreva para ${RESPONSAVEL.emailPrivacidade}. Você também pode pedir acesso, correção ou portabilidade dos seus dados, e respondemos em até 15 dias. Antes de excluir, você pode exportar em Excel seus Mapas, estudos e a Carteira.` },
   { p: 'Posso levar os dados para o Excel?', r: 'Sim. Os Mapas de Preços e os estudos podem ser exportados em Excel a qualquer momento.' },
   { p: 'Tem material para aprender a usar?', r: 'Sim. O sistema traz um manual passo a passo e um curso teórico, com exercícios e gabarito, na área logada.' },
   { p: 'Posso testar antes de contratar?', r: 'Sim. O plano Grátis permite conhecer o sistema: 1 projeto, até 30 linhas por Mapa de Preços e 1 usuário.' },
   { p: 'Qual a diferença entre o plano Individual e o Empresa?', r: 'O Individual é a compra de um projeto por 12 meses e já inclui 4 pessoas, uma em cada papel. No Empresa você paga por usuário, cada usuário é uma pessoa, e a cobrança é mensal ou anual.' },
-  { p: 'O que acontece quando o plano Individual termina?', r: 'O projeto fica 3 meses em somente leitura e depois os dados são apagados. Antes disso avisamos por e-mail 30, 7 e 1 dia antes, e você pode baixar tudo em Excel a qualquer momento.' },
+  { p: 'Posso contratar como pessoa física? E se eu desistir?', r: 'Sim. O plano Individual pode ser comprado por pessoa física ou por empresa. Contratando pela internet como consumidor, você pode desistir em até 7 dias corridos da contratação e devolvemos o valor pago.' },
+  { p: 'O que acontece quando o plano Individual termina?', r: 'O projeto fica 3 meses em somente leitura e depois os dados são apagados. Antes disso avisamos por e-mail 30, 7 e 1 dia antes, e você pode exportar em Excel seus Mapas e estudos a qualquer momento. A exclusão leva também os arquivos da Biblioteca e as contas de acesso.' },
 ];
 
 export const INTERESSES: [string, string][] = [

@@ -73,7 +73,7 @@ Enquanto a pessoa convidada **não entra pela primeira vez**, ela aparece na lis
 ### O que a pessoa convidada vê
 
 1. Recebe o e-mail **Convite para o FCapEx** e clica no botão.
-2. Abre a tela **Bem-vindo! Crie sua senha**, digita a senha duas vezes (**mínimo de 8 caracteres**) e clica em **Criar senha e entrar**.
+2. Abre a tela **Bem-vindo! Crie sua senha**, digita a senha duas vezes (**mínimo de 8 caracteres**) e clica em **Criar senha e entrar**. Em seguida, aparece a tela **Aceite os Termos de Uso**: é preciso marcar o aceite e clicar em **Aceitar e continuar** para entrar.
 3. Cai direto na empresa, com o papel que você escolheu (o papel aparece no cartão da conta, no canto inferior esquerdo).
 
 > **Limite de e-mails.** O envio de convites tem um limite por hora. Se o sistema avisar *"Limite de e-mails por hora atingido"*, espere um pouco e tente de novo.

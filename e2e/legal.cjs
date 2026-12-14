@@ -10,6 +10,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.goto(SITE + '/termos');
     await p.getByRole('heading', { name: 'Termos de Uso', level: 1 }).waitFor();
     await p.getByText('3 meses em somente leitura').waitFor();
+    await p.getByRole('heading', { name: '16. Lei aplicável e foro' }).waitFor();
+    await p.getByText('Os resultados são de responsabilidade do usuário').waitFor();
+    await p.getByText('Direito de desistência').waitFor();
     await p.getByText('30, 7 e 1 dia antes').waitFor();
     await p.getByText('NTEC Educação e Treinamentos Ltda').first().waitFor();   // dados da empresa preenchidos: sem aviso de versão preliminar
     if (await p.getByText('Versão preliminar, em revisão jurídica.').count()) throw new Error('aviso de versão preliminar não deveria aparecer');
@@ -17,6 +20,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('heading', { name: 'Política de Privacidade', level: 1 }).waitFor();
     await p.getByText('Lei nº 13.709/2018').waitFor();
     await p.getByRole('heading', { name: '7. Seus direitos' }).waitFor();
+    await p.getByText('Marco Civil da Internet (Lei nº 12.965/2014)').waitFor();
+    await p.getByText('somos apenas o operador').first().waitFor();
     await p.screenshot({ path: `${S}/shots/95-privacidade.png`, fullPage: true });
   });
   await passo('a tela de entrada tem os links e o cadastro exige o aceite', async () => {

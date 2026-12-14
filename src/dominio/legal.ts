@@ -1,9 +1,10 @@
 /**
  * Termos de Uso e Política de Privacidade: versão vigente e dados do responsável.
  * Os campos "PENDENTE" aparecem destacados nas páginas até serem preenchidos aqui (CNPJ, endereço, encarregado, foro).
- * Ao mudar o texto de forma relevante, troque `VERSAO_TERMOS`: o aceite de cada conta guarda a versão aceita.
+ * Ao mudar o texto (de qualquer forma que altere direitos ou deveres), troque `VERSAO_TERMOS` e `RESUMO_MUDANCAS`:
+ * quem aceitou outra versão vê a tela de novo aceite no próximo acesso e só continua depois de aceitar.
  */
-export const VERSAO_TERMOS = '2026-12-11';
+export const VERSAO_TERMOS = '2026-12-14';
 export const PENDENTE = '[a preencher]';
 
 export const RESPONSAVEL = {
@@ -16,8 +17,20 @@ export const RESPONSAVEL = {
   foro: 'Divinópolis/MG',       // comarca para eventuais disputas (sede da empresa; confirmar na revisão jurídica)
 };
 
+/** O que mudou nesta versão, em poucas linhas (aparece na tela de novo aceite). Troque junto com `VERSAO_TERMOS`. */
+export const RESUMO_MUDANCAS = [
+  'O plano Individual passa a poder ser contratado por pessoa física, com o direito de desistir em 7 dias (CDC, art. 49).',
+  'Deixamos claro que o FCapEx é um sistema: os dados e os resultados são de responsabilidade de quem os cadastra e usa.',
+  'Novas cláusulas: capacidade e idade, suspensão e encerramento, suporte e disponibilidade, confidencialidade, licença de uso, incidentes de segurança e nota fiscal.',
+  'Registro dos acessos (data, hora e IP) por 6 meses, como manda o Marco Civil da Internet (art. 15).',
+  'A Política de Privacidade passa a explicar quando somos controladores e quando somos operadores dos dados.',
+];
+
 /** Metadados gravados na conta ao criar o cadastro: qual versão dos Termos foi aceita e quando. */
 export const metadadosAceite = (agora: Date = new Date()) => ({ termos_versao: VERSAO_TERMOS, termos_aceito_em: agora.toISOString() });
+
+/** A conta já aceitou a versão vigente dos Termos? Contas sem aceite gravado (por exemplo, convidadas por e-mail) também precisam aceitar. */
+export const aceitouVersaoAtual = (meta: Record<string, unknown> | null | undefined): boolean => meta?.termos_versao === VERSAO_TERMOS;
 
 /** "2026-12-11" → "11 de dezembro de 2026". */
 export function dataPorExtenso(iso: string): string {

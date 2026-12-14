@@ -120,7 +120,7 @@ export function textoDaFaixa(e: EstadoDoPlano, s: SituacaoPlano): string | null 
       + ' Para renovar, escreva para contato@fcapex.com.br.';
   }
   if (e.tipo === 'leitura') {
-    return `O plano ${s.nome} terminou em ${dataCurta(e.fim)}: a empresa está em somente leitura. Você pode consultar e baixar tudo em Excel.`
+    return `O plano ${s.nome} terminou em ${dataCurta(e.fim)}: a empresa está em somente leitura. Você pode consultar e exportar em Excel.`
       + (e.exclusao ? ` Os dados serão excluídos em ${dataCurta(e.exclusao)}${e.diasParaExclusao !== null ? ` (${diasTexto(e.diasParaExclusao)})` : ''}.` : '')
       + ' Para voltar a editar, renove o plano: contato@fcapex.com.br.';
   }

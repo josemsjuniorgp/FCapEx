@@ -134,6 +134,10 @@ Os dois documentos são **páginas públicas** (abertas sem login), acessíveis 
 
 Ao criar a conta, o seu aceite fica **registrado** junto com a versão dos Termos vigente naquele momento.
 
+**Quando os Termos mudam.** Sempre que a versão muda, no próximo acesso o sistema mostra a tela **Atualizamos os Termos de Uso**, com um resumo do que mudou e os links para os textos completos. Você precisa marcar **Li e aceito…** e clicar em **Aceitar e continuar** para seguir; a nova versão e a data ficam registradas na sua conta. Quem entrou por **convite** vê a mesma tela (**Aceite os Termos de Uso**) logo depois de criar a senha. Se escolher **Não aceito, sair**, a sessão é encerrada e nada é alterado; para exportar e excluir seus dados nesse caso, escreva para o contato indicado nos Termos.
+
+**Registro de acessos.** Como manda o Marco Civil da Internet (art. 15), o sistema guarda a data, a hora e o IP de cada acesso à sua conta, sob sigilo, por 6 meses; depois, apaga.
+
 ---
 
 ## O que observar

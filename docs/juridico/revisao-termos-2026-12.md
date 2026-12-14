@@ -6,6 +6,22 @@ Arquivos analisados: `src/telas/Legal.tsx` (texto) e `src/dominio/legal.ts` (dad
 
 ---
 
+## 0. Andamento (14/12/2026): decisões do dono e o que já foi aplicado no código (local, ainda não publicado)
+
+| Tema | Decisão | Situação |
+|---|---|---|
+| Avisos 30, 7 e 1 dia (A2) | Já configurados e em produção; o texto está certo no caso normal | Redação ajustada: "se o prazo for combinado com menos antecedência, avisamos nos marcos que restarem" e aviso vai aos administradores |
+| Novo aceite a cada mudança (A6) | Obrigatório | Feito: tela "Atualizamos os Termos de Uso" com resumo do que mudou; vale também para convidados |
+| Pessoa física no Individual (B1) | Pode comprar | Feito: Termos §3 e §4, com desistência de 7 dias (CDC art. 49); FAQ |
+| Responsabilidade (B2/B8) | FCapEx é só sistema; dados e resultados são do usuário | Feito: Termos §6 e §10; Política §1 (controlador x operador) |
+| Marco Civil art. 15 (B3) | Aplicar | Feito, e foi preciso construir: a produção **não guardava** IP e hora (tabela de auditoria vazia). Criado registro próprio por 6 meses (migração 36 + função `registrar-acesso` + limpeza) |
+| Cláusulas novas (B8) | Avançar | Feito: capacidade e idade (§2), suspensão e encerramento (§8), suporte e disponibilidade (§9), confidencialidade (§11), licença de uso (§12), incidentes (§13), proteção de dados (§14), nota fiscal (§4) |
+| Backups (A1) | Sem decisão | A promessa de "cópias de segurança periódicas" foi **retirada** do texto até haver backup real |
+
+Ainda dependem de decisão ou de advogado: plano Pro do Supabase (backups), encarregado (identidade), prazos de guarda dos contatos do site e do plano Grátis inativo, DPA, regras de reembolso além dos 7 dias, transferência internacional (cláusulas-padrão da ANPD), texto final de nota fiscal (depende da resposta do contador) e a revisão final por advogado.
+
+---
+
 ## 1. O que foi conferido contra o sistema
 
 | Afirmação do texto | Situação |
@@ -32,7 +48,7 @@ Arquivos analisados: `src/telas/Legal.tsx` (texto) e `src/dominio/legal.ts` (dad
 *Escolha:* (a) migrar para o plano Pro do Supabase (backups diários, sem pausa) e então manter o texto, indicando o período ("mantemos cópias diárias por 7 dias"), ou (b) retirar a promessa até haver backup. **Recomendo (a)**, antes de vender o plano Individual ou Empresa.
 Observação ligada à exclusão automática: o guia de operação recomenda "backup recente" antes de ligar `EXCLUSAO_AUTOMATICA`; sem backup, isso não é possível.
 
-**A2. Três avisos de exclusão nem sempre saem.** O sistema envia, para cada evento, apenas o menor marco (30, 7 ou 1 dia) que ainda cobre o prazo restante. Se o prazo for definido com 5 dias de folga, sai um único aviso. O texto promete "30, 7 e 1 dia antes".
+**A2. Avisos de exclusão (correção: estava exagerado).** Os e-mails estão configurados e em produção. Quando o fim do plano é definido com mais de 30 dias de antecedência (o caso normal), saem os três avisos. Só se o prazo for combinado com menos folga o sistema pula os marcos já passados. O texto promete "30, 7 e 1 dia antes".
 *Redação sugerida (Termos §5):* "Antes de excluir qualquer dado por fim de plano, avisamos por e-mail os administradores da empresa, com até três avisos (30, 7 e 1 dia antes da data da exclusão, conforme o prazo que restar), e só excluímos depois de enviado ao menos um aviso."
 *Também:* os avisos vão para o e-mail de cadastro dos **administradores**. Acrescentar no §2: "Mantenha o e-mail de cadastro atualizado: é para ele que enviamos os avisos do plano; aviso enviado ao e-mail cadastrado vale como comunicação."
 

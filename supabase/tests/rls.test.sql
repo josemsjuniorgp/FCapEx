@@ -1109,3 +1109,20 @@ select pg_temp.confere((select count(*) from public.empresas where id = (select 
   and (select count(*) from public.itens where revisao_id = (select v from ids where k='rP')) > 0, 'a outra empresa não foi tocada');
 select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'excluir a mesma empresa duas vezes');
 delete from storage.objects where bucket_id = 'biblioteca';
+
+-- 38) Registro de acessos (Marco Civil, art. 15): fechado a clientes; o servidor grava; 6 meses e depois a limpeza apaga
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.deve_falhar('select * from public.registros_acesso', 'cliente ler os registros de acesso');
+select pg_temp.deve_falhar($q$insert into public.registros_acesso (usuario_id, ip) values ('00000000-0000-0000-0000-00000000000a', '1.2.3.4')$q$, 'cliente gravar um registro de acesso');
+select pg_temp.deve_falhar('select public.limpar_registros_acesso()', 'cliente chamar a limpeza dos registros de acesso');
+reset role;
+set role service_role;
+insert into public.registros_acesso (usuario_id, ip, agente) values ('00000000-0000-0000-0000-00000000000a', '200.1.2.3', 'teste');
+insert into public.registros_acesso (usuario_id, ip, criado_em) values ('00000000-0000-0000-0000-00000000000a', '200.1.2.4', now() - interval '5 months 25 days');
+insert into public.registros_acesso (usuario_id, ip, criado_em) values ('00000000-0000-0000-0000-00000000000a', '200.1.2.5', now() - interval '6 months 1 day');
+select pg_temp.confere((select count(*) from public.registros_acesso where usuario_id = '00000000-0000-0000-0000-00000000000a') = 3, 'o servidor grava e lê os registros de acesso');
+select pg_temp.confere(public.limpar_registros_acesso() = 1, 'a limpeza apaga só o que passou de 6 meses');
+select pg_temp.confere((select count(*) from public.registros_acesso where usuario_id = '00000000-0000-0000-0000-00000000000a') = 2, 'o registro de 5 meses e 25 dias fica');
+reset role;
+-- o registro sobrevive à exclusão da conta pelo prazo legal (sem chave estrangeira)
+delete from public.registros_acesso;

@@ -123,6 +123,10 @@ export async function convidarMembro(emp: string, email: string, papel: Papel): 
   }
   return data as { situacao: 'adicionado' | 'convidado'; usuario_id: string };
 }
+/** Registra o acesso (data, hora e IP, lidos no servidor) para cumprir o art. 15 do Marco Civil. Falha em silêncio: nunca atrapalha o uso. */
+export async function registrarAcesso(): Promise<void> {
+  try { await supabase.functions.invoke('registrar-acesso', { body: {} }); } catch { /* o registro é melhor esforço no navegador */ }
+}
 export interface PedidoContato { nome: string; email: string; empresa: string; telefone: string; interesse: string; usuarios: string; mensagem: string; privacidade: boolean; site: string }
 /** Pedido de contato/demonstração da página inicial (visitante sem login). Quem recebe é definido no servidor. */
 export async function enviarContato(p: PedidoContato): Promise<void> {

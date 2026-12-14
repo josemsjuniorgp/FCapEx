@@ -49,6 +49,11 @@ async function email(para, assunto) {
     await p.screenshot({ path: `${S}/shots/8-criar-senha.png` });
     await p.getByLabel('Nova senha').fill('senha-bob-123'); await p.getByLabel('Repita a senha').fill('senha-bob-123');
     await p.getByRole('button', { name: 'Criar senha e entrar' }).click();
+    // quem entra por convite nunca aceitou os Termos: a tela de aceite vem antes do sistema
+    await p.getByRole('heading', { name: 'Aceite os Termos de Uso' }).waitFor();
+    if (await p.getByTestId('mudancas-termos').count()) throw new Error('quem nunca aceitou não precisa do resumo de mudanças');
+    await p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade').check();
+    await p.getByRole('button', { name: 'Aceitar e continuar' }).click();
     await p.locator('.conta-cab small', { hasText: 'Orçamentista' }).waitFor();
     await p.getByText('Engenharia Convites').first().waitFor();
     if (p.url().includes('access_token')) throw new Error('token ficou na barra de endereço');

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, tipoLinkInicial } from '../dados/supabase';
-import { carregarTodosParametros, ESCOPO_MODELO, lerPlano, minhasEmpresas, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
+import { carregarTodosParametros, ESCOPO_MODELO, lerPlano, minhasEmpresas, registrarAcesso, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
 import type { SituacaoPlano } from '../dominio/planos';
 import type { Parametros } from '../dominio/tipos';
 import { ehRestrito, papelNoProjeto as papelDe, podeEditarAlgumProjeto, podeEditarNoProjeto, veCarteira as veCarteiraDe, type AcessoMembro, type PapelAcesso } from '../dominio/acesso';
@@ -53,6 +53,7 @@ export const useSessao = () => {
 };
 
 const CHAVE = 'fcapex:empresa';
+const CHAVE_ACESSO = 'fcapex:acesso-registrado';
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [sessao, setSessao] = useState<Session | null>(null);
@@ -68,6 +69,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((e, s) => { setSessao(s); if (e === 'PASSWORD_RECOVERY') setDefinirSenha('recovery'); });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Marco Civil, art. 15: um registro de acesso (IP e hora, gravados no servidor) a cada login ou nova sessão do navegador
+  useEffect(() => {
+    const id = sessao?.user.id;
+    if (!id) return;
+    if (sessionStorage.getItem(CHAVE_ACESSO) === id) return;
+    sessionStorage.setItem(CHAVE_ACESSO, id);
+    registrarAcesso();
+  }, [sessao?.user.id]);
 
   const recarregarEmpresas = useCallback(async () => {
     setEmpresas(await minhasEmpresas());
@@ -108,7 +118,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setEmpresaId(id);
   };
 
-  const sair = async () => { await supabase.auth.signOut(); escolherEmpresa(null); };
+  const sair = async () => { sessionStorage.removeItem(CHAVE_ACESSO); await supabase.auth.signOut(); escolherEmpresa(null); };
 
   return (
     <C.Provider value={{
