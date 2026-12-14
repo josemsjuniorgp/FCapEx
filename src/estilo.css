@@ -1046,3 +1046,5 @@ input[type=checkbox]:disabled{cursor:default}
 .copiar-grupo { display: grid; gap: 6px; }
 .copiar-itens { list-style: none; margin: 0; padding: 4px 0 0 4px; max-height: 190px; overflow: auto; display: grid; gap: 4px; }
 .copiar-todos { padding-bottom: 4px; border-bottom: 1px solid var(--borda, #dbe3e6); }
+.do-crono{background:var(--accent-soft)}
+.do-crono input{font-style:italic;color:var(--accent)}

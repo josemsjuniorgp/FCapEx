@@ -83,6 +83,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await nova.getByLabel('Nome da taxa').fill('Civil 5%'); await nova.getByLabel('Taxa ao ano (%)').fill('5');
     await nova.getByRole('button', { name: 'Criar taxa' }).click();
     await p.getByText('Civil 5% criada.').waitFor();
+    await p.waitForTimeout(800);                                                         // a tela recarrega os parâmetros depois de criar
     const c = cartao('Civil 5%');
     await c.getByLabel('Taxa ao ano (%)').fill('5,5');
     await c.getByRole('button', { name: 'Salvar' }).click();

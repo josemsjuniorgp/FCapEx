@@ -10,7 +10,7 @@ import { bdiFinal, calcular, detalheCheck, gruposPorTitulo, niveisTitulos, totai
 import { CENTRALIZADAS, colunasCompletas, idDoTributo, OBRIGATORIAS, OPCOES, type Coluna } from '../dominio/colunas';
 import { parseNum } from '../dominio/normalizacao';
 import { calcularCpu, precoNaMoeda, precosDesatualizados, ROTULO_SITUACAO_CPU, statusCpuDoItem } from '../dominio/cpu';
-import { escalationDaLinha, ROTULO_SITUACAO_ESCALATION, type DatasPadrao, type Escalation } from '../dominio/escalation';
+import { escalationDaLinha, ROTULO_SITUACAO_ESCALATION, type DatasPadrao, type Escalation, type PontoGasto } from '../dominio/escalation';
 import { itemVazio } from '../dominio/pq';
 import type { Bdi, Frete, Resultado } from '../dominio/tipos';
 import type { Cpu } from '../dominio/cpu';
@@ -311,7 +311,7 @@ export function EditorPx() {
   async function emitir() {
     if (!px || !t) return;
     setPerguntar(null);
-    if (await acao(() => emitirRevisao(px.id, t.ger), `Rev ${revAtual?.numero} emitida. A edição continua na Rev ${(revAtual?.numero ?? 0) + 1}.`)) carregar();
+    if (await acao(() => emitirRevisao(px.id, t.ger, datas.cronograma ? datas.gastoPorArea : undefined), `Rev ${revAtual?.numero} emitida. A edição continua na Rev ${(revAtual?.numero ?? 0) + 1}.`)) carregar();
   }
 
   /** Insere ou exclui uma coluna desta PX (para todos). Os valores dos itens ficam guardados. */
@@ -810,12 +810,17 @@ function Celula({ c, it, r, editavel, moedas, simbolo, dica, onSalvar, onAbrir, 
         </td>
       );
     }
-    const propria = c.k === 'dbase' ? it.dbase : it.dgasto, padrao = c.k === 'dbase' ? datas.base : datas.gasto;
-    const dica = propria ? undefined : padrao ? `Em branco: usa a data do Mapa (${padrao.split('-').reverse().join('/')})` : 'Em branco: sem data. Informe aqui ou em Dados do Mapa.';
-    if (!editavel) return <td className="txt" title={dica}>{propria ? propria.split('-').reverse().join('/') : ''}</td>;
+    const propria = c.k === 'dbase' ? it.dbase : it.dgasto;
+    const padrao = c.k === 'dbase' ? datas.base : e.gasto;
+    const doCrono = c.k === 'dgasto' && !propria && e.origemGasto === 'cronograma';
+    const br = (d: string) => d.split('-').reverse().join('/');
+    const dica = propria ? undefined
+      : doCrono ? `Em branco: usa a data do Cronograma para a Área ${it.area} (${br(e.gasto!)})`
+      : padrao ? `Em branco: usa a data do Mapa (${br(padrao)})` : 'Em branco: sem data. Informe aqui ou em Dados do Mapa.';
+    if (!editavel) return <td className="txt" title={dica}>{propria ? br(propria) : doCrono ? <span className="do-crono">{br(e.gasto!)} (Cronograma)</span> : ''}</td>;
     return (
-      <td className={'in-c' + (it.esc && !propria && !padrao ? ' miss' : '')}>
-        <input type="date" className="data-in" value={propria ?? ''} title={dica} aria-label={c.h}
+      <td className={'in-c' + (it.esc && !propria && !padrao ? ' miss' : '') + (doCrono ? ' do-crono' : '')}>
+        <input type="date" className="data-in" value={propria ?? (doCrono ? e.gasto! : '')} title={dica} aria-label={c.h}
           onChange={ev => onSalvar(ev.target.value || null)} />
       </td>
     );
@@ -937,6 +942,24 @@ function DadosPx({ px, projetos, emitidas, revAtual, podeEditar, datas, onDatas,
         <label className="fld">Data prevista do gasto
           <input type="date" className="in" disabled={!podeEditar} value={datas.gasto ?? ''} aria-label="Data do gasto padrão do Mapa"
             onChange={async e => { const d = { ...datas, gasto: e.target.value || null }; if (await acao(() => gravarDatasDoMapa(px.id, d), 'Data do gasto salva.')) onDatas(d); }} /></label>
+        {datas.cronograma !== undefined && <>
+          <label className="fld">Data do gasto pelo Cronograma
+            <select className="in" disabled={!podeEditar} value={datas.cronograma ?? ''} aria-label="Data do gasto pelo Cronograma"
+              onChange={async e => {
+                const d = { ...datas, cronograma: (e.target.value || null) as PontoGasto | null };
+                if (await acao(() => gravarDatasDoMapa(px.id, d), 'Opção do Cronograma salva.')) onDatas(await lerDatasDoMapa(px.id));
+              }}>
+              <option value="">Não usar</option>
+              <option value="inicio">Início da atividade</option>
+              <option value="meio">Meio da atividade</option>
+              <option value="fim">Fim da atividade</option>
+            </select></label>
+          {datas.cronograma
+            ? <span className="note" data-testid="cronograma-areas">{Object.keys(datas.gastoPorArea ?? {}).length
+              ? `${plural(Object.keys(datas.gastoPorArea ?? {}).length, 'Área tem', 'Áreas têm')} data vinda do Cronograma. A data da linha (se houver) continua valendo antes; a data acima vale para as Áreas sem atividade.`
+              : 'Nenhuma Área encontrada: no Cronograma, crie atividades com custo "Ligado a um Mapa" informando a Área, e defina a data de partida do projeto.'}</span>
+            : <span className="note">Cada linha herda a data da atividade do Cronograma ligada à sua Área (início, meio ou fim). Ao emitir a revisão, as datas ficam congeladas.</span>}
+        </>}
       </div>
       <div className="group-box stack" style={{ gap: 8 }}>
         <strong>Revisões</strong>

@@ -2,9 +2,9 @@
 import { supabase } from './supabase';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
-import type { DatasPadrao, Escalation } from '../dominio/escalation';
+import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
 import type { FotoParametros } from '../dominio/revisoes';
-import type { DepCrono, ItemCrono } from '../dominio/cronograma';
+import { gastoPorArea, type DepCrono, type ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 import { normalizarMontadorOpex, type MontadorOpex } from '../dominio/montadores';
@@ -52,7 +52,7 @@ export const MSG_SEM_CPU = 'O recurso de CPU ainda não está ativo no banco de 
 /** O banco ainda não recebeu a atualização do escalation (tabela escalations e colunas data_base, data_gasto, escalation_id). */
 export const MSG_SEM_ESCALATION = 'O recurso de escalation ainda não está ativo no banco de dados (falta aplicar a atualização do banco).';
 export function traduzErro(msg: string): string {
-  if (/(table|relation) .*\bescalations?\b|'escalations'|escalation_id|data_base|data_gasto/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_ESCALATION;
+  if (/(table|relation) .*\bescalations?\b|'escalations'|escalation_id|data_base|data_gasto|gasto_do_cronograma/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_ESCALATION;
   if (/escalations_empresa_id_projeto_id_nome_key/i.test(msg)) return 'Já existe uma taxa de escalation com esse nome.';
   if (/(table|relation) .*\bcpus?\b|cpu_insumos|cpu_id|'cpus'/i.test(msg) && /schema cache|does not exist|could not find|column/i.test(msg)) return MSG_SEM_CPU;
   if (ehMensagemDeLimite(msg)) return limpaMensagemDeLimite(msg);   // limite do plano: o banco já escreve a frase em português
@@ -210,15 +210,36 @@ export async function usoDasEscalations(emp: string): Promise<Record<string, num
   } catch (e) { if (e instanceof Error && e.message === MSG_SEM_ESCALATION) return {}; throw e; }
 }
 
-/** Datas padrão do Mapa (data-base do preço e data do gasto), lidas à parte para funcionar em banco sem a atualização. */
+/**
+ * Datas padrão do Mapa (data-base do preço e data do gasto), lidas à parte para funcionar em banco sem a atualização.
+ * Com a opção "usar o Cronograma" ligada, também calcula a data do gasto de cada Área a partir das atividades do Cronograma do projeto.
+ */
 export async function lerDatasDoMapa(pxId: string): Promise<DatasPadrao> {
-  const { data, error } = await supabase.from('pxs').select('data_base, data_gasto').eq('id', pxId).single();
-  if (error || !data) return { base: null, gasto: null };
-  const d = data as { data_base: string | null; data_gasto: string | null };
-  return { base: d.data_base ?? null, gasto: d.data_gasto ?? null };
+  let r = await supabase.from('pxs').select('data_base, data_gasto, projeto_id, gasto_do_cronograma').eq('id', pxId).single();
+  // banco sem a migração do Cronograma: lê só as datas
+  if (r.error && /gasto_do_cronograma/i.test(r.error.message)) r = await supabase.from('pxs').select('data_base, data_gasto, projeto_id').eq('id', pxId).single() as unknown as typeof r;
+  if (r.error || !r.data) return { base: null, gasto: null };
+  const d = r.data as unknown as { data_base: string | null; data_gasto: string | null; projeto_id: string; gasto_do_cronograma?: PontoGasto | null };
+  // `cronograma` fica indefinido quando o banco não tem a coluna (a opção não aparece e nada é gravado nela)
+  const datas: DatasPadrao = { base: d.data_base ?? null, gasto: d.data_gasto ?? null, ...(d.gasto_do_cronograma === undefined ? {} : { cronograma: d.gasto_do_cronograma }) };
+  if (datas.cronograma) {
+    try {
+      const [proj, crono] = await Promise.all([
+        supabase.from('projetos').select('data_partida').eq('id', d.projeto_id).single(),
+        listarCronograma(d.projeto_id),
+      ]);
+      const partida = (proj.data as { data_partida: string | null } | null)?.data_partida ?? '';
+      datas.gastoPorArea = gastoPorArea(crono.itens, crono.deps, pxId, partida, datas.cronograma);
+    } catch { datas.gastoPorArea = {}; }
+  }
+  return datas;
 }
+/** Grava as datas padrão do Mapa; a opção do Cronograma só é gravada quando informada (e as datas derivadas nunca). */
 export const gravarDatasDoMapa = async (pxId: string, d: DatasPadrao) =>
-  ok(await supabase.from('pxs').update({ data_base: d.base || null, data_gasto: d.gasto || null }).eq('id', pxId));
+  ok(await supabase.from('pxs').update({
+    data_base: d.base || null, data_gasto: d.gasto || null,
+    ...(d.cronograma === undefined ? {} : { gasto_do_cronograma: d.cronograma }),
+  }).eq('id', pxId));
 
 // ------------------------------------------------------------------ CPU (composição de preços unitários)
 interface InsumoDb {
@@ -415,7 +436,7 @@ const CAMPOS_REVISAO = 'id, px_id, numero, emitida_em, total, bdis_congelados';
 /** Converte a foto dos parâmetros vinda do banco (jsonb) para o formato do domínio; formato inesperado = sem foto. */
 function fotoDoBanco(f: unknown): FotoParametros | null {
   if (!f || typeof f !== 'object') return null;
-  const x = f as { cambio?: Record<string, number | string | null>; moedas?: Moeda[]; tributos?: TributoDb[]; fretes?: Frete[]; escalations?: EscalationDb[]; datas?: { base?: string | null; gasto?: string | null } };
+  const x = f as { cambio?: Record<string, number | string | null>; moedas?: Moeda[]; tributos?: TributoDb[]; fretes?: Frete[]; escalations?: EscalationDb[]; datas?: { base?: string | null; gasto?: string | null; gasto_por_area?: Record<string, string> } };
   if (!x.cambio || typeof x.cambio !== 'object') return null;
   const num = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
   return {
@@ -424,7 +445,10 @@ function fotoDoBanco(f: unknown): FotoParametros | null {
     tributos: (x.tributos ?? []).map(tributoDoBanco),
     fretes: (x.fretes ?? []).map(r => ({ id: r.id, tipo: r.tipo, nome: r.nome, local: r.local, criterio: r.criterio, valor: Number(r.valor), moeda: r.moeda })),
     escalations: (x.escalations ?? []).map(e => ({ id: e.id, nome: e.nome, taxa: Number(e.taxa), observacao: e.observacao ?? '' })),
-    datas: { base: x.datas?.base ?? null, gasto: x.datas?.gasto ?? null },
+    datas: {
+      base: x.datas?.base ?? null, gasto: x.datas?.gasto ?? null,
+      ...(x.datas?.gasto_por_area && typeof x.datas.gasto_por_area === 'object' ? { gastoPorArea: x.datas.gasto_por_area } : {}),
+    },
   };
 }
 export async function listarRevisoes(pxId: string): Promise<Revisao[]> {
@@ -441,8 +465,12 @@ export async function listarRevisoes(pxId: string): Promise<Revisao[]> {
 /** Revisões de todas as PX da empresa (para os cartões). */
 export const revisoesDaEmpresa = async (emp: string) =>
   ok(await supabase.from('revisoes').select('id, px_id, numero, emitida_em, total').eq('empresa_id', emp)) as Revisao[];
-export const emitirRevisao = async (px: string, total: number) =>
-  ok(await supabase.rpc('emitir_revisao', { px, total_geral: Math.round(total * 100) / 100 })) as string;
+/** Emite a revisão; `gastoPorArea` (datas vindas do Cronograma) é congelado junto, e só é enviado quando houver. */
+export const emitirRevisao = async (px: string, total: number, gastoPorArea?: Record<string, string>) =>
+  ok(await supabase.rpc('emitir_revisao', {
+    px, total_geral: Math.round(total * 100) / 100,
+    ...(gastoPorArea && Object.keys(gastoPorArea).length ? { gasto_por_area: gastoPorArea } : {}),
+  })) as string;
 
 // ------------------------------------------------------------------ itens
 interface ItemDb {

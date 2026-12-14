@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calcularCronograma, capexPorAnoCalendario, criaCiclo, custoDoItem, dataBr, desembolsoPorAno, desembolsoPorAnoCalendario, estrutura, fracaoTransicaoDe,
-  nivelMaximo, resumoParaEstudo, somarDias,
+  gastoPorArea, nivelMaximo, resumoParaEstudo, somarDias,
   type AreasDosMapas, type DepCrono, type ItemCrono,
 } from './cronograma';
 
@@ -184,5 +184,45 @@ describe('transição e calendário', () => {
     const a = [I('p', 1, 'atividade', 'A', 400), I('m', 1, 'marco', 'M', 0, v(500))];
     const c = desembolsoPorAnoCalendario(a, calcularCronograma(a, [D('m', 'p')]), {}, '2027-03-01');   // dia 400 = abril/2028
     expect(c[2028]).toBe(500);
+  });
+});
+
+describe('data do gasto por Área, lida do Cronograma (Escalation)', () => {
+  const MAPA = 'mapa-1';
+  const A = (id: string, nome: string, duracao: number, area: string, pct = 1, mapa = MAPA): ItemCrono =>
+    I(id, 1, 'atividade', nome, duracao, { custoModo: 'mapa', mapaId: mapa, area, pct });
+  const PARTIDA = '2027-01-01';
+
+  it('usa o início, o meio ou o fim da atividade ligada à Área', () => {
+    const its = [A('a', 'Civil', 100, '10')];
+    expect(gastoPorArea(its, [], MAPA, PARTIDA, 'inicio')).toEqual({ '10': '2027-01-01' });
+    expect(gastoPorArea(its, [], MAPA, PARTIDA, 'meio')).toEqual({ '10': somarDias(PARTIDA, 50) });
+    expect(gastoPorArea(its, [], MAPA, PARTIDA, 'fim')).toEqual({ '10': somarDias(PARTIDA, 100) });
+  });
+  it('respeita as dependências: a atividade seguinte só começa depois da anterior', () => {
+    const its = [A('a', 'Civil', 100, '10'), A('b', 'Montagem', 60, '20')];
+    const r = gastoPorArea(its, [D('b', 'a', 10)], MAPA, PARTIDA, 'inicio');
+    expect(r).toEqual({ '10': '2027-01-01', '20': somarDias(PARTIDA, 110) });
+  });
+  it('Área em várias atividades: média ponderada pelo percentual', () => {
+    // 75% da Área na atividade que começa no dia 0 (meio = 50) e 25% na que começa no dia 100 (meio = 130): 0,75*50 + 0,25*130 = 70
+    const its = [A('a', 'Parte 1', 100, '10', 0.75), A('b', 'Parte 2', 60, '10', 0.25)];
+    expect(gastoPorArea(its, [D('b', 'a')], MAPA, PARTIDA, 'meio')).toEqual({ '10': somarDias(PARTIDA, 70) });
+  });
+  it('percentual zero em todas: média simples; pacote e atividade sem Área ou de outro Mapa ficam de fora', () => {
+    const its = [A('a', 'Zero 1', 40, '10', 0), A('b', 'Zero 2', 40, '10', 0), A('c', 'Sem área', 40, ''), A('d', 'Outro mapa', 40, '30', 1, 'outro'),
+      I('p', 1, 'pacote', 'Pacote'), I('v', 2, 'atividade', 'Valor fixo', 30, v(1000))];
+    const r = gastoPorArea(its, [D('b', 'a')], MAPA, PARTIDA, 'inicio');
+    expect(Object.keys(r)).toEqual(['10']);
+    expect(r['10']).toBe(somarDias(PARTIDA, 20));   // inícios nos dias 0 e 40
+  });
+  it('dependências em círculo, partida inválida ou Mapa vazio: nenhuma data', () => {
+    const its = [A('a', 'A', 10, '10'), A('b', 'B', 10, '20')];
+    expect(gastoPorArea(its, [D('b', 'a'), D('a', 'b')], MAPA, PARTIDA, 'meio')).toEqual({});
+    expect(gastoPorArea(its, [], MAPA, '', 'meio')).toEqual({});
+    expect(gastoPorArea(its, [], '', PARTIDA, 'meio')).toEqual({});
+  });
+  it('o nome da Área ignora espaços nas pontas', () => {
+    expect(gastoPorArea([A('a', 'Civil', 10, ' 10 ')], [], MAPA, PARTIDA, 'inicio')).toEqual({ '10': '2027-01-01' });
   });
 });

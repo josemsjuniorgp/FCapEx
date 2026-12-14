@@ -466,7 +466,7 @@ function abaParametros(wb: ExcelJS.Workbook, d: DadosExportacao, quando: string)
       escs.map(e => [e.nome, e.observacao, e.taxa, d.itens.filter(i => !i.titulo && i.esc === e.id).length]), [null, null, '0.00%', '0']);
     const dm = d.datas;
     const ne = ws.getCell(linha - 2, 1);
-    ne.value = `Escalation = Total geral × ((1 + taxa)^anos − 1), com anos entre a data-base do preço e a data do gasto (dias ÷ 365,25).${dm?.base || dm?.gasto ? ` Datas padrão do Mapa: base ${dm.base ? dm.base.split('-').reverse().join('/') : '—'}, gasto ${dm.gasto ? dm.gasto.split('-').reverse().join('/') : '—'}.` : ''}`;
+    ne.value = `Escalation = Total geral × ((1 + taxa)^anos − 1), com anos entre a data-base do preço e a data do gasto (dias ÷ 365,25).${dm?.base || dm?.gasto ? ` Datas padrão do Mapa: base ${dm.base ? dm.base.split('-').reverse().join('/') : '—'}, gasto ${dm.gasto ? dm.gasto.split('-').reverse().join('/') : '—'}.` : ''}${dm?.gastoPorArea && Object.keys(dm.gastoPorArea).length ? ' A data do gasto das Áreas ligadas ao Cronograma vem das atividades do projeto (sem data própria na linha).' : ''}`;
     ne.font = { name: FONTE, size: 9, italic: true, color: { argb: COR.cinza } };
   }
   bloco('Tributos', ['Tributo', 'Aplica-se a', 'Alíquota', 'Forn. / Serv. / Nac. / Imp.'],

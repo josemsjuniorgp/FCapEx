@@ -180,6 +180,16 @@ A janela mostra, em tempo real, a conta (*70,0% de R$ 6.292.826,45 = R$ 4.404.97
 
 > **Um aviso não é um erro.** Se você distribuir menos de 100%, o cronograma calcula, mas o CapEx que o estudo recebe fica menor que o do Mapa. Confira o indicador antes de aplicar.
 
+### 5.2 Data do gasto pelo Cronograma (escalation)
+
+As atividades ligadas a uma Área também podem **dar a data do gasto** ao Mapa, para o cálculo do escalation ([capítulo 9, seção 7](09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto)). No Mapa, abra **Dados do Mapa** e escolha **Data do gasto pelo Cronograma**: **Início**, **Meio** ou **Fim da atividade**.
+
+- A data é calculada a partir da **data de partida** do projeto e das datas da atividade (início, meio ou fim).
+- Se uma Área é dividida entre várias atividades, a data é a **média ponderada** pela **parte (%)** de cada uma.
+- Atividades **sem custo ligado à Área** e pacotes não entram. Sem data de partida ou com dependências em círculo, nenhuma data é calculada.
+- A data digitada na linha **vale mais** que a do Cronograma; a data padrão do Mapa vale para as Áreas sem atividade.
+- Ao **emitir a revisão**, as datas ficam **congeladas**: mudar o Cronograma depois não altera as revisões já emitidas (a revisão em edição acompanha o Cronograma).
+
 ---
 
 ## 6. Desembolso por ano e anos de obra

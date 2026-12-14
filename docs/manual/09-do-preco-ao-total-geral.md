@@ -207,7 +207,7 @@ O **Total geral** é o custo **na data-base** do preço. Se o gasto acontece dep
 > **Escalation (R$) = Total geral × ((1 + taxa)<sup>anos</sup> − 1)**  ·  **Total com escalation = Total geral + Escalation**
 
 - **taxa** é a taxa ao ano escolhida na linha ([capítulo 5, seção 8](05-padroes-e-parametros.md#8-escalation-reajuste-de-preços-no-tempo));
-- **anos** é o número de dias entre a **Data-base do preço** e a **Data do gasto**, dividido por 365,25;
+- **anos** é o número de dias entre a **Data-base do preço** e a **Data do gasto**, dividido por 365,25. A Data do gasto vem, nesta ordem, da **própria linha**, do **Cronograma** (pela Área da linha, se a opção estiver ligada em *Dados do Mapa*) ou da **data padrão do Mapa**;
 - se o gasto for **antes** da data-base, são **0 ano** (o sistema não reduz preços);
 - como incide sobre o **Total geral**, o reajuste alcança também o **BDI, o frete, os tributos e a provisão** da linha, proporcionalmente.
 

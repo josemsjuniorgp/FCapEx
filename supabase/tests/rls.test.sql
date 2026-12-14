@@ -931,3 +931,26 @@ select pg_temp.confere((select tipo from public.avisos_plano_pendentes() where e
 select pg_temp.como('00000000-0000-0000-0000-000000000030');
 select pg_temp.confere(public.situacao_plano((select v from ids where k='P')) -> 'exclusao_prevista' = 'null'::jsonb, 'plano Empresa não tem exclusão prevista');
 reset role;
+
+-- 33) Escalation E2: data do gasto vinda do Cronograma (pxs.gasto_do_cronograma) congelada na emissão
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into ids values ('pxcr', public.criar_px((select v from ids where k='projA'), 'Cronograma', 'PX Padrão', array['seq'], '', '{}'::jsonb, 'PX-CRON-01'));
+select pg_temp.confere((select gasto_do_cronograma is null from public.pxs where id = (select v from ids where k='pxcr')), 'a opção do Cronograma começa desligada');
+update public.pxs set gasto_do_cronograma = 'meio' where id = (select v from ids where k='pxcr');
+select pg_temp.confere((select gasto_do_cronograma from public.pxs where id = (select v from ids where k='pxcr')) = 'meio', 'liga a opção (meio)');
+select pg_temp.deve_falhar(format($q$update public.pxs set gasto_do_cronograma = 'depois' where id = %L$q$, (select v from ids where k='pxcr')), 'ponto inválido do Cronograma');
+update public.pxs set data_base = '2026-01-01', data_gasto = '2027-12-31' where id = (select v from ids where k='pxcr');
+-- datas inválidas (não é objeto) são recusadas e nada é emitido
+select pg_temp.deve_falhar(format($q$select public.emitir_revisao(%L, 0, '["2027-03-15"]'::jsonb)$q$, (select v from ids where k='pxcr')), 'datas do Cronograma que não são um objeto');
+select pg_temp.confere((select emitida_em is null from public.revisoes where px_id = (select v from ids where k='pxcr') and numero = 0), 'emissão recusada não emite');
+select public.emitir_revisao((select v from ids where k='pxcr'), 0, '{"10": "2027-03-15", "20": "2027-09-01"}'::jsonb);
+select pg_temp.confere((select parametros_congelados -> 'datas' -> 'gasto_por_area' ->> '10' from public.revisoes where px_id = (select v from ids where k='pxcr') and numero = 0) = '2027-03-15', 'a foto guarda a data do Cronograma da Área 10');
+select pg_temp.confere((select parametros_congelados -> 'datas' -> 'gasto_por_area' ->> '20' from public.revisoes where px_id = (select v from ids where k='pxcr') and numero = 0) = '2027-09-01', 'a foto guarda a data do Cronograma da Área 20');
+select pg_temp.confere((select parametros_congelados -> 'datas' ->> 'gasto' from public.revisoes where px_id = (select v from ids where k='pxcr') and numero = 0) = '2027-12-31', 'a data padrão do Mapa continua na foto');
+-- chamada antiga (2 argumentos): sem datas do Cronograma na foto
+select public.emitir_revisao((select v from ids where k='pxcr'), 0);
+select pg_temp.confere((select parametros_congelados -> 'datas' ? 'gasto_por_area' from public.revisoes where px_id = (select v from ids where k='pxcr') and numero = 1) = false, 'sem datas do Cronograma a foto não traz gasto_por_area');
+select pg_temp.confere((select count(*) from pg_proc where proname = 'emitir_revisao') = 1, 'só existe uma emitir_revisao (sem sobrecarga ambígua)');
+reset role;
+-- só quem está logado executa (visitante anônimo não)
+select pg_temp.confere(not has_function_privilege('anon', 'public.emitir_revisao(uuid, numeric, jsonb)', 'execute'), 'anônimo não executa emitir_revisao');

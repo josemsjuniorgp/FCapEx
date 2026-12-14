@@ -315,9 +315,13 @@ Primeira versão (decidida em 11/12/2026): taxas % ao ano por categoria (tabela 
 data-base do preço e data prevista do gasto por linha (padrão por Mapa em "Dados do Mapa"), escalation = Total geral × ((1 + taxa)^anos − 1)
 (BDI, frete e tributos acompanham proporcionalmente), mostrado **à parte** do custo-base ("Total com escalation"); só no Mapa.
 **Implementada** (migração `20261211000027_escalation.sql`; código em `src/dominio/escalation.ts`, `src/telas/Escalation.tsx`, colunas `esc`/`dbase`/`dgasto`/`escv`/`totesc` na grade; roteiro `e2e/escalation.cjs`; manual cap. 5 seção 8 e cap. 9 seção 7).
+**E2 implementada** (migração `20261215000030_gasto_do_cronograma.sql`; **aplicar à mão em produção** e registrar `20261215000030 gasto_do_cronograma` em `schema_migrations`):
+`pxs.gasto_do_cronograma` ('inicio'|'meio'|'fim'|null) liga o Mapa ao Cronograma pela Área; `gastoPorArea` (`src/dominio/cronograma.ts`, média ponderada por %) e `gastoDaLinha`
+(`src/dominio/escalation.ts`; prioridade linha > Cronograma > padrão do Mapa). `lerDatasDoMapa` calcula as datas; `emitir_revisao(px, total, gasto_por_area)` congela em
+`parametros_congelados.datas.gasto_por_area`. Tolerante a banco sem a migração (a opção some). Roteiro `e2e/gastocrono.cjs`; manual cap. 5, 9 e 14 (seção 5.2).
 Melhorias futuras (implementar com o tempo, nesta ordem de interesse):
 - **E1. Índices mensais** (INCC, IPCA, IGP-M, PPI etc.): curva de índice por mês em vez de uma taxa única ao ano.
-- **E2. Data do gasto ligada ao Cronograma**: a linha herda a data da atividade (início, meio ou fim) em vez de data digitada.
+- ~~E2. Data do gasto ligada ao Cronograma~~ (feito, migração 30; ver abaixo).
 - **E3. Escalation nos estudos**: o fluxo ano a ano e o VPL usam os valores escalonados na data de cada gasto (nominal x real).
 - **E4. Taxas diferentes por ano** (ex.: 6% em 2027, 4% em 2028) na mesma taxa.
 - ~~E5. Congelar taxas e datas padrão do Mapa na emissão da revisão~~ (feito, junto com câmbio, tributos e fretes; migração 28).

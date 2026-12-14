@@ -15,8 +15,16 @@ export interface Escalation {
   observacao: string;
 }
 
-/** Datas padrão do Mapa (valem para as linhas sem data própria). Formato AAAA-MM-DD. */
-export interface DatasPadrao { base: string | null; gasto: string | null }
+/** Ponto da atividade do Cronograma que vira a data do gasto (o custo é distribuído linearmente do início ao término: o meio é a data média). */
+export type PontoGasto = 'inicio' | 'meio' | 'fim';
+
+/**
+ * Datas padrão do Mapa (valem para as linhas sem data própria). Formato AAAA-MM-DD.
+ * `cronograma` = ponto escolhido para ler a data do gasto no Cronograma (nulo = desligado).
+ * `gastoPorArea` = datas já calculadas do Cronograma, por Área do Mapa (vazio se desligado). Mudar o Cronograma depois de emitir
+ * uma revisão não a altera: o mapa Área → data entra na foto da emissão.
+ */
+export interface DatasPadrao { base: string | null; gasto: string | null; cronograma?: PontoGasto | null; gastoPorArea?: Record<string, string> }
 
 export const DIAS_POR_ANO = 365.25;
 
@@ -48,17 +56,30 @@ export interface EscalationDaLinha {
   anos: number | null;
   /** fator multiplicador do Total geral; null quando não se aplica */
   fator: number | null;
-  /** datas efetivas (da linha, ou o padrão do Mapa) */
+  /** datas efetivas (da linha, do Cronograma ou o padrão do Mapa) */
   base: string | null;
   gasto: string | null;
+  /** de onde veio a data do gasto: digitada na linha, do Cronograma (pela Área) ou o padrão do Mapa */
+  origemGasto: 'linha' | 'cronograma' | 'mapa' | null;
 }
 
-export interface LinhaEscalation { esc: string | null; dbase: string | null; dgasto: string | null }
+export interface LinhaEscalation { esc: string | null; dbase: string | null; dgasto: string | null; area?: string }
 
-/** Situação e fator de escalation de uma linha: taxa escolhida + datas (próprias ou padrão do Mapa). */
+/** Data do gasto de uma linha e de onde ela veio: a digitada na linha, depois a do Cronograma (pela Área), depois a padrão do Mapa. */
+export function gastoDaLinha(it: Pick<LinhaEscalation, 'dgasto' | 'area'>, padrao?: DatasPadrao | null): { gasto: string | null; origem: 'linha' | 'cronograma' | 'mapa' | null } {
+  if (it.dgasto) return { gasto: it.dgasto, origem: 'linha' };
+  const area = it.area?.trim();
+  const doCronograma = area ? padrao?.gastoPorArea?.[area] : undefined;
+  if (doCronograma) return { gasto: doCronograma, origem: 'cronograma' };
+  if (padrao?.gasto) return { gasto: padrao.gasto, origem: 'mapa' };
+  return { gasto: null, origem: null };
+}
+
+/** Situação e fator de escalation de uma linha: taxa escolhida + datas (próprias, do Cronograma ou padrão do Mapa). */
 export function escalationDaLinha(it: LinhaEscalation, taxas: Escalation[], padrao?: DatasPadrao | null): EscalationDaLinha {
-  const base = it.dbase || padrao?.base || null, gasto = it.dgasto || padrao?.gasto || null;
-  const sem = (situacao: SituacaoEscalation, taxa: Escalation | null = null): EscalationDaLinha => ({ situacao, taxa, anos: null, fator: null, base, gasto });
+  const base = it.dbase || padrao?.base || null;
+  const { gasto, origem: origemGasto } = gastoDaLinha(it, padrao);
+  const sem = (situacao: SituacaoEscalation, taxa: Escalation | null = null): EscalationDaLinha => ({ situacao, taxa, anos: null, fator: null, base, gasto, origemGasto });
   if (!it.esc) return sem('sem');
   const taxa = taxas.find(t => t.id === it.esc) ?? null;
   if (!taxa) return sem('taxa-excluida');
@@ -66,7 +87,7 @@ export function escalationDaLinha(it: LinhaEscalation, taxas: Escalation[], padr
   if (dataMs(gasto) === null) return sem('falta-data-gasto', taxa);
   const bruto = (dataMs(gasto)! - dataMs(base)!) / 86_400_000 / DIAS_POR_ANO;
   const anos = Math.max(0, bruto);
-  return { situacao: bruto < 0 ? 'gasto-antes-da-base' : 'ok', taxa, anos, fator: fatorEscalation(taxa.taxa, anos), base, gasto };
+  return { situacao: bruto < 0 ? 'gasto-antes-da-base' : 'ok', taxa, anos, fator: fatorEscalation(taxa.taxa, anos), base, gasto, origemGasto };
 }
 
 export const ROTULO_SITUACAO_ESCALATION: Record<SituacaoEscalation, string> = {
@@ -74,6 +95,6 @@ export const ROTULO_SITUACAO_ESCALATION: Record<SituacaoEscalation, string> = {
   ok: 'Escalation calculado',
   'taxa-excluida': 'A taxa de escalation foi excluída: a linha ficou sem escalation',
   'falta-data-base': 'Falta a data-base do preço (na linha ou em Dados do Mapa)',
-  'falta-data-gasto': 'Falta a data prevista do gasto (na linha ou em Dados do Mapa)',
+  'falta-data-gasto': 'Falta a data prevista do gasto (na linha, no Cronograma ou em Dados do Mapa)',
   'gasto-antes-da-base': 'A data do gasto é anterior à data-base: não há escalation (0 ano)',
 };

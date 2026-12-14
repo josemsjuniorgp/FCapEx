@@ -112,3 +112,38 @@ describe('escalation nos totais', () => {
     expect(t.totesc).toBeCloseTo(2215.50625, 5);
   });
 });
+
+describe('data do gasto: linha > Cronograma > padrão do Mapa', () => {
+  const datas = { base: '2026-01-01', gasto: '2030-01-01', cronograma: 'meio' as const, gastoPorArea: { '10': '2028-01-01' } };
+  it('sem data na linha, a Área ligada ao Cronograma manda mais que o padrão do Mapa', () => {
+    const e = escalationDaLinha({ esc: 't5', dbase: null, dgasto: null, area: '10' }, [T5], datas);
+    expect(e.gasto).toBe('2028-01-01');
+    expect(e.origemGasto).toBe('cronograma');
+    expect(e.anos!).toBeCloseTo(2, 1);
+  });
+  it('a data digitada na linha manda mais que a do Cronograma', () => {
+    const e = escalationDaLinha({ esc: 't5', dbase: null, dgasto: '2027-01-01', area: '10' }, [T5], datas);
+    expect(e.gasto).toBe('2027-01-01');
+    expect(e.origemGasto).toBe('linha');
+  });
+  it('Área sem data no Cronograma (ou sem Área) cai no padrão do Mapa', () => {
+    expect(escalationDaLinha({ esc: 't5', dbase: null, dgasto: null, area: '99' }, [T5], datas).origemGasto).toBe('mapa');
+    expect(escalationDaLinha({ esc: 't5', dbase: null, dgasto: null, area: '' }, [T5], datas).gasto).toBe('2030-01-01');
+    expect(escalationDaLinha({ esc: 't5', dbase: null, dgasto: null }, [T5], datas).gasto).toBe('2030-01-01');
+  });
+  it('Cronograma desligado (sem gastoPorArea): tudo como antes', () => {
+    const e = escalationDaLinha({ esc: 't5', dbase: null, dgasto: null, area: '10' }, [T5], { base: '2026-01-01', gasto: '2030-01-01' });
+    expect(e.gasto).toBe('2030-01-01');
+    expect(e.origemGasto).toBe('mapa');
+  });
+  it('sem data nenhuma: falta a data do gasto', () => {
+    const e = escalationDaLinha({ esc: 't5', dbase: null, dgasto: null, area: '10' }, [T5], { base: '2026-01-01', gasto: null });
+    expect(e.situacao).toBe('falta-data-gasto');
+    expect(e.origemGasto).toBeNull();
+  });
+  it('o cálculo da linha usa a data do Cronograma pela Área do item', () => {
+    const r = calcular(item({ esc: 't5', area: '10' }), P, null, datas);
+    // 1000 de total geral; 2 anos a 5% a.a.
+    expect(r.escv!).toBeCloseTo(1000 * (Math.pow(1.05, 730 / 365.25) - 1), 4);
+  });
+});

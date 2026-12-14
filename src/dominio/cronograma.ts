@@ -245,3 +245,33 @@ export function resumoParaEstudo(itens: ItemCrono[], deps: DepCrono[], areas: Ar
 }
 /** Dias corridos de `de` até `ate` (datas ISO). */
 export const diasEntre = (de: string, ate: string) => Math.round((paraMs(ate) - paraMs(de)) / MS);
+
+// ------------------------------------------------------------------ data do gasto por Área (Escalation)
+/**
+ * Data prevista do gasto de cada Área de um Mapa, lida do Cronograma: as atividades que apontam para a Área daquele Mapa
+ * (custo vindo do Mapa) dão a data (início, meio ou término mais cedo). Se a Área está em várias atividades, vale a média
+ * ponderada pela fração (%) de cada uma. Sem Área, sem atividade ligada ou com dependências em círculo, a Área fica de fora.
+ * Dias contados a partir da data de partida do projeto.
+ */
+export function gastoPorArea(itens: ItemCrono[], deps: DepCrono[], mapaId: string, partida: string, ponto: 'inicio' | 'meio' | 'fim'): Record<string, string> {
+  if (!mapaId || !/^\d{4}-\d{2}-\d{2}$/.test(partida)) return {};
+  const r = calcularCronograma(itens, deps);
+  if (r.ciclo) return {};
+  const soma = new Map<string, { peso: number; dias: number; pesoIgual: number; diasIgual: number }>();
+  for (const it of itens) {
+    const area = it.area.trim();
+    if (it.tipo === 'pacote' || it.custoModo !== 'mapa' || it.mapaId !== mapaId || !area) continue;
+    const l = r.linhas.get(it.id);
+    if (!l) continue;
+    const dia = ponto === 'inicio' ? l.es : ponto === 'fim' ? l.ef : (l.es + l.ef) / 2;
+    const a = soma.get(area) ?? { peso: 0, dias: 0, pesoIgual: 0, diasIgual: 0 };
+    a.peso += it.pct; a.dias += it.pct * dia; a.pesoIgual += 1; a.diasIgual += dia;
+    soma.set(area, a);
+  }
+  const saida: Record<string, string> = {};
+  for (const [area, a] of soma) {
+    const dia = a.peso > 0 ? a.dias / a.peso : a.diasIgual / a.pesoIgual;   // fração 0 em todas: média simples
+    saida[area] = somarDias(partida, Math.round(dia));
+  }
+  return saida;
+}

@@ -235,7 +235,9 @@ Cada linha com escalation precisa de **três** informações:
 
 Se você não preencher as datas na linha, valem as **datas padrão do Mapa**, que ficam no painel **Dados do Mapa** (*Escalation: datas padrão*). A data da linha, quando existe, vale mais que a do Mapa. Se a linha tem taxa mas falta alguma data, a célula da taxa mostra **⚠** (com o motivo ao passar o mouse) e o escalation daquela linha fica em zero, **sem alterar o Check**.
 
-> **Revisões.** As taxas e as datas escolhidas em cada linha **vão para a nova revisão** quando você emite. Ao emitir, o FCapEx também congela os **valores das taxas** e as **datas padrão do Mapa**: mudá-los depois não altera as revisões já emitidas ([capítulo 11](11-revisoes-comparacao-e-saidas.md)).
+**Data do gasto vinda do Cronograma.** Em vez de digitar a data do gasto, você pode ligar o Mapa ao **Cronograma** do projeto ([capítulo 14](14-cronograma.md#52-data-do-gasto-pelo-cronograma-escalation)): em **Dados do Mapa**, escolha **Data do gasto pelo Cronograma** (*Início*, *Meio* ou *Fim da atividade*). Cada linha passa a usar a data da atividade do Cronograma ligada à **Área** dela. A ordem de prioridade é: **1) a data digitada na linha**, **2) a data do Cronograma pela Área**, **3) a data padrão do Mapa** (que vale para as Áreas sem atividade). Na grade, a data herdada aparece como dica na célula em branco (*Em branco: usa a data do Cronograma para a Área…*) e a data **não é gravada** na linha: se o Cronograma mudar, a linha acompanha.
+
+> **Revisões.** As taxas e as datas escolhidas em cada linha **vão para a nova revisão** quando você emite. Ao emitir, o FCapEx também congela os **valores das taxas**, as **datas padrão do Mapa** e as **datas vindas do Cronograma**: mudá-los depois não altera as revisões já emitidas ([capítulo 11](11-revisoes-comparacao-e-saidas.md)).
 
 ---
 

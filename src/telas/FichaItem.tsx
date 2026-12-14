@@ -116,11 +116,15 @@ export function FichaItem({ it, colunas, modelo, ocultas, parametros, moedas, da
       );
     }
     if (c.k === 'dbase' || c.k === 'dgasto') {
-      const padrao = c.k === 'dbase' ? datas?.base : datas?.gasto;
+      const br = (d: string) => d.split('-').reverse().join('/');
+      const e = escalationDaLinha(vivo, parametros.escalations ?? [], datas);
+      const padrao = c.k === 'dbase' ? datas?.base : e.gasto;
+      const doCrono = c.k === 'dgasto' && e.origemGasto === 'cronograma';
       return (
         <>
-          <input type="date" className="in" value={val} disabled={dis} onChange={e => set(c.k, e.target.value)} aria-label={c.h} />
-          {!val && <span className="note">{padrao ? `Em branco: usa a data do Mapa (${padrao.split('-').reverse().join('/')}).` : 'Em branco: sem data (informe aqui ou em Dados do Mapa).'}</span>}
+          <input type="date" className="in" value={val} disabled={dis} onChange={ev => set(c.k, ev.target.value)} aria-label={c.h} />
+          {!val && <span className="note" data-testid={doCrono ? 'gasto-do-cronograma' : undefined}>{doCrono ? `Em branco: usa a data do Cronograma para a Área ${vivo.area} (${br(padrao!)}).`
+            : padrao ? `Em branco: usa a data do Mapa (${br(padrao)}).` : 'Em branco: sem data (informe aqui ou em Dados do Mapa).'}</span>}
         </>
       );
     }
