@@ -42,7 +42,7 @@ export function paraCpu(r: Rascunho): { cpu?: Omit<Cpu, 'id'>; erro?: string } {
 
 /** Página CPU: composições de preços unitários da empresa (padrão) ou do projeto. */
 export function PaginaCpu({ projetoId = null }: { projetoId?: string | null }) {
-  const { empresa, parametrosDe, podeEditarProjeto, ehAdmin, recarregarParametros } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, adminEdita: ehAdmin, recarregarParametros } = useSessao();
   const par = parametrosDe(projetoId);
   const podeEditar = projetoId ? podeEditarProjeto(projetoId) : ehAdmin;
   const acao = useAcao();

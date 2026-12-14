@@ -133,6 +133,9 @@ table.grid tr{cursor:default}
 .answer.refuse{border-color:var(--err)}
 .banner{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:12px}
 .banner.ok{background:var(--ok-soft);color:var(--ok)}
+.faixa-plano{margin:0 0 12px;padding:10px 14px;font-size:13px;line-height:1.45}
+.faixa-plano a{font-weight:600;color:inherit;text-decoration:underline;white-space:nowrap}
+.faixa-plano.encerrado{background:var(--err-soft,#fdecea);color:var(--err,#a12622)}
 
 /* Demais telas */
 .cols2{display:grid;grid-template-columns:240px 1fr;gap:20px}

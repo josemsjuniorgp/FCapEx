@@ -8,7 +8,7 @@ import { Parametros } from './Parametros';
 
 /** Padrões da empresa: o modelo (BDIs, CPUs, escalation, moedas, tributos e fretes) que cada projeto novo recebe de cópia. */
 export function Padroes() {
-  const { ehAdmin } = useSessao();
+  const { adminEdita: ehAdmin } = useSessao();
   const [aba, setAba] = useState<'bdi' | 'cpu' | 'escalation' | 'parametros'>('parametros');
   return (
     <div className="stack" style={{ maxWidth: 1180 }}>

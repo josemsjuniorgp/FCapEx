@@ -14,6 +14,7 @@ import { Empresas } from './telas/Empresas';
 import { Entrar } from './telas/Entrar';
 import { Equipe } from './telas/Equipe';
 import { Plano } from './telas/Plano';
+import { FaixaPlano } from './app/FaixaPlano';
 import { Privacidade, Termos } from './telas/Legal';
 import { Padroes } from './telas/Padroes';
 import { ProjetoEspaco } from './telas/ProjetoEspaco';
@@ -54,7 +55,7 @@ function Shell() {
       <nav className="side" aria-label="Navegação">
         <div className="brand2"><i>FC</i><div><b>FCapEx</b><small>Mapas de Preços CapEx</small></div></div>
         <div className="nav-label">Menu</div>
-        {MENU.filter(([to]) => (to !== '/negocio' || veCarteira) && (to !== '/plano' || plano?.plano !== 'empresa') && (to !== '/padroes' || ehAdmin)).map(([to, nome, d]) => (
+        {MENU.filter(([to]) => (to !== '/negocio' || veCarteira) && (to !== '/plano' || plano?.plano !== 'empresa' || !!plano?.somente_leitura) && (to !== '/padroes' || ehAdmin)).map(([to, nome, d]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'nav-item' + (isActive || (to === '/' && (local.pathname.startsWith('/px/') || local.pathname.startsWith('/projeto/'))) || (to === '/negocio' && local.pathname.startsWith('/estudo/')) || (to === '/ajuda' && local.pathname.startsWith('/curso')) ? ' ativo' : '')}>
             {I(d)}{nome}
           </NavLink>
@@ -73,6 +74,7 @@ function Shell() {
         </div>
       </nav>
       <main className="main">
+        <FaixaPlano />
         <Routes>
           <Route path="/px/:id" element={<section className="view on" id="v-px"><EditorPx /></section>} />
           <Route path="/estudo/:id" element={<section className="view on" id="v-estudo"><Estudo /></section>} />

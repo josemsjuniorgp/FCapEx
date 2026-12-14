@@ -47,7 +47,17 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   Preços em `src/landing/planos.ts` (fonte única, usada também pela landing).
 - **Testes:** bloco 30 de `rls.test.sql`; `e2e/planos.cjs`. No banco local de testes `rodar.sh` deixa o padrão `ilimitado` (os outros roteiros usam muitas linhas/pessoas);
   em produção o padrão é `gratis`. Para mudar o plano de uma empresa: `update empresas set plano = '...'` (painel do Supabase).
-- **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática, `plano_fim` e somente leitura ao fim do prazo, e-mails de aviso 30/7/1 dia, nota fiscal.
+- **Fim do plano** (migração `20261214000029_fim_do_plano.sql`; guia de operação em `docs/operacao/fim-do-plano.md`): `empresas.plano_fim` (só painel/servidor).
+  Passado o prazo, o gatilho `plano_encerrado` (`bloqueia_plano_encerrado`, uma por tabela com `empresa_id`, mais `cpu_insumos`) barra toda gravação com a
+  mensagem `PLANO_ENCERRADO: …` (a tela tira o prefixo, como `LIMITE_PLANO`); ficam de fora `membros`/`membros_projetos` (a equipe segue organizável) e
+  pedidos sem usuário logado (SQL Editor/chave de serviço). `pode_editar` também considera o prazo (armazenamento da biblioteca). **Tabela nova com
+  `empresa_id` NÃO ganha o gatilho sozinha**: copiar o `do $$` da migração 29. `situacao_plano` devolve `plano_fim`, `somente_leitura`, `exclusao_prevista`
+  (Individual: +3 meses). App: `estadoDoPlano`/`textoDaFaixa` (`src/dominio/planos.ts`), `FaixaPlano` (aviso a 30 dias; vermelha depois), `Sessao.somenteLeitura`
+  (desliga `podeEditar*`) e `adminEdita` (admin que pode alterar dados; `ehAdmin` segue valendo para Equipe e Plano). Avisos 30/7/1: tabela `avisos_plano`,
+  `avisos_plano_pendentes()` (só service_role), função `supabase/functions/avisos-plano` (Resend; segredo `AVISOS_SEGREDO`; chamada diária por pg_cron) e
+  `empresas_para_exclusao()`. **A exclusão dos dados NÃO é automática** (decisão: irreversível, fica manual até haver cobrança). Testes: bloco 32 de
+  `rls.test.sql`, `planos.test.ts`, `avisosPlano.test.ts`, `e2e/fimplano.cjs`.
+- **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática que preencha `plano_fim`, nota fiscal; publicar e agendar `avisos-plano` em produção (passos em `docs/operacao/fim-do-plano.md`).
 
 ## Arquitetura
 - `src/dominio/` — regras puras, testadas: `calculo.ts` (cálculo e Check), `colunas.ts`, `pq.ts` (leitura de PQ),

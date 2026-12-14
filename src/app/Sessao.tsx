@@ -25,6 +25,10 @@ interface Ctx {
   /** papel DA EMPRESA: biblioteca, modelos, criar projetos. Dentro de um projeto use podeEditarProjeto. */
   podeEditar: boolean;
   ehAdmin: boolean;
+  /** a empresa passou do fim do plano: nada se grava (o banco barra); consulta e Excel continuam */
+  somenteLeitura: boolean;
+  /** administrador que pode ALTERAR dados (padrões, parâmetros, clientes, carteira); em somente leitura vira falso. Para equipe e plano use ehAdmin. */
+  adminEdita: boolean;
   /** tem acesso só a alguns projetos (plano Empresa)? */
   restrito: boolean;
   /** papel da pessoa dentro do projeto; nulo = sem acesso */
@@ -93,8 +97,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const acesso: AcessoMembro | null = empresa ? { papel: empresa.papel, acessoTotal: empresa.acessoTotal, projetos: empresa.projetos } : null;
   const papelNoProjeto = useCallback((id: string | null | undefined) => (acesso && id ? papelDe(acesso, id) : null),
     [empresa]); // eslint-disable-line react-hooks/exhaustive-deps
-  const podeEditarProjeto = useCallback((id: string | null | undefined) => !!acesso && !!id && podeEditarNoProjeto(acesso, id),
-    [empresa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const somenteLeitura = !!plano?.somente_leitura;
+  const podeEditarProjeto = useCallback((id: string | null | undefined) => !somenteLeitura && !!acesso && !!id && podeEditarNoProjeto(acesso, id),
+    [empresa, somenteLeitura]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const parametrosDe = useCallback((id: string | null | undefined) => (todos ? todos[id ?? ESCOPO_MODELO] ?? null : null), [todos]);
 
@@ -112,11 +117,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       parametrosDe,
       recarregarParametros,
       plano, recarregarPlano,
-      podeEditar: empresa?.papel === 'admin' || empresa?.papel === 'orcamentista',
+      podeEditar: !somenteLeitura && (empresa?.papel === 'admin' || empresa?.papel === 'orcamentista'),
       ehAdmin: empresa?.papel === 'admin',
+      somenteLeitura,
+      adminEdita: !somenteLeitura && empresa?.papel === 'admin',
       restrito: !!acesso && ehRestrito(acesso),
       papelNoProjeto, podeEditarProjeto,
-      podeEditarAlgum: !!acesso && podeEditarAlgumProjeto(acesso),
+      podeEditarAlgum: !somenteLeitura && !!acesso && podeEditarAlgumProjeto(acesso),
       veCarteira: !!acesso && veCarteiraDe(acesso),
       sair,
       definirSenha,

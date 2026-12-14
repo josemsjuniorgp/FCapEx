@@ -833,3 +833,101 @@ select public.emitir_revisao((select v from ids where k='pxcong'), 0);
 select pg_temp.confere((select (parametros_congelados -> 'cambio' ->> 'USD')::numeric from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 1) = 6, 'a Rev 1 guarda o dólar do dia da sua emissão');
 select pg_temp.deve_falhar(format($q$update public.revisoes set parametros_congelados = '{}'::jsonb where px_id = %L and numero = 0$q$, (select v from ids where k='pxcong')), 'alterar a foto de uma revisão emitida');
 reset role;
+
+-- 32) Fim do plano: somente leitura depois de empresas.plano_fim e avisos de 30, 7 e 1 dia
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000030', 'admin@p'),   -- administrador da empresa P (plano Individual)
+  ('00000000-0000-0000-0000-000000000031', 'orc@p');     -- orçamentista da empresa P
+select pg_temp.como('00000000-0000-0000-0000-000000000030');
+insert into ids values ('P', public.criar_empresa('Empresa P'));
+reset role;
+update public.empresas set plano = 'individual' where id = (select v from ids where k='P');
+select pg_temp.como('00000000-0000-0000-0000-000000000030');
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000031', 'orcamentista' from ids where k='P';
+with c as (insert into public.clientes (empresa_id, nome) select v, 'Cliente P' from ids where k='P' returning id) insert into ids select 'cP', id from c;
+with p as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='P'), (select v from ids where k='cP'), 'Projeto P' returning id) insert into ids select 'pP', id from p;
+insert into ids values ('xP', public.criar_px((select v from ids where k='pP'), 'Mapa P', 'PX Padrão v1', array['seq','desc','qtd','preco']));
+insert into ids select 'rP', id from public.revisoes where px_id = (select v from ids where k='xP');
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, quantidade, preco, pacote, tipo, natureza, moeda)
+  select (select v from ids where k='P'), (select v from ids where k='rP'), 1, 1, 'Item P', 1, 100, 'P1', 'C', 'N', 'BRL';
+select pg_temp.confere((public.situacao_plano((select v from ids where k='P')) ->> 'somente_leitura')::boolean = false, 'sem plano_fim: não está em somente leitura');
+select pg_temp.confere(public.situacao_plano((select v from ids where k='P')) -> 'plano_fim' = 'null'::jsonb, 'sem plano_fim: a situação mostra prazo nulo');
+-- o navegador não altera o prazo do plano
+select pg_temp.deve_falhar(format($q$update public.empresas set plano_fim = now() - interval '1 day' where id = %L$q$, (select v from ids where k='P')), 'cliente alterar o plano_fim');
+reset role;
+
+-- prazo longe: tudo segue editável e ninguém é avisado ainda
+update public.empresas set plano_fim = now() + interval '40 days' where id = (select v from ids where k='P');
+select pg_temp.como('00000000-0000-0000-0000-000000000030');
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, quantidade, preco, pacote, tipo, natureza, moeda)
+  select (select v from ids where k='P'), (select v from ids where k='rP'), 2, 2, 'Item P2', 1, 50, 'P1', 'C', 'N', 'BRL';
+select pg_temp.confere((public.situacao_plano((select v from ids where k='P')) ->> 'somente_leitura')::boolean = false, 'prazo futuro: ainda edita');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='P')) ->> 'exclusao_prevista') is not null, 'Individual com prazo: a situação traz a exclusão prevista');
+reset role;
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = 0, 'com 40 dias de folga ainda não há aviso');
+
+-- 5 dias para o início do somente leitura: sai só o aviso de 7 dias (o menor marco que cobre os dias que faltam)
+update public.empresas set plano_fim = now() + interval '5 days' where id = (select v from ids where k='P');
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = 1, 'com 5 dias: um aviso pendente');
+select pg_temp.confere((select dias from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = 7 and
+  (select tipo from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = 'leitura', 'com 5 dias o aviso é o de 7 dias, do somente leitura');
+select pg_temp.confere((select emails from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = array['admin@p'], 'o aviso vai para o administrador, não para o orçamentista');
+insert into public.avisos_plano (empresa_id, tipo, dias, referencia) select empresa_id, tipo, dias, data_evento from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P');
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = 0, 'aviso registrado não se repete');
+-- faltando 1 dia sai o aviso de 1 dia
+update public.empresas set plano_fim = now() + interval '1 day' where id = (select v from ids where k='P');
+select pg_temp.confere((select dias from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P') and tipo = 'leitura') = 1, 'com 1 dia sai o aviso de 1 dia');
+-- novo prazo = avisos recomeçam (a referência é a data do evento)
+update public.empresas set plano_fim = now() + interval '6 days' where id = (select v from ids where k='P');
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P') and tipo = 'leitura') = 1, 'em outra data, o mesmo marco avisa de novo');
+-- plano Grátis ou sem prazo não recebe aviso
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='A')) = 0, 'empresa sem prazo não recebe aviso');
+
+-- passou do prazo: somente leitura em todos os caminhos de gravação
+update public.empresas set plano_fim = now() - interval '1 day' where id = (select v from ids where k='P');
+select pg_temp.como('00000000-0000-0000-0000-000000000030');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='P')) ->> 'somente_leitura')::boolean, 'passou do prazo: a situação diz somente leitura');
+select pg_temp.confere((select count(*) from public.itens where revisao_id = (select v from ids where k='rP')) = 2, 'somente leitura: continua vendo os dados');
+select pg_temp.deve_falhar(format($q$insert into storage.objects (bucket_id, name) values ('biblioteca', '%s/arquivo.xlsx')$q$, (select v from ids where k='P')), 'somente leitura: enviar arquivo para a biblioteca');
+select pg_temp.confere(left(coalesce(pg_temp.erro_de(format($q$insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, quantidade, preco, pacote, tipo, natureza, moeda)
+  values (%L, %L, 3, 3, 'Novo', 1, 1, 'P1', 'C', 'N', 'BRL')$q$, (select v from ids where k='P'), (select v from ids where k='rP'))), ''), 12) = 'PLANO_ENCERR', 'somente leitura: não insere item (mensagem PLANO_ENCERRADO)');
+select pg_temp.deve_falhar(format($q$update public.itens set preco = 999 where revisao_id = %L$q$, (select v from ids where k='rP')), 'somente leitura: alterar item');
+select pg_temp.deve_falhar(format($q$delete from public.itens where revisao_id = %L$q$, (select v from ids where k='rP')), 'somente leitura: excluir item');
+select pg_temp.deve_falhar(format($q$insert into public.projetos (empresa_id, nome) values (%L, 'Outro')$q$, (select v from ids where k='P')), 'somente leitura: criar projeto');
+select pg_temp.deve_falhar(format($q$select public.criar_px(%L, 'Mapa 2', 'PX Padrão v1', array['seq'])$q$, (select v from ids where k='pP')), 'somente leitura: criar Mapa');
+select pg_temp.deve_falhar(format($q$select public.emitir_revisao(%L, 100)$q$, (select v from ids where k='xP')), 'somente leitura: emitir revisão');
+select pg_temp.deve_falhar(format($q$update public.moedas set cambio_brl = 9 where empresa_id = %L and codigo = 'USD'$q$, (select v from ids where k='P')), 'somente leitura: alterar câmbio');
+select pg_temp.deve_falhar(format($q$insert into public.clientes (empresa_id, nome) values (%L, 'Cliente novo')$q$, (select v from ids where k='P')), 'somente leitura: criar cliente');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000031');
+select pg_temp.deve_falhar(format($q$update public.itens set preco = 999 where revisao_id = %L$q$, (select v from ids where k='rP')), 'somente leitura: a pessoa da equipe também não altera');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000030');
+-- a equipe continua organizável
+update public.membros set papel = 'leitura' where empresa_id = (select v from ids where k='P') and usuario_id = '00000000-0000-0000-0000-000000000031';
+select pg_temp.confere((select papel from public.membros where empresa_id = (select v from ids where k='P') and usuario_id = '00000000-0000-0000-0000-000000000031') = 'leitura', 'somente leitura: o administrador ainda organiza a equipe');
+reset role;
+-- pedidos do painel/servidor (sem usuário logado) não são barrados: é assim que se exporta, reativa ou exclui
+select set_config('request.jwt.claim.sub', '', false);
+update public.itens set preco = 100 where revisao_id = (select v from ids where k='rP');
+select pg_temp.confere((select count(*) from public.itens where revisao_id = (select v from ids where k='rP') and preco = 100) = 2, 'painel/servidor ainda grava na empresa em somente leitura');
+-- avisos da exclusão (Individual): 3 meses depois do início do somente leitura
+update public.empresas set plano_fim = now() - interval '2 months 25 days' where id = (select v from ids where k='P');
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P') and tipo = 'exclusao') = 1, 'exclusão chegando: um aviso pendente');
+select pg_temp.confere((select dias from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P') and tipo = 'exclusao') = 7, 'faltando uns 5 dias para a exclusão sai o aviso de 7 dias');
+select pg_temp.confere((select count(*) from public.empresas_para_exclusao() where empresa_id = (select v from ids where k='P')) = 0, 'ainda dentro dos 3 meses: não entra na lista de exclusão');
+update public.empresas set plano_fim = now() - interval '4 months' where id = (select v from ids where k='P');
+select pg_temp.confere((select count(*) from public.empresas_para_exclusao() where empresa_id = (select v from ids where k='P')) = 1, 'passou dos 3 meses: entra na lista para exclusão manual');
+-- reativação: sem plano_fim a empresa volta a editar
+update public.empresas set plano_fim = null where id = (select v from ids where k='P');
+select pg_temp.como('00000000-0000-0000-0000-000000000030');
+update public.itens set preco = 120 where revisao_id = (select v from ids where k='rP') and seq = 1;
+select pg_temp.confere((select preco from public.itens where revisao_id = (select v from ids where k='rP') and seq = 1) = 120, 'reativada: volta a editar');
+reset role;
+-- o Plano Empresa também respeita o prazo, mas sem exclusão prevista
+update public.empresas set plano = 'empresa', usuarios_contratados = 5, plano_fim = now() + interval '20 days' where id = (select v from ids where k='P');
+select pg_temp.confere((select tipo from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = 'leitura' and
+  (select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='P')) = 1, 'plano Empresa: só aviso do somente leitura, sem aviso de exclusão');
+select pg_temp.como('00000000-0000-0000-0000-000000000030');
+select pg_temp.confere(public.situacao_plano((select v from ids where k='P')) -> 'exclusao_prevista' = 'null'::jsonb, 'plano Empresa não tem exclusão prevista');
+reset role;

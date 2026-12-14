@@ -25,11 +25,14 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await nac.getByPlaceholder('1.500,00').fill('500');
     await nac.getByRole('button', { name: 'Adicionar frete' }).click();
     await p.getByText('Frete Rodoviário SP-MG criado.').waitFor();
+    // o formulário só limpa depois de recarregar os parâmetros: digitar antes disso apaga o que foi digitado
+    await p.waitForFunction(el => el.value === '', await nac.getByPlaceholder('ex.: Rodoviário SP → MG').elementHandle());
     await nac.getByPlaceholder('ex.: Rodoviário SP → MG').fill('3% do líquido');
     await nac.locator('.group-box select').nth(1).selectOption('percentual');
     await nac.getByPlaceholder('3,00').fill('3');
     await nac.getByRole('button', { name: 'Adicionar frete' }).click();
     await p.getByText('Frete 3% do líquido criado.').waitFor();
+    await p.waitForFunction(el => el.value === '', await nac.getByPlaceholder('ex.: Rodoviário SP → MG').elementHandle());
     const int = p.locator('section.card', { has: p.getByRole('heading', { name: 'Fretes internacionais' }) });
     await int.getByPlaceholder('ex.: Marítimo Xangai → Santos').fill('Marítimo China');
     await int.getByPlaceholder('ex.: China').fill('China');

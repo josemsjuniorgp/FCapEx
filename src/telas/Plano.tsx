@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { Dialogo, useAviso } from '../app/ui';
 import { enviarContato } from '../dados/api';
-import { fracaoDeUso, usoDoPlano } from '../dominio/planos';
+import { dataCurta, estadoDoPlano, fracaoDeUso, textoDaFaixa, usoDoPlano } from '../dominio/planos';
 import { PLANOS, textoDoItem } from '../landing/planos';
 
 const ASSUNTOS: [string, string][] = [['individual', 'Plano Individual'], ['empresa', 'Plano Empresa'], ['outro', 'Outro assunto']];
@@ -17,6 +17,8 @@ export function Plano() {
 
   const uso = plano ? usoDoPlano(plano) : [];
   const semLimites = plano?.plano === 'ilimitado';
+  const estado = plano ? estadoDoPlano(plano) : null;
+  const prazo = estado && estado.tipo !== 'sem_prazo' ? estado : null;
 
   return (
     <div className="stack" style={{ maxWidth: 900 }}>
@@ -32,6 +34,13 @@ export function Plano() {
               <span className="spacer" />
               {ehAdmin && !semLimites && <button className="btn primary" onClick={() => setPedindo(true)}>Pedir contratação ou upgrade</button>}
             </div>
+            {prazo && (
+              <div className="stack" style={{ gap: 4 }}>
+                <div className="row"><span>{prazo.tipo === 'leitura' ? 'O plano terminou em' : 'O plano termina em'}</span><span className="spacer" /><b>{dataCurta(prazo.fim)}</b></div>
+                {prazo.tipo === 'leitura' && prazo.exclusao && <div className="row"><span>Exclusão dos dados prevista para</span><span className="spacer" /><b>{dataCurta(prazo.exclusao)}</b></div>}
+                {textoDaFaixa(prazo, plano) && <span className="note">{textoDaFaixa(prazo, plano)}</span>}
+              </div>
+            )}
             {semLimites
               ? <span className="note">Esta empresa não tem limites de uso.</span>
               : <span className="note">Nada é apagado quando você chega ao limite: o sistema apenas impede de criar além dele. Seus dados continuam disponíveis e podem ser baixados em Excel.</span>}

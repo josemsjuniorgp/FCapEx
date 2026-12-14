@@ -48,6 +48,7 @@ Se o Check de uma linha diz **Erro** e a mensagem fala de câmbio, de frete ou d
 | Não vejo **Carteira de Investimentos** | O papel é Orçamentista ou Somente leitura | Esperado; peça acesso a um Administrador | 3 |
 | Mudei o papel de alguém e a tela não mudou | A tela está com o papel antigo | Recarregar a página (F5) | 3 |
 | Não aparecem botões de edição | O papel é de consulta (Gerência ou Somente leitura) | Peça a um Administrador ou Orçamentista | 3 |
+| Faixa vermelha: *"O plano … terminou em …: a empresa está em somente leitura"* | O prazo do plano acabou | Baixe seus Mapas em Excel e renove o plano; a edição volta com o novo prazo | 3 |
 | *"O plano Grátis permite 1 projeto nesta empresa"* (ou o botão **Novo projeto** desabilitado) | A empresa já usa todos os projetos do plano | Veja o item **Plano** do menu; para mais projetos, peça um plano maior | 3 |
 | *"O plano Grátis permite até 30 linhas por Mapa de Preços"* | O Mapa chegou ao limite de linhas do plano, ou a PQ que você quer importar não cabe | Reduza a PQ ou peça um plano maior. Nada é apagado: o Mapa continua como estava | 3 |
 
@@ -154,6 +155,9 @@ O FCapEx procura a taxa que zera o VPL entre **−99% e 1.000% a.a.**; se o VPL 
 
 **Mudei o câmbio. O que acontece com os orçamentos antigos?**
 Mudar o câmbio **no projeto** recalcula o Mapa em edição, mas **não** as revisões já emitidas: ao emitir, o FCapEx congela as linhas, o **câmbio, os tributos, os fretes**, as taxas de escalation e as datas padrão. A exceção são as revisões emitidas **antes** dessa função, que não têm a foto e usam os valores de hoje (a faixa da revisão avisa). Já mudar o **Padrão da empresa** só vale para projetos **novos** ([capítulo 11](11-revisoes-comparacao-e-saidas.md)).
+
+**O que acontece quando o meu plano termina?**
+A empresa passa a **somente leitura**: dá para consultar tudo e baixar em Excel, mas não editar. No plano **Individual**, os dados ficam 3 meses assim e depois são excluídos; no **Empresa**, nada é apagado sem aviso. Você recebe e-mails 30, 7 e 1 dia antes, e uma faixa no sistema avisa 30 dias antes do fim ([capítulo 3](03-equipe-e-permissoes.md)).
 
 **Por que só três ações no Desfazer?**
 É o limite do histórico (as últimas 3 ações). Para um ponto de volta seguro, **emita uma revisão** antes de grandes mudanças.

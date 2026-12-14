@@ -9,7 +9,7 @@ import {
 } from '../dados/api';
 
 export function Projetos() {
-  const { empresa, podeEditar, podeEditarProjeto, ehAdmin, recarregarEmpresas, recarregarParametros, plano, recarregarPlano } = useSessao();
+  const { empresa, podeEditar, podeEditarProjeto, adminEdita: ehAdmin, recarregarEmpresas, recarregarParametros, plano, recarregarPlano } = useSessao();
   const semProjeto = motivoSemProjeto(plano);
   const acao = useAcao();
   const ir = useNavigate();

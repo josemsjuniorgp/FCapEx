@@ -145,6 +145,19 @@ Cada empresa tem um **plano**, que aparece no item **Plano** do menu, com o que 
 
 Quando a empresa chega ao limite, o botão **Convidar** fica desabilitado e um aviso explica o motivo. Convites pendentes também ocupam vaga. Chegar ao limite **não apaga nada**: o sistema só impede de incluir mais gente. Para ampliar, use **Pedir contratação ou upgrade** na página **Plano**.
 
+### O fim do plano
+
+Quando o plano tem **data de término** (o plano Individual, por exemplo, dura 12 meses), o sistema avisa com antecedência:
+
+- **30 dias antes**, uma faixa amarela no alto de todas as telas informa a data e quantos dias faltam. O **administrador** da empresa também recebe e-mails **30, 7 e 1 dia antes**.
+- **Depois da data**, a empresa passa a **somente leitura**: todas as pessoas continuam consultando tudo e baixando os orçamentos em **Excel**, mas ninguém edita nem cria nada (os botões de edição somem e o servidor recusa qualquer gravação). A faixa fica vermelha e a página **Plano** mostra as datas.
+- **No plano Individual**, os dados ficam **3 meses** em somente leitura e depois são **excluídos**. Antes da exclusão o administrador recebe novos e-mails, **30, 7 e 1 dia antes**. No plano **Empresa** não há exclusão automática: nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de baixá-lo.
+- Para **renovar**, escreva para **contato@fcapex.com.br** (ou use **Pedir contratação ou upgrade** na página **Plano**). Assim que o novo prazo é registrado, a edição volta, sem perder nada.
+
+Planos **Grátis** e **Sem limites** não têm data de término.
+
+> **Dica.** Se o plano está perto do fim, exporte os Mapas em **Excel** (botão **Exportar Excel** em cada Mapa) e as revisões emitidas pela lista de revisões, em **Dados do Mapa**.
+
 ## O que observar
 
 - **Dê o menor papel necessário.** Quem só acompanha resultados não precisa editar: use **Gerência** (se precisa da Carteira) ou **Somente leitura**.
@@ -163,6 +176,7 @@ Quando a empresa chega ao limite, o botão **Convidar** fica desabilitado e um a
 | *"A empresa precisa ter pelo menos um administrador"* | Você tentou remover ou rebaixar o último Administrador | Torne outra pessoa Administradora antes |
 | A pessoa não vê o item **Carteira de Investimentos** | O papel dela é Orçamentista ou Somente leitura | É o esperado. Para dar acesso, troque para **Gerência** (só consulta) ou **Administrador** |
 | A pessoa entrou mas **não vê projeto nenhum** | No plano Empresa, quem entra começa sem projetos | Em **Equipe → Gerenciar acesso**, libere os projetos dela |
+| Uma faixa vermelha diz que o plano terminou e **tudo está só para consulta** | O prazo do plano acabou: a empresa está em somente leitura | Baixe o que precisar em Excel e renove o plano (contato@fcapex.com.br); ao registrar o novo prazo, a edição volta |
 | A pessoa mudou de papel mas a tela não mudou | A tela ainda está com o papel antigo | Peça para ela recarregar a página (F5) |
 
 ## Veja também

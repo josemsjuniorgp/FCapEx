@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ehMensagemDeLimite, fracaoDeUso, limpaMensagemDeLimite, motivoImportacaoNaoCabe, motivoSemLinha, motivoSemProjeto, motivoSemVaga,
+  ehMensagemDeLimite, estadoDoPlano, fracaoDeUso, textoDaFaixa, limpaMensagemDeLimite, motivoImportacaoNaoCabe, motivoSemLinha, motivoSemProjeto, motivoSemVaga,
   usoDoPlano, type SituacaoPlano,
 } from './planos';
 
@@ -43,5 +43,64 @@ describe('planos: avisos antes de estourar o limite', () => {
     expect(fracaoDeUso(12, 30)).toBeCloseTo(0.4);
     expect(fracaoDeUso(40, 30)).toBe(1);
     expect(fracaoDeUso(5, null)).toBeNull();
+  });
+});
+
+describe('fim do plano', () => {
+  const base: SituacaoPlano = { plano: 'individual', nome: 'Individual', max_projetos: 1, max_linhas_mapa: null, max_usuarios: 4, um_por_papel: true, projetos: 1, usuarios: 1, maior_mapa: 10 };
+  const agora = new Date('2027-03-10T15:00:00Z');
+  const em = (dias: number) => new Date(agora.getTime() + dias * 86_400_000).toISOString();
+
+  it('sem plano_fim (ou banco sem a atualização) não há prazo', () => {
+    expect(estadoDoPlano(base, agora).tipo).toBe('sem_prazo');
+    expect(estadoDoPlano({ ...base, plano_fim: null }, agora).tipo).toBe('sem_prazo');
+    expect(estadoDoPlano(null, agora).tipo).toBe('sem_prazo');
+  });
+  it('longe do fim: ativo e sem faixa', () => {
+    const e = estadoDoPlano({ ...base, plano_fim: em(90), somente_leitura: false }, agora);
+    expect(e.tipo).toBe('ativo');
+    expect(textoDaFaixa(e, base)).toBeNull();
+  });
+  it('a 30 dias ou menos do fim: aviso com a data e os dias', () => {
+    const s = { ...base, plano_fim: em(30), somente_leitura: false };
+    const e = estadoDoPlano(s, agora);
+    expect(e).toMatchObject({ tipo: 'aviso', dias: 30 });
+    const t = textoDaFaixa(e, s)!;
+    expect(t).toContain('termina em');
+    expect(t).toContain('30 dias');
+    expect(t).toContain('depois são excluídos');
+    expect(estadoDoPlano({ ...s, plano_fim: em(1) }, agora)).toMatchObject({ tipo: 'aviso', dias: 1 });
+    expect(textoDaFaixa(estadoDoPlano({ ...s, plano_fim: em(1) }, agora), s)).toContain('(1 dia)');
+  });
+  it('plano Empresa não fala em exclusão', () => {
+    const s = { ...base, plano: 'empresa' as const, nome: 'Empresa', plano_fim: em(10), somente_leitura: false };
+    expect(textoDaFaixa(estadoDoPlano(s, agora), s)).not.toContain('excluídos');
+  });
+  it('depois do fim: somente leitura, com a data da exclusão no Individual', () => {
+    const s = { ...base, plano_fim: em(-5), somente_leitura: true, exclusao_prevista: em(85) };
+    const e = estadoDoPlano(s, agora);
+    expect(e).toMatchObject({ tipo: 'leitura', diasParaExclusao: 85 });
+    const t = textoDaFaixa(e, s)!;
+    expect(t).toContain('terminou em');
+    expect(t).toContain('somente leitura');
+    expect(t).toContain('serão excluídos em');
+  });
+  it('o relógio do navegador não desliga o que o servidor mandou, mas a data vencida também vale', () => {
+    // servidor diz que ainda não é somente leitura, mas a data já passou: trata como somente leitura (o banco barra de qualquer forma)
+    expect(estadoDoPlano({ ...base, plano_fim: em(-1), somente_leitura: false }, agora).tipo).toBe('leitura');
+  });
+  it('plano Empresa em somente leitura não tem exclusão', () => {
+    const s = { ...base, plano: 'empresa' as const, nome: 'Empresa', plano_fim: em(-2), somente_leitura: true, exclusao_prevista: null };
+    const t = textoDaFaixa(estadoDoPlano(s, agora), s)!;
+    expect(t).not.toContain('excluídos');
+    expect(t).toContain('renove o plano');
+  });
+});
+
+describe('mensagens do banco', () => {
+  it('plano encerrado também sai sem o prefixo técnico', () => {
+    const m = 'PLANO_ENCERRADO: O plano desta empresa terminou e o acesso está somente leitura.';
+    expect(ehMensagemDeLimite(m)).toBe(true);
+    expect(limpaMensagemDeLimite(m)).toBe('O plano desta empresa terminou e o acesso está somente leitura.');
   });
 });

@@ -23,7 +23,7 @@ function paraEscalation(r: Rascunho): { esc?: Omit<Escalation, 'id'>; erro?: str
 
 /** Página Escalation: taxas de reajuste de preços (% ao ano) do projeto, ou do padrão da empresa. */
 export function PaginaEscalation({ projetoId = null }: { projetoId?: string | null }) {
-  const { empresa, parametrosDe, podeEditarProjeto, ehAdmin, recarregarParametros } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, adminEdita: ehAdmin, recarregarParametros } = useSessao();
   const parametros = parametrosDe(projetoId)?.p ?? null;
   const podeEditar = projetoId ? podeEditarProjeto(projetoId) : ehAdmin;
   const acao = useAcao();
