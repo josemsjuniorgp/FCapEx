@@ -150,6 +150,14 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 - Importar PQ: coluna BDI da planilha é ligada ao cadastro pelo nome ou pelo mesmo % final; sem correspondência fica "-".
 - Emitir revisão guarda a **foto** dos BDIs usados (`revisoes.bdis_congelados`): alterar um BDI depois não muda a
   revisão emitida (Comparar usa a foto). BDIs digitados antes desta mudança viraram "BDI x% (convertido)" (tudo em Lucro).
+- Emitir revisão também guarda a foto de **câmbio, moedas, tributos, fretes, taxas de escalation e datas padrão**
+  (`revisoes.parametros_congelados` jsonb, migração `20261214000028_congelar_parametros.sql`; função
+  `parametros_da_revisao`; `emitir_revisao` a grava junto de `bdis_congelados`). No app: `parametrosDaRevisao`,
+  `moedasDaRevisao`, `datasDaRevisao` (`src/dominio/revisoes.ts`) usados por EditorPx, Comparar e ProjetoEspaco.
+  Revisões emitidas **antes** da migração não têm foto (valores da época desconhecidos, sem backfill): são
+  recalculadas com os de hoje e o EditorPx mantém o aviso de divergência. O app tolera banco sem a coluna
+  (`listarRevisoes` cai para o select sem ela). Em produção a migração é aplicada à mão no SQL Editor e registrada em
+  `supabase_migrations.schema_migrations`. Teste: bloco 31 de `supabase/tests/rls.test.sql`; e2e `e2e/congelar.cjs`.
 
 ### Viabilidade (menu "Viabilidade") — do orçamento à decisão de investimento
 - Cada **projeto** pode ter vários **Estudos de Viabilidade** (alternativas). Tipos: **Com receita** (vende produto/serviço)
@@ -297,7 +305,7 @@ Melhorias futuras (implementar com o tempo, nesta ordem de interesse):
 - **E2. Data do gasto ligada ao Cronograma**: a linha herda a data da atividade (início, meio ou fim) em vez de data digitada.
 - **E3. Escalation nos estudos**: o fluxo ano a ano e o VPL usam os valores escalonados na data de cada gasto (nominal x real).
 - **E4. Taxas diferentes por ano** (ex.: 6% em 2027, 4% em 2028) na mesma taxa.
-- **E5. Congelar taxas e datas padrão do Mapa na emissão da revisão** (hoje, como câmbio e fretes, valem as de hoje).
+- ~~E5. Congelar taxas e datas padrão do Mapa na emissão da revisão~~ (feito, junto com câmbio, tributos e fretes; migração 28).
 - **E6. Câmbio projetado por ano** (desvalorização cambial prevista) separado do escalation na moeda original.
 - **E7. Escalation por insumo da CPU**.
 - **E8. Relatórios**: quadro "custo-base + escalation + contingência" no Excel e na Carteira; escalation por pacote/área.

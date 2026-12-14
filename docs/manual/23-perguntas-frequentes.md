@@ -153,7 +153,7 @@ O FCapEx procura a taxa que zera o VPL entre **−99% e 1.000% a.a.**; se o VPL 
 **Não.** O IR de cada ano é a alíquota sobre o lucro tributável daquele ano, e **não há compensação de prejuízo** entre anos ([Anexo C](anexo-c-limites.md)). Se o seu caso depende disso, trate à parte, com a contabilidade.
 
 **Mudei o câmbio. O que acontece com os orçamentos antigos?**
-Mudar o câmbio **no projeto** recalcula os totais dos Mapas do projeto, **inclusive os de revisões já emitidas**: as linhas são congeladas na emissão, mas **câmbio, alíquotas e fretes não são**. Já mudar o **Padrão da empresa** só vale para projetos **novos**. Por isso, ao emitir, anote o câmbio nas **Observações** do Mapa ([capítulo 11](11-revisoes-comparacao-e-saidas.md)).
+Mudar o câmbio **no projeto** recalcula o Mapa em edição, mas **não** as revisões já emitidas: ao emitir, o FCapEx congela as linhas, o **câmbio, os tributos, os fretes**, as taxas de escalation e as datas padrão. A exceção são as revisões emitidas **antes** dessa função, que não têm a foto e usam os valores de hoje (a faixa da revisão avisa). Já mudar o **Padrão da empresa** só vale para projetos **novos** ([capítulo 11](11-revisoes-comparacao-e-saidas.md)).
 
 **Por que só três ações no Desfazer?**
 É o limite do histórico (as últimas 3 ações). Para um ponto de volta seguro, **emita uma revisão** antes de grandes mudanças.

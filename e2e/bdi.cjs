@@ -164,7 +164,7 @@ const final = (ac, s, g, r, extras, df, l) => (1 + ac + s + g + r + extras) * (1
     await c.getByRole('button', { name: 'Excluir' }).click();
     await c.getByRole('button', { name: 'Excluir' }).click();
     await p.getByText('BDI Obras Civis excluído.').waitFor();
-    if (await card('BDI Obras Civis').count()) throw new Error('BDI não sumiu');
+    await card('BDI Obras Civis').waitFor({ state: 'detached', timeout: 10000 }).catch(() => { throw new Error('BDI não sumiu'); });
   });
   await b.close();
 })();

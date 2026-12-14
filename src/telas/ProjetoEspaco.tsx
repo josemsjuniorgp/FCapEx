@@ -8,7 +8,7 @@ import {
   type Cliente, type Estudo, type Projeto, type Px, type Revisao,
 } from '../dados/api';
 import { calcular, totais, type Totais } from '../dominio/calculo';
-import { parametrosDaRevisao } from '../dominio/revisoes';
+import { datasDaRevisao, moedasDaRevisao, parametrosDaRevisao } from '../dominio/revisoes';
 import { baixarMapa } from './exportarMapa';
 import { calcularMaturidade, CLASSES, faixaTxt, pctTxt, aderencia, ROTULO_ADERENCIA, type Maturidade } from '../dominio/maturidade';
 import { calcularCronograma, emMeses } from '../dominio/cronograma';
@@ -332,7 +332,9 @@ function RevisoesDoMapa({ px, projeto, cliente, podeEditar, onFechar }: { px: Px
       const itens = await listarItens(r.id);
       await baixarMapa({
         empresa: empresa.nome, cliente: cliente ?? undefined, projeto, px, revisao: r.numero, emEdicao: !r.emitida_em, itens,
-        parametros: r.emitida_em ? parametrosDaRevisao(par.p, r.bdis_congelados) : par.p, moedas: par.moedas, datas: await lerDatasDoMapa(px.id),
+        parametros: r.emitida_em ? parametrosDaRevisao(par.p, r.bdis_congelados, r.parametros_congelados) : par.p,
+        moedas: r.emitida_em ? moedasDaRevisao(par.moedas, r.parametros_congelados) : par.moedas,
+        datas: r.emitida_em ? datasDaRevisao(await lerDatasDoMapa(px.id), r.parametros_congelados) : await lerDatasDoMapa(px.id),
       });
     }, 'Planilha exportada.');
     setBaixando(null);

@@ -179,7 +179,7 @@ Quando o total muda, a pergunta é **"por quê?"**. O FCapEx compara duas revis�
 | **Câmbio, tributos, fretes** | **Não** aparecem como "alterado": o total muda sem causa visível na linha |
 | **Correção de erro** | Variação grande numa linha, descrição igual |
 
-> ⚠️ Como o FCapEx não congela câmbio, tributos e fretes ao emitir, **uma variação sem causa na coluna *Mudança* costuma ser um parâmetro** (e a comparação usa os parâmetros de hoje para as duas revisões).
+> ⚠️ Como cada revisão emitida carrega o câmbio, os tributos e os fretes da sua emissão, **uma variação sem causa na coluna *Mudança* costuma ser um parâmetro** que mudou entre uma revisão e outra (a revisão em edição usa os parâmetros de hoje).
 
 ### 6.2 Um exemplo: Rev 0 → Rev 1
 
@@ -283,7 +283,7 @@ Resolva primeiro, sem olhar o gabarito. Use os números da Planta de Britagem de
 
 **Exercício 6.** *"O CapEx estimado é de R$ 8,19 milhões. Como é uma estimativa de **Classe 4**, o custo final pode ficar entre cerca de **R$ 5,7 e R$ 12,3 milhões**. Quase 89% do valor está em três itens (britador, correia e concreto), e o dólar, a R$ 5,20, responde por ±R$ 0,5 milhão para cada 10% de variação."* Só "R$ 8,19 milhões" passa **falsa precisão**, vira promessa e esconde o que o gestor precisa saber: a margem, os itens críticos e as premissas.
 
-**Exercício 7.** Menos de 1% **não** significa "tudo bem": (a) olhe **o que** mudou: dois itens de áreas diferentes, 80% do aumento vem do **preço do aço** (+6,1%): é uma tendência de mercado? vale para outros itens? (b) Confira se há **itens novos vazios** (que valem R$ 0,00 e vão **aumentar** o total quando preenchidos); (c) verifique **câmbio, tributos e fretes**, que **não** são congelados e podem esconder diferenças; (d) confira se não há linhas **incompletas ou com erro** (fora do total); (e) pergunte se houve mudança de **escopo**. A pergunta certa é "**por quê?**", não "quanto?".
+**Exercício 7.** Menos de 1% **não** significa "tudo bem": (a) olhe **o que** mudou: dois itens de áreas diferentes, 80% do aumento vem do **preço do aço** (+6,1%): é uma tendência de mercado? vale para outros itens? (b) Confira se há **itens novos vazios** (que valem R$ 0,00 e vão **aumentar** o total quando preenchidos); (c) verifique **câmbio, tributos e fretes**: cada revisão emitida usa os da sua emissão, então uma mudança neles pode esconder diferenças; (d) confira se não há linhas **incompletas ou com erro** (fora do total); (e) pergunte se houve mudança de **escopo**. A pergunta certa é "**por quê?**", não "quanto?".
 
 **Exercício 8.** (1) O Check só detecta **campos vazios, valores inválidos, moeda sem câmbio e tributos impossíveis**; não detecta **unidades trocadas**, **classificação plausível mas errada**, **itens duplicados** nem **escopo omitido**. (2) "Verde" diz que a linha **calcula**, não que o **preço é firme** (a maturidade é outro indicador) nem que o orçamento **serve à decisão**. (3) Linhas **incompletas ou com erro** ficam **fora dos totais**, e só os contadores avisam. Some a isso o fato de que **câmbio e parâmetros** podem estar defasados sem que nenhuma linha fique vermelha.
 

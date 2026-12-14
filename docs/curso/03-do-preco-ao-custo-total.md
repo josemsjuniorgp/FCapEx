@@ -67,7 +67,7 @@ Algumas práticas:
 
 - **Defina uma data-base** do câmbio e registre-a (por exemplo, nas Observações do Mapa). Um orçamento sem data-base de câmbio não pode ser comparado com outro.
 - **Mostre a sensibilidade** quando houver muita parcela em moeda estrangeira: "a cada R$ 0,10 no dólar, o CapEx muda R$ X".
-- ⚠️ **Qual câmbio usar** (cotação do dia, média, projeção para a data do desembolso) é uma **decisão de política da empresa**, não uma regra do sistema. O FCapEx usa o câmbio **cadastrado no projeto** e **não congela** o câmbio ao emitir uma revisão ([manual, capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md)).
+- ⚠️ **Qual câmbio usar** (cotação do dia, média, projeção para a data do desembolso) é uma **decisão de política da empresa**, não uma regra do sistema. O FCapEx usa o câmbio **cadastrado no projeto** e o **congela** ao emitir uma revisão: mudar o câmbio depois não altera as revisões emitidas ([manual, capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md)).
 
 ---
 
@@ -393,7 +393,7 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 - **Como cada coluna calculada aparece, o Check e a conferência à mão:** [capítulo 9](../manual/09-do-preco-ao-total-geral.md).
 - **Ligar e desligar um tributo numa linha:** coluna do tributo (por exemplo, ISS) em **Gerenciar colunas**, [capítulo 8](../manual/08-a-grade-de-trabalho.md).
 - **Taxas de escalation, datas e as colunas de escalation:** [capítulo 5, seção 8](../manual/05-padroes-e-parametros.md#8-escalation-reajuste-de-preços-no-tempo) e [capítulo 9, seção 7](../manual/09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto).
-- **O que a revisão congela e o que não congela (câmbio, tributos, fretes):** [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
+- **O que a revisão congela (itens, BDIs, câmbio, tributos, fretes, escalation):** [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
 
 ---
 

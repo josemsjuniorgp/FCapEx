@@ -4,7 +4,7 @@
 **Quem faz:** **Administrador** e **Orçamentista** emitem revisões, excluem PQs e excluem o Mapa. **Todos os papéis** (inclusive Gerência e Somente leitura) comparam revisões e exportam o Excel.
 **Quanto tempo leva:** 20 minutos.
 **Antes de começar:** ter um Mapa com itens calculados ([capítulo 9](09-do-preco-ao-total-geral.md)).
-**Depois deste capítulo:** você sabe quando emitir uma revisão, o que ela congela e o que **não** congela, como ler a tela de comparação, como excluir uma PQ importada por engano e o que há dentro do arquivo Excel.
+**Depois deste capítulo:** você sabe quando emitir uma revisão, o que ela congela (inclusive câmbio, tributos e fretes), como ler a tela de comparação, como excluir uma PQ importada por engano e o que há dentro do arquivo Excel.
 
 > O exemplo continua sendo a **Planta de Britagem** (FEL 2, Classe 4). Os números foram conferidos por teste automático.
 
@@ -39,17 +39,22 @@ A lista de revisões fica no painel **Dados do Mapa**, com data, hora e o total 
 
 ![Lista de revisões no painel Dados do Mapa](img/11-03-lista-de-revisoes.png)
 
-### O que a emissão congela, e o que não congela
+### O que a emissão congela
 
-| Congelado na emissão | **Não** congelado |
-|---|---|
-| Todas as **linhas** (itens, quantidades, preços, classificação, origem do preço, fretes escolhidos, tributos ligados, provisões) | O **câmbio** das moedas |
-| O **total geral** do momento (arredondado a 2 casas) | As **alíquotas dos tributos** |
-| As **composições de BDI** usadas | Os **valores dos fretes** |
+| Congelado na emissão |
+|---|
+| Todas as **linhas** (itens, quantidades, preços, classificação, origem do preço, fretes escolhidos, tributos ligados, provisões) |
+| O **total geral** do momento (arredondado a 2 casas) |
+| As **composições de BDI** usadas |
+| O **câmbio** das moedas |
+| As **alíquotas dos tributos** e os **valores dos fretes** |
+| As **taxas de escalation** e as **datas padrão do Mapa** (base e gasto) |
 
-Na prática: o **total gravado** da Rev 0 (R$ 8.193.162,87) não muda. Mas, se você abrir a comparação depois de alterar o dólar de R$ 5,20 para R$ 5,50, a Rev 0 será **recalculada** com o câmbio novo (a linha do britador, que é em dólar, passa de R$ 4.420.000,00 para R$ 4.675.000,00 de valor líquido). A comparação usa os **parâmetros de hoje** para as duas revisões.
+Na prática: depois de emitir a Rev 0, você pode alterar o dólar de R$ 5,20 para R$ 5,50 sem mexer nela. Ao abrir a Rev 0, ela continua mostrando o britador a R$ 4.420.000,00 e o total de R$ 8.193.162,87. O Mapa em edição (Rev 1) passa a usar o dólar novo. A faixa da revisão emitida informa *"Câmbio, tributos e fretes congelados na emissão"*, com o dólar usado.
 
-> **Boa prática.** Ao emitir, anote o câmbio e a data-base nas **Observações** do Mapa (painel **Dados do Mapa**). É a única forma de saber depois em que câmbio o orçamento foi fechado.
+> ⚠️ **Revisões antigas.** A foto dos parâmetros só existe nas revisões emitidas **depois** dessa função entrar no sistema. As anteriores não a têm (os valores da época não foram guardados): elas são recalculadas com o câmbio, os tributos e os fretes de **hoje**, e a faixa avisa isso. Nesses casos, o total emitido é o que vale como registro.
+
+> **Boa prática.** Ainda vale anotar a data-base e a premissa de câmbio nas **Observações** do Mapa: o sistema guarda o valor do câmbio, mas não o motivo da escolha.
 
 Duas regras da emissão:
 
@@ -94,7 +99,7 @@ Os números do exemplo:
 - Uma linha é marcada como **alterada** quando muda a **quantidade**, o **preço**, a **descrição**, a **classificação** (moeda, tipo, natureza ou pacote) ou o **BDI/provisão**. O texto ao lado diz o quê.
 - O **item novo vazio** aparece como *novo*, mas com **R$ 0,00**: ele é uma linha **Incompleta**, que não entra nos totais ([capítulo 9](09-do-preco-ao-total-geral.md)). Quando você o preencher, o valor aparece.
 
-> ⚠️ **O que a comparação não destaca.** Mudanças em **origem do preço**, **fretes escolhidos** e **tributos ligados** numa linha **não** geram o rótulo *alterado*, e as mudanças de **câmbio, alíquotas e valores de frete** (que não são congelados) só aparecem **dentro dos valores**. Se o total mudou e você não vê o motivo na coluna *Mudança*, confira esses pontos.
+> ⚠️ **O que a comparação não destaca.** Mudanças em **origem do preço**, **fretes escolhidos** e **tributos ligados** numa linha **não** geram o rótulo *alterado*, e as mudanças de **câmbio, alíquotas e valores de frete** entre as revisões só aparecem **dentro dos valores**, porque cada revisão emitida usa os parâmetros da sua emissão. Se o total mudou e você não vê o motivo na coluna *Mudança*, confira esses pontos. A tela de comparação traz uma nota lembrando isso.
 
 Se o Mapa ainda não tem revisão emitida, a tela avisa: *"… ainda está na primeira emissão. Use 'Emitir nova revisão' na grade…"*.
 
@@ -109,7 +114,7 @@ As revisões emitidas ficam guardadas e podem ser consultadas a qualquer momento
 
 Ao abrir uma revisão antiga, o Mapa aparece completo, mas **somente para leitura**: uma faixa avisa *"Você está vendo a Rev 0, emitida em …"* e os botões de edição somem. Use **Voltar para a Rev N (em edição)** para retomar o trabalho.
 
-> ⚠️ **Câmbio, tributos e fretes não são congelados.** Ao abrir uma revisão antiga, os itens e os BDIs são os da emissão, mas o câmbio, as alíquotas e os fretes são os de **hoje**. Se algum deles mudou, a faixa avisa e mostra os dois totais: o recalculado hoje e o emitido na época. O total emitido é o que vale como registro.
+> **Parâmetros congelados.** Ao abrir uma revisão emitida, os itens, os BDIs, o câmbio, os tributos e os fretes são os da emissão, então o total é o mesmo de quando você emitiu. Só nas revisões emitidas **antes** do congelamento de parâmetros a faixa avisa que o câmbio, os tributos ou os fretes mudaram, mostrando o total recalculado hoje e o emitido na época.
 
 ---
 
@@ -148,7 +153,7 @@ Também existe **Excluir** em cada linha (com confirmação, e desfazível) e **
 
 ## 6. Exportar para Excel
 
-Clique em **Exportar Excel** (disponível para todos os papéis). O arquivo é baixado com o nome **`CÓDIGO_RevN.xlsx`**, por exemplo `A1-1000-C-BR-0001_Rev1.xlsx`, e traz **a revisão que está aberta**: a que está em edição ou, se você abriu uma revisão antiga (seção 3), essa revisão. O câmbio, os tributos e os fretes são os de hoje.
+Clique em **Exportar Excel** (disponível para todos os papéis). O arquivo é baixado com o nome **`CÓDIGO_RevN.xlsx`**, por exemplo `A1-1000-C-BR-0001_Rev1.xlsx`, e traz **a revisão que está aberta**: a que está em edição ou, se você abriu uma revisão antiga (seção 3), essa revisão. Numa revisão emitida, o câmbio, os tributos e os fretes são os da emissão (nas emitidas antes do congelamento de parâmetros, são os de hoje).
 
 O arquivo tem **três abas**:
 
@@ -171,7 +176,7 @@ No exemplo, o Resumo traz: Terraplenagem **R$ 255.191,92** (3,1%), Obras civis *
 ## O que observar
 
 - **Revisão emitida é definitiva.** Ela não volta a ser editada, mas continua disponível para consulta. Se emitiu cedo demais, siga editando a revisão seguinte e use a comparação.
-- **Câmbio, alíquotas e fretes não são congelados.** Anote o câmbio nas **Observações** ao emitir.
+- **Câmbio, alíquotas e fretes são congelados na emissão.** Mudá-los depois afeta só a revisão em edição. Anote a premissa do câmbio nas **Observações**.
 - **Não renumere o Nº das linhas.** É ele que casa os itens entre revisões.
 - **Linhas incompletas ficam de fora do total** que a emissão grava. A confirmação avisa quantas existem.
 - **Excluir Mapa é permanente** e leva todas as revisões junto.

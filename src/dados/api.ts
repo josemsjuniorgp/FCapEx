@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation } from '../dominio/escalation';
+import type { FotoParametros } from '../dominio/revisoes';
 import type { DepCrono, ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
@@ -29,7 +30,11 @@ export interface Px {
   id: string; projeto_id: string; codigo: string; nome: string; modelo_nome: string;
   colunas: string[]; observacoes: string; atualizado_em: string;
 }
-export interface Revisao { id: string; px_id: string; numero: number; emitida_em: string | null; total: number | null; bdis_congelados?: Bdi[] | null }
+export interface Revisao {
+  id: string; px_id: string; numero: number; emitida_em: string | null; total: number | null; bdis_congelados?: Bdi[] | null;
+  /** foto de câmbio, tributos, fretes e escalation na emissão; nula em revisão em edição e nas emitidas antes desta foto existir */
+  parametros_congelados?: FotoParametros | null;
+}
 export interface Pasta { id: string; nome: string }
 export interface Arquivo {
   id: string; pasta_id: string | null; nome: string; tipo: string; disciplina: string;
@@ -405,9 +410,34 @@ export const atualizarPx = async (id: string, campos: Partial<Pick<Px, 'nome' | 
   ok(await supabase.from('pxs').update({ ...campos, atualizado_em: new Date().toISOString() }).eq('id', id));
 export const excluirPx = async (id: string) => ok(await supabase.from('pxs').delete().eq('id', id));
 
-export const listarRevisoes = async (pxId: string) =>
-  (ok(await supabase.from('revisoes').select('id, px_id, numero, emitida_em, total, bdis_congelados').eq('px_id', pxId).order('numero')) as Revisao[])
-    .map(r => ({ ...r, total: r.total === null ? null : Number(r.total), bdis_congelados: r.bdis_congelados ? r.bdis_congelados.map(bdiDoBanco) : null }));
+type RevisaoDb = Omit<Revisao, 'parametros_congelados'> & { parametros_congelados?: unknown };
+const CAMPOS_REVISAO = 'id, px_id, numero, emitida_em, total, bdis_congelados';
+/** Converte a foto dos parâmetros vinda do banco (jsonb) para o formato do domínio; formato inesperado = sem foto. */
+function fotoDoBanco(f: unknown): FotoParametros | null {
+  if (!f || typeof f !== 'object') return null;
+  const x = f as { cambio?: Record<string, number | string | null>; moedas?: Moeda[]; tributos?: TributoDb[]; fretes?: Frete[]; escalations?: EscalationDb[]; datas?: { base?: string | null; gasto?: string | null } };
+  if (!x.cambio || typeof x.cambio !== 'object') return null;
+  const num = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
+  return {
+    cambio: Object.fromEntries(Object.entries(x.cambio).map(([k, v]) => [k, num(v)])),
+    moedas: (x.moedas ?? []).map(m => ({ codigo: m.codigo, nome: m.nome, simbolo: m.simbolo, cambio_brl: num(m.cambio_brl) })),
+    tributos: (x.tributos ?? []).map(tributoDoBanco),
+    fretes: (x.fretes ?? []).map(r => ({ id: r.id, tipo: r.tipo, nome: r.nome, local: r.local, criterio: r.criterio, valor: Number(r.valor), moeda: r.moeda })),
+    escalations: (x.escalations ?? []).map(e => ({ id: e.id, nome: e.nome, taxa: Number(e.taxa), observacao: e.observacao ?? '' })),
+    datas: { base: x.datas?.base ?? null, gasto: x.datas?.gasto ?? null },
+  };
+}
+export async function listarRevisoes(pxId: string): Promise<Revisao[]> {
+  const consulta = (campos: string) => supabase.from('revisoes').select(campos).eq('px_id', pxId).order('numero');
+  let r = await consulta(`${CAMPOS_REVISAO}, parametros_congelados`);
+  // banco sem a atualização (a coluna ainda não existe): segue sem a foto; as revisões emitidas são lidas com os valores de hoje
+  if (r.error && /parametros_congelados/i.test(r.error.message)) r = await consulta(CAMPOS_REVISAO);
+  return (ok(r) as unknown as RevisaoDb[]).map(v => ({
+    ...v, total: v.total === null ? null : Number(v.total),
+    bdis_congelados: v.bdis_congelados ? v.bdis_congelados.map(bdiDoBanco) : null,
+    parametros_congelados: fotoDoBanco(v.parametros_congelados),
+  }));
+}
 /** Revisões de todas as PX da empresa (para os cartões). */
 export const revisoesDaEmpresa = async (emp: string) =>
   ok(await supabase.from('revisoes').select('id, px_id, numero, emitida_em, total').eq('empresa_id', emp)) as Revisao[];

@@ -11,6 +11,7 @@ import { COLUNAS, OBRIGATORIAS } from './colunas';
 import { aderencia, calcularMaturidade, CLASSES, faixaTxt, ORIGENS, pctTxt } from './maturidade';
 import { lerExcel } from './excel';
 import { avaliar, contarZerados, destinosIniciais, itemVazio, linhasDaExclusaoDePq, paraItens } from './pq';
+import { parametrosDaRevisao, type FotoParametros } from './revisoes';
 import type { Bdi, Item, Parametros, Tributo } from './tipos';
 import { calcularMaoDeObra, linhasDoMontador, PARAMS_MO_PADRAO, type MontadorMO } from './maoDeObra';
 import { calcularFrota, linhasDaFrota, parcelaAnual, PARAMS_FROTA_PADRAO, type MontadorFrota } from './frota';
@@ -436,12 +437,18 @@ describe('manual — capítulo 11 (revisões, comparação e saídas): Rev 0 × 
     expect(ger(novo)).toBe(0);
   });
 
-  it('o câmbio NÃO é congelado na emissão: o mesmo orçamento recalculado com outro dólar muda', () => {
-    const P2: Parametros = { ...P, cambio: { ...P.cambio, USD: 5.5 } };
+  it('câmbio e tributos são congelados na emissão: com o dólar e as alíquotas de hoje diferentes, a Rev 0 lida pela foto mantém o total emitido', () => {
+    const P2: Parametros = { ...P, cambio: { ...P.cambio, USD: 5.5 }, tributos: P.tributos.map(t => ({ ...t, aliquota: t.aliquota * 2 })) };
     const britador = rev0().find(i => i.id === 'e')!;
     expect(calcular(britador, P).liq).toBeCloseTo(4420000, 2);      // 850.000 × 5,20
     expect(calcular(britador, P2).liq).toBeCloseTo(4675000, 2);     // 850.000 × 5,50
+    // sem a foto (revisão emitida antes do congelamento), o total acompanha o cadastro de hoje
     expect(soma(rev0(), P2)).toBeGreaterThan(soma(rev0(), P) + 250000);
+    // com a foto da emissão, o dólar e as alíquotas são os da época
+    const foto: FotoParametros = { cambio: P.cambio, moedas: [], tributos: P.tributos, fretes: P.fretes, escalations: [], datas: { base: null, gasto: null } };
+    const lida = parametrosDaRevisao(P2, null, foto);
+    expect(lida.cambio.USD).toBe(5.2);
+    expect(Math.round(soma(rev0(), lida) * 100) / 100).toBe(8193162.87);
   });
 
   it('a Rev 0 emitida guarda o total do momento (R$ 8.193.162,87, arredondado a 2 casas) e não muda quando a Rev 1 muda', () => {

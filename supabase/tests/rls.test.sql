@@ -801,3 +801,35 @@ select pg_temp.como('00000000-0000-0000-0000-000000000020');
 select pg_temp.confere(pg_temp.erro_de(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000025', false, '[]')$q$, (select v from ids where k='H'))) like 'LIMITE_PLANO:%', 'Individual: restringir por projeto é barrado');
 select public.definir_acesso_equipe((select v from ids where k='H'), '00000000-0000-0000-0000-000000000025', true, '[]');
 reset role;
+
+-- 31) Emitir revisão congela câmbio, tributos, fretes, taxas de escalation e datas padrão (revisoes.parametros_congelados)
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.moedas set cambio_brl = 5 where projeto_id = (select v from ids where k='projA') and codigo = 'USD';
+update public.tributos set aliquota = 0.05 where projeto_id = (select v from ids where k='projA') and nome = 'ISS';
+insert into public.escalations (empresa_id, projeto_id, nome, taxa) select (select v from ids where k='A'), (select v from ids where k='projA'), 'Mão de obra', 0.06;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into ids values ('pxcong', public.criar_px((select v from ids where k='projA'), 'Congela', 'PX Padrão', array['seq'], '', '{}'::jsonb, 'PX-CONG-01'));
+update public.pxs set data_base = '2026-01-01', data_gasto = '2027-06-30' where id = (select v from ids where k='pxcong');
+select pg_temp.confere((select parametros_congelados is null from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 0), 'revisão em edição ainda não tem foto dos parâmetros');
+select public.emitir_revisao((select v from ids where k='pxcong'), 0);
+select pg_temp.confere((select (parametros_congelados -> 'cambio' ->> 'USD')::numeric from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 0) = 5, 'foto guarda o câmbio do dólar');
+select pg_temp.confere((select (t ->> 'aliquota')::numeric from public.revisoes r, jsonb_array_elements(r.parametros_congelados -> 'tributos') t
+  where r.px_id = (select v from ids where k='pxcong') and r.numero = 0 and t ->> 'nome' = 'ISS') = 0.05, 'foto guarda a alíquota do ISS');
+select pg_temp.confere((select jsonb_array_length(parametros_congelados -> 'tributos') from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 0)
+  = (select count(*) from public.tributos where projeto_id = (select v from ids where k='projA')), 'foto guarda todos os tributos do projeto');
+select pg_temp.confere((select (parametros_congelados -> 'escalations' -> 0 ->> 'taxa')::numeric from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 0) = 0.06, 'foto guarda a taxa de escalation');
+select pg_temp.confere((select parametros_congelados -> 'datas' ->> 'gasto' from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 0) = '2027-06-30', 'foto guarda a data do gasto do Mapa');
+select pg_temp.confere((select parametros_congelados is null from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 1), 'a revisão nova (em edição) não tem foto');
+reset role;
+-- mudar os parâmetros depois não altera a foto da Rev 0; a Rev 1, emitida depois, guarda os valores novos
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.moedas set cambio_brl = 6 where projeto_id = (select v from ids where k='projA') and codigo = 'USD';
+update public.tributos set aliquota = 0.09 where projeto_id = (select v from ids where k='projA') and nome = 'ISS';
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select pg_temp.confere((select (parametros_congelados -> 'cambio' ->> 'USD')::numeric from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 0) = 5, 'mudar o dólar depois não altera a foto da Rev 0');
+select public.emitir_revisao((select v from ids where k='pxcong'), 0);
+select pg_temp.confere((select (parametros_congelados -> 'cambio' ->> 'USD')::numeric from public.revisoes where px_id = (select v from ids where k='pxcong') and numero = 1) = 6, 'a Rev 1 guarda o dólar do dia da sua emissão');
+select pg_temp.deve_falhar(format($q$update public.revisoes set parametros_congelados = '{}'::jsonb where px_id = %L and numero = 0$q$, (select v from ids where k='pxcong')), 'alterar a foto de uma revisão emitida');
+reset role;

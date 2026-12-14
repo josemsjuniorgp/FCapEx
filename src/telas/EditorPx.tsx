@@ -21,7 +21,7 @@ import { RenomearPx } from './RenomearPx';
 import { largurasAutomaticas } from '../app/larguras';
 import { FiltroColuna } from './FiltroColuna';
 import { motivoSemLinha } from '../dominio/planos';
-import { parametrosDaRevisao, revisaoDaUrl, totalDivergente } from '../dominio/revisoes';
+import { datasDaRevisao, moedasDaRevisao, parametrosDaRevisao, revisaoDaUrl, totalDivergente } from '../dominio/revisoes';
 import { baixarMapa } from './exportarMapa';
 import { aderencia, calcularMaturidade, ORIGENS, pctTxt, ROTULO_ADERENCIA } from '../dominio/maturidade';
 import { aplicarFiltros, colunaNumerica, resumoFiltro, valoresDaColuna, type FiltroColuna as DefFiltro, type Filtros } from '../dominio/filtros';
@@ -42,15 +42,17 @@ export function EditorPx() {
   // parâmetros (moedas, tributos, fretes, BDIs) do PROJETO desta PX
   const par = px ? parametrosDe(px.projeto_id) : null;
   const parametrosBase = par?.p ?? null;
-  const moedas = par?.moedas ?? [];
   const [revs, setRevs] = useState<Revisao[]>([]);
   /** Revisão emitida que está sendo consultada (somente leitura); nulo = a revisão em edição. */
   const revVista = revN !== null ? revs.find(v => v.emitida_em && v.numero === revN) : undefined;
-  // revisão emitida: usa a foto dos BDIs da emissão (câmbio, tributos e fretes vêm do cadastro de hoje)
-  const parametros = useMemo(() => (parametrosBase && revVista ? parametrosDaRevisao(parametrosBase, revVista.bdis_congelados) : parametrosBase), [parametrosBase, revVista]);
+  // revisão emitida: usa a foto da emissão (BDIs, câmbio, tributos, fretes, escalation e datas do Mapa); sem foto (emitida antes dela), vale o cadastro de hoje
+  const fotoRev = revVista?.parametros_congelados ?? null;
+  const parametros = useMemo(() => (parametrosBase && revVista ? parametrosDaRevisao(parametrosBase, revVista.bdis_congelados, fotoRev) : parametrosBase), [parametrosBase, revVista, fotoRev]);
+  const moedas = useMemo(() => moedasDaRevisao(par?.moedas ?? [], fotoRev), [par, fotoRev]);
   const [itens, setItens] = useState<ItemPos[]>([]);
   /** datas padrão do Mapa para o escalation (valem para as linhas sem data própria) */
   const [datas, setDatas] = useState<DatasPadrao>({ base: null, gasto: null });
+  const datasVista = useMemo(() => datasDaRevisao(datas, fotoRev), [datas, fotoRev]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [ocultas, setOcultas] = useState<Set<string>>(new Set());
@@ -92,10 +94,10 @@ export function EditorPx() {
   useEffect(() => { setLargMan(JSON.parse(localStorage.getItem('fcapex:larguras:' + id) || '{}')); }, [id]);
   const res = useMemo(() => {
     const m = new Map<string, Resultado>();
-    if (parametros) for (const it of itens) m.set(it.id, calcular(it, parametros, modelo, datas));
+    if (parametros) for (const it of itens) m.set(it.id, calcular(it, parametros, modelo, datasVista));
     return m;
-  }, [itens, parametros, modelo, datas]);
-  const t = useMemo(() => (parametros ? totais(itens, parametros, modelo, datas) : null), [itens, parametros, modelo, datas]);
+  }, [itens, parametros, modelo, datasVista]);
+  const t = useMemo(() => (parametros ? totais(itens, parametros, modelo, datasVista) : null), [itens, parametros, modelo, datasVista]);
   const grupos = useMemo(() => gruposPorTitulo(itens), [itens]);
   const niveis = useMemo(() => niveisTitulos(itens), [itens]);
   const titulos = itens.filter(i => i.titulo);
@@ -112,7 +114,7 @@ export function EditorPx() {
   const passa = useMemo(() => aplicarFiltros(itens, filtros, colsModelo, ctxFiltro), [itens, filtros, colsModelo, ctxFiltro]);
   const visiveis = passa ? itens.filter(i => passa.has(i.id)) : itens;
   const itensVis = visiveis.filter(i => !i.titulo);
-  const tf = useMemo(() => (passa && parametros ? totais(itensVis, parametros, modelo, datas) : null), [passa, itensVis.length, parametros, modelo, res, datas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tf = useMemo(() => (passa && parametros ? totais(itensVis, parametros, modelo, datasVista) : null), [passa, itensVis.length, parametros, modelo, res, datasVista]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Valores de uma coluna para a lista do filtro, considerando os filtros das outras colunas. */
   const valoresPara = (k: string) => () => {
     const outros = { ...filtros }; delete outros[k];
@@ -335,7 +337,7 @@ export function EditorPx() {
       const projeto = projetos.find(p => p.id === px.projeto_id);
       await baixarMapa({
         empresa: empresa.nome, cliente: clientes.find(c => c.id === projeto?.cliente_id), projeto, px,
-        revisao: revVista?.numero ?? revAtual?.numero ?? 0, emEdicao: !revVista && !!revAtual, itens, parametros, moedas, datas,
+        revisao: revVista?.numero ?? revAtual?.numero ?? 0, emEdicao: !revVista && !!revAtual, itens, parametros, moedas, datas: datasVista,
       });
     }, 'Planilha exportada.');
     setExportando(false);
@@ -369,7 +371,8 @@ export function EditorPx() {
   const editavel = podeEditar && !!revAtual && !revVista;
   const cpus = parametros.cpus ?? [];
   const cpusDesatualizadas = editavel && cpus.length ? precosDesatualizados(itens.filter(i => !i.titulo), cpus, parametros.cambio) : [];
-  const divergente = !!revVista && totalDivergente(revVista.total, t.ger);
+  // revisão emitida antes de o sistema congelar câmbio, tributos e fretes: vale o cadastro de hoje, e o total pode divergir do emitido
+  const divergente = !!revVista && !fotoRev && totalDivergente(revVista.total, t.ger);
   const usd = parametros.cambio.USD;
   const projeto = projetos.find(p => p.id === px.projeto_id);
   const cliente = clientes.find(c => c.id === projeto?.cliente_id);
@@ -418,7 +421,10 @@ export function EditorPx() {
             {revAtual && <button className="btn small primary" onClick={() => setSp({})}>Voltar para a Rev {revAtual.numero} (em edição)</button>}
           </div>
           {divergente && (
-            <span className="note">O câmbio, os tributos ou os fretes mudaram desde a emissão (eles não ficam congelados). Com os valores de hoje o total é <b>{brl(t.ger)}</b>; o total emitido foi <b>{brl(revVista.total ?? 0)}</b>.</span>
+            <span className="note">O câmbio, os tributos ou os fretes mudaram desde a emissão. Esta revisão foi emitida antes de o sistema congelar esses valores, então ela é recalculada com os de hoje: o total é <b>{brl(t.ger)}</b>; o total emitido foi <b>{brl(revVista.total ?? 0)}</b>.</span>
+          )}
+          {fotoRev && (
+            <span className="note">Câmbio, tributos e fretes congelados na emissão{usd ? <> (dólar a <b>R$ {nf(usd, 4)}</b>)</> : ''}: mudanças posteriores nos parâmetros não alteram esta revisão.</span>
           )}
         </div>
       )}
@@ -586,7 +592,7 @@ export function EditorPx() {
                   <tr key={it.id} className={(it.titulo ? `title nv${niveis.get(it.id) ?? 1} ` : '') + (sel === it.id ? 'sel' : '')} onClick={() => setSel(it.id)}
                     onDoubleClick={e => { if (!(e.target as HTMLElement).closest('input, textarea, select, button, a, label')) setFicha(it.id); }}>
                     {colunas.map(c => (
-                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} onAbrir={() => setFicha(it.id)} fretes={parametros.fretes} bdis={parametros.bdis} cpus={cpus} cambio={parametros.cambio} onCpu={v => vincularCpu(it.id, v)} escalations={parametros.escalations ?? []} datas={datas}
+                      <Celula key={c.k} c={c} it={it} r={r} editavel={editavel} onAbrir={() => setFicha(it.id)} fretes={parametros.fretes} bdis={parametros.bdis} cpus={cpus} cambio={parametros.cambio} onCpu={v => vincularCpu(it.id, v)} escalations={parametros.escalations ?? []} datas={datasVista}
                         moedas={moedas.map(m => [m.codigo, `${m.nome} (${m.simbolo})`] as [string, string])}
                         simbolo={moedas.find(m => m.codigo === it.moeda)?.simbolo ?? ''}
                         dica={c.k === 'chk' ? detalheCheck(it, r, parametros, modelo) : undefined}
@@ -651,7 +657,7 @@ export function EditorPx() {
           )}
           {painel === 'dados' && (
             <DadosPx px={px} projetos={projetos} emitidas={emitidas} revAtual={revAtual} podeEditar={podeEditar}
-              datas={datas} onDatas={setDatas} onSalvo={carregar} onComparar={i => ir(`/px/${px.id}/comparar?de=${i}`)} vista={revVista?.numero ?? null} onAbrir={i => setSp(i === null ? {} : { rev: String(i) })}
+              datas={datasVista} onDatas={setDatas} onSalvo={carregar} onComparar={i => ir(`/px/${px.id}/comparar?de=${i}`)} vista={revVista?.numero ?? null} onAbrir={i => setSp(i === null ? {} : { rev: String(i) })}
               onExcluir={async () => { if (await acao(() => excluirPx(px.id), `Mapa ${px.codigo} excluído.`)) ir('/'); }} />
           )}
         </aside>
@@ -661,7 +667,7 @@ export function EditorPx() {
         const itemFicha = itens.find(i => i.id === ficha);
         return itemFicha ? (
           <FichaItem key={itemFicha.id} it={itemFicha} colunas={todas} modelo={modelo} ocultas={ocultas} parametros={parametros} moedas={moedas}
-            datas={datas} editavel={editavel} onSalvar={campos => salvarFicha(itemFicha.id, campos)} onFechar={() => setFicha(null)} />
+            datas={datasVista} editavel={editavel} onSalvar={campos => salvarFicha(itemFicha.id, campos)} onFechar={() => setFicha(null)} />
         ) : null;
       })()}
       {excluirPq && editavel && (

@@ -4,6 +4,7 @@ import { useSessao } from '../app/Sessao';
 import { AjudaLink, brl, nf, plural, Vazio } from '../app/ui';
 import { lerPx, listarItens, listarRevisoes, type ItemPos, type Px, type Revisao } from '../dados/api';
 import { calcular } from '../dominio/calculo';
+import { parametrosDaRevisao } from '../dominio/revisoes';
 import type { Parametros } from '../dominio/tipos';
 
 /** Compara duas revisões da PX. Os itens são casados pelo Nº (seq), que é copiado entre revisões. */
@@ -39,11 +40,11 @@ export function Comparar() {
   const linhas = useMemo(() => {
     if (!parametros || !px) return [];
     const cols = new Set(px.colunas);
-    // revisão emitida usa a foto dos BDIs guardada na emissão (mudanças posteriores no cadastro não a alteram)
+    // revisão emitida usa a foto da emissão (BDIs, câmbio, tributos, fretes e escalation): mudanças posteriores no cadastro não a alteram.
+    // A revisão em edição, e as emitidas antes de a foto existir, usam o cadastro de hoje.
     const comFoto = (numero: number | null): Parametros => {
-      const foto = revs.find(r => r.numero === numero)?.bdis_congelados;
-      if (!foto) return parametros;
-      return { ...parametros, bdis: [...foto, ...parametros.bdis.filter(b => !foto.some(f => f.id === b.id))] };
+      const v = revs.find(r => r.numero === numero);
+      return v ? parametrosDaRevisao(parametros, v.bdis_congelados, v.parametros_congelados) : parametros;
     };
     const pDe = comFoto(de), pPara = comFoto(para);
     const ger = (i: ItemPos | undefined, p: Parametros) => (i ? calcular(i, p, cols).ger || 0 : 0);
@@ -89,6 +90,22 @@ export function Comparar() {
             para <select value={para ?? ''} onChange={e => setPara(+e.target.value)}>{revs.map(r => <option key={r.id} value={r.numero}>{rot(r)}</option>)}</select>
             <label className="row"><input type="checkbox" checked={soDif} onChange={e => setSoDif(e.target.checked)} />Só diferenças</label>
           </div>
+          {(() => {
+            const rv = (n: number | null) => revs.find(r => r.numero === n);
+            const comFotoRev = (n: number | null) => !!rv(n)?.emitida_em && !!rv(n)?.parametros_congelados;
+            const emitidaSemFoto = (n: number | null) => !!rv(n)?.emitida_em && !rv(n)?.parametros_congelados;
+            const emEdicao = (n: number | null) => !!rv(n) && !rv(n)!.emitida_em;
+            return (
+              <>
+                {(comFotoRev(de) || comFotoRev(para)) && (
+                  <span className="note">Cada revisão emitida é calculada com o câmbio, os tributos e os fretes da sua emissão{emEdicao(de) || emEdicao(para) ? '; a revisão em edição usa os de hoje' : ''}. A variação do total pode, portanto, incluir o efeito de mudanças nesses parâmetros, além das mudanças nos itens.</span>
+                )}
+                {(emitidaSemFoto(de) || emitidaSemFoto(para)) && (
+                  <span className="note">A Rev {emitidaSemFoto(de) ? de : para} foi emitida antes de o sistema congelar câmbio, tributos e fretes: ela é calculada com os valores de hoje.</span>
+                )}
+              </>
+            );
+          })()}
           <div className="kpis card">
             <div className="kpi"><small>Total Rev {de}</small><b>{brl(totalA)}</b></div>
             <div className="kpi"><small>Total Rev {para}</small><b>{brl(totalB)}</b></div>

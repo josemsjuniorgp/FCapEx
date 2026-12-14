@@ -208,20 +208,25 @@ const S = process.argv[2];
     const totalRev0 = (await p.locator('.kpi', { hasText: 'Total Geral Bruto (R$)' }).locator('b').innerText()).trim();
     if (totalRev0 === totalAtual) throw new Error('a Rev 0 deveria ter total diferente da Rev 1 (preço mudou): ' + totalRev0);
     if (await p.getByText(/mudaram desde a emissão/).count()) throw new Error('sem mudança de parâmetros não deveria haver aviso de divergência');
+    await p.getByText(/Câmbio, tributos e fretes congelados na emissão/).waitFor();      // a Rev 0 foi emitida com a foto dos parâmetros
     await p.screenshot({ path: `${S}/shots/revisao-antiga.png` });
     const [dl2] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar Excel' }).click()]);
     if (dl2.suggestedFilename() !== 'PX-0001_Rev0.xlsx') throw new Error('Exportar dentro da Rev 0: ' + dl2.suggestedFilename());
   });
-  await passo('revisão antiga: avisa quando o total de hoje difere do emitido; voltar leva à revisão em edição', async () => {
-    const { execSync } = require('child_process');
-    // o banco protege revisões emitidas; só neste teste local os gatilhos são desligados (na sessão do psql) para simular o total antigo
-    const sql = (q) => execSync(`docker exec supabase_db_FCapEx psql -U postgres -d postgres -c "set session_replication_role = replica; ${q}"`, { stdio: 'pipe' });
-    sql(`update public.revisoes set total = total + 100 where px_id = '${pxId}' and emitida_em is not null`);
+  await passo('revisão emitida antes da foto dos parâmetros: avisa quando o total de hoje difere do emitido; voltar leva à revisão em edição', async () => {
+    const { execFileSync } = require('child_process');
+    // o banco protege revisões emitidas; só neste teste local os gatilhos são desligados (na sessão do psql) para simular o total antigo e a falta da foto
+    const psql = (q, so = false) => execFileSync('docker', ['exec', 'supabase_db_FCapEx', 'psql', '-U', 'postgres', '-d', 'postgres', ...(so ? ['-At'] : []), '-c', (so ? '' : 'set session_replication_role = replica; ') + q], { encoding: 'utf8' }).trim();
+    const foto = psql(`select parametros_congelados::text from public.revisoes where px_id = '${pxId}' and numero = 0`, true);
+    psql(`update public.revisoes set total = total + 100, parametros_congelados = null where px_id = '${pxId}' and emitida_em is not null`);
     try {
       await p.reload();
       await p.getByText(/mudaram desde a emissão/).waitFor();
       await p.screenshot({ path: `${S}/shots/revisao-divergencia.png` });
-    } finally { sql(`update public.revisoes set total = total - 100 where px_id = '${pxId}' and emitida_em is not null`); }
+    } finally {
+      psql(`update public.revisoes set total = total - 100 where px_id = '${pxId}' and emitida_em is not null`);
+      if (foto) psql(`update public.revisoes set parametros_congelados = $json$${foto}$json$::jsonb where px_id = '${pxId}' and numero = 0`);
+    }
     await p.getByRole('button', { name: /Voltar para a Rev 1 \(em edição\)/ }).click();
     await p.locator('.px-cab').getByText('Rev 1 · em edição').waitFor();
     await p.getByRole('button', { name: 'Inserir item' }).waitFor();

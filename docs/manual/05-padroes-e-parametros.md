@@ -235,7 +235,7 @@ Cada linha com escalation precisa de **três** informações:
 
 Se você não preencher as datas na linha, valem as **datas padrão do Mapa**, que ficam no painel **Dados do Mapa** (*Escalation: datas padrão*). A data da linha, quando existe, vale mais que a do Mapa. Se a linha tem taxa mas falta alguma data, a célula da taxa mostra **⚠** (com o motivo ao passar o mouse) e o escalation daquela linha fica em zero, **sem alterar o Check**.
 
-> **Revisões.** As taxas e as datas escolhidas em cada linha **vão para a nova revisão** quando você emite. As **datas padrão do Mapa** e os **valores das taxas** são os de hoje (não ficam congelados na revisão).
+> **Revisões.** As taxas e as datas escolhidas em cada linha **vão para a nova revisão** quando você emite. Ao emitir, o FCapEx também congela os **valores das taxas** e as **datas padrão do Mapa**: mudá-los depois não altera as revisões já emitidas ([capítulo 11](11-revisoes-comparacao-e-saidas.md)).
 
 ---
 
