@@ -1032,3 +1032,80 @@ select pg_temp.confere((select m -> 'cambio_por_ano' ->> '2028' = '6' from publi
 -- a coluna Efeito cambial entra no modelo Mapa Padrão, logo antes do Total com escalation
 select pg_temp.confere((select array_position(colunas, 'camv') = array_position(colunas, 'totesc') - 1 from public.modelos where empresa_id is null and nome = 'Mapa Padrão'), 'o modelo Mapa Padrão tem a coluna Efeito cambial antes do total com escalation');
 reset role;
+
+-- 37) Exclusão automática dos dados vencidos (Individual): só com aviso enviado antes da data, e a conferência é refeita ao excluir
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000040', 'admin@q');   -- administrador da empresa Q (só ela): a conta fica órfã
+-- o orçamentista da empresa P (…31) também entra na Q: a conta dele continua, porque ainda tem a P
+select pg_temp.como('00000000-0000-0000-0000-000000000040');
+insert into ids values ('Q', public.criar_empresa('Empresa Q'));
+reset role;
+update public.empresas set plano = 'individual' where id = (select v from ids where k='Q');
+select pg_temp.como('00000000-0000-0000-0000-000000000040');
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000031', 'orcamentista' from ids where k='Q';
+with c as (insert into public.clientes (empresa_id, nome) select v, 'Cliente Q' from ids where k='Q' returning id) insert into ids select 'cQ', id from c;
+with p as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='Q'), (select v from ids where k='cQ'), 'Projeto Q' returning id) insert into ids select 'pQ', id from p;
+insert into ids values ('xQ', public.criar_px((select v from ids where k='pQ'), 'Mapa Q', 'PX Padrão v1', array['seq','desc','qtd','preco']));
+insert into ids select 'rQ', id from public.revisoes where px_id = (select v from ids where k='xQ');
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, quantidade, preco, pacote, tipo, natureza, moeda)
+  select (select v from ids where k='Q'), (select v from ids where k='rQ'), 1, 1, 'Item Q', 1, 100, 'Q1', 'C', 'N', 'BRL';
+select public.emitir_revisao((select v from ids where k='xQ'), 0);            -- revisão emitida: a exclusão em cascata também tem de passar por ela
+reset role;
+insert into storage.objects (bucket_id, name) select 'biblioteca', v || '/arquivo.xlsx' from ids where k='Q';
+insert into storage.objects (bucket_id, name) select 'biblioteca', v || '/outro.xlsx' from ids where k='P';
+
+-- sem aviso nenhum: passou da data, mas não entra e a exclusão é recusada
+update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'sem aviso enviado: não entra na exclusão automática');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'excluir empresa que nunca foi avisada');
+-- aviso enviado DEPOIS da data (ou para outra data) não vale
+insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
+  select v, 'exclusao', 1, ((plano_fim + interval '3 months') at time zone 'America/Sao_Paulo')::date, now()
+    from ids, public.empresas e where k='Q' and e.id = v;
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'aviso enviado depois da data: não vale');
+delete from public.avisos_plano where empresa_id = (select v from ids where k='Q');
+insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
+  select v, 'exclusao', 1, ((plano_fim + interval '3 months') at time zone 'America/Sao_Paulo')::date - 10, now() - interval '5 days' from ids, public.empresas e where k='Q' and e.id = v;
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'aviso de outra data: não vale');
+delete from public.avisos_plano where empresa_id = (select v from ids where k='Q');
+
+-- aviso enviado antes da data: entra na lista
+insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
+  select v, 'exclusao', 1, ((plano_fim + interval '3 months') at time zone 'America/Sao_Paulo')::date, now() - interval '5 days' from ids, public.empresas e where k='Q' and e.id = v;
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 1, 'avisada e vencida: entra na exclusão automática');
+select pg_temp.confere((select avisos_enviados from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 1, 'a lista conta os avisos enviados');
+-- ainda dentro do prazo, renovada ou de outro plano: fora
+update public.empresas set plano_fim = now() - interval '2 months' where id = (select v from ids where k='Q');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'dentro dos 3 meses: não entra');
+update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
+update public.empresas set plano = 'empresa' where id = (select v from ids where k='Q');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'plano Empresa nunca é excluído automaticamente');
+update public.empresas set plano = 'individual' where id = (select v from ids where k='Q');
+-- a lista e a exclusão são só do servidor: nem o administrador da empresa chama
+select pg_temp.como('00000000-0000-0000-0000-000000000040');
+select pg_temp.deve_falhar('select * from public.empresas_vencidas_para_exclusao()', 'cliente consultar a lista de exclusão automática');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'cliente excluir empresa vencida');
+select pg_temp.deve_falhar('select * from public.exclusoes_plano', 'cliente ler as exclusões registradas');
+reset role;
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='P')) = 0, 'outra empresa sem aviso fica de fora');
+-- renovou depois do aviso: a exclusão é recusada na hora
+update public.empresas set plano_fim = now() + interval '12 months' where id = (select v from ids where k='Q');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'excluir empresa que renovou');
+update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
+
+-- exclusão: tudo da empresa some (inclusive Mapa com revisão emitida), a auditoria fica e só contas sem outra empresa são apontadas
+create temp table res_excl (j jsonb);
+insert into res_excl select public.excluir_empresa_vencida((select v from ids where k='Q'), 2);   -- a função de servidor informa 2 arquivos já apagados; 1 ainda restava
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='Q')) = 0, 'a empresa foi excluída');
+select pg_temp.confere((select count(*) from public.projetos where empresa_id = (select v from ids where k='Q')) = 0
+  and (select count(*) from public.itens where empresa_id = (select v from ids where k='Q')) = 0
+  and (select count(*) from public.revisoes where px_id = (select v from ids where k='xQ')) = 0, 'projetos, Mapas, revisões emitidas e itens foram junto');
+select pg_temp.confere((select count(*) from public.avisos_plano where empresa_id = (select v from ids where k='Q')) = 0, 'os avisos da empresa também');
+select pg_temp.confere((select j -> 'usuarios_orfaos' from res_excl) = to_jsonb(array['00000000-0000-0000-0000-000000000040']::text[]), 'só a conta sem outra empresa fica órfã');
+select pg_temp.confere((select (j ->> 'arquivos_restantes')::int from res_excl) = 1, 'informa os arquivos da biblioteca que a função de servidor deve apagar');
+select pg_temp.confere((select count(*) from public.exclusoes_plano where empresa_id = (select v from ids where k='Q')
+   and empresa_nome = 'Empresa Q' and projetos = 1 and mapas = 1 and usuarios = 2 and arquivos = 3 and avisos_enviados = 1) = 1, 'a exclusão ficou registrada com as quantidades');
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='P')) = 1
+  and (select count(*) from public.itens where revisao_id = (select v from ids where k='rP')) > 0, 'a outra empresa não foi tocada');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'excluir a mesma empresa duas vezes');
+delete from storage.objects where bucket_id = 'biblioteca';

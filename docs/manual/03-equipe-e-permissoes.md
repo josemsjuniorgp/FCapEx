@@ -151,7 +151,7 @@ Quando o plano tem **data de término** (o plano Individual, por exemplo, dura 1
 
 - **30 dias antes**, uma faixa amarela no alto de todas as telas informa a data e quantos dias faltam. O **administrador** da empresa também recebe e-mails **30, 7 e 1 dia antes**.
 - **Depois da data**, a empresa passa a **somente leitura**: todas as pessoas continuam consultando tudo e baixando os orçamentos em **Excel**, mas ninguém edita nem cria nada (os botões de edição somem e o servidor recusa qualquer gravação). A faixa fica vermelha e a página **Plano** mostra as datas.
-- **No plano Individual**, os dados ficam **3 meses** em somente leitura e depois são **excluídos**. Antes da exclusão o administrador recebe novos e-mails, **30, 7 e 1 dia antes**. No plano **Empresa** não há exclusão automática: nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de baixá-lo.
+- **No plano Individual**, os dados ficam **3 meses** em somente leitura e depois são **excluídos**. Antes da exclusão o administrador recebe novos e-mails, **30, 7 e 1 dia antes**. A exclusão é **automática**, acontece no dia seguinte à data informada nos e-mails e **só** se o aviso foi enviado; ela leva os projetos, os Mapas, os estudos, os arquivos da biblioteca e as contas de acesso que não pertencem a outra empresa, e **não tem volta**. Renovar o plano antes da data cancela a exclusão. No plano **Empresa** não há exclusão automática: nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de baixá-lo.
 - Para **renovar**, escreva para **contato@fcapex.com.br** (ou use **Pedir contratação ou upgrade** na página **Plano**). Assim que o novo prazo é registrado, a edição volta, sem perder nada.
 
 Planos **Grátis** e **Sem limites** não têm data de término.

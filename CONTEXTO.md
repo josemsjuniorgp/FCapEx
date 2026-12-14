@@ -55,14 +55,20 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   (Individual: +3 meses). App: `estadoDoPlano`/`textoDaFaixa` (`src/dominio/planos.ts`), `FaixaPlano` (aviso a 30 dias; vermelha depois), `Sessao.somenteLeitura`
   (desliga `podeEditar*`) e `adminEdita` (admin que pode alterar dados; `ehAdmin` segue valendo para Equipe e Plano). Avisos 30/7/1: tabela `avisos_plano`,
   `avisos_plano_pendentes()` (só service_role), função `supabase/functions/avisos-plano` (Resend; segredo `AVISOS_SEGREDO`; chamada diária por pg_cron) e
-  `empresas_para_exclusao()`. **A exclusão dos dados NÃO é automática** (decisão: irreversível, fica manual até haver cobrança). Testes: bloco 32 de
+  `empresas_para_exclusao()`. **A exclusão automática** (migração 35, abaixo) está implementada mas nasce em simulação; sem ela a exclusão é manual. Testes: bloco 32 de
   `rls.test.sql`, `planos.test.ts`, `avisosPlano.test.ts`, `e2e/fimplano.cjs`.
 - **Fim do plano em produção (2026-12-14):** migração 29 aplicada; bloqueio testado ponta a ponta numa empresa de teste (prazo futuro = faixa amarela com edição;
   prazo vencido = faixa vermelha e somente leitura; prazo removido = normal). E-mails 30/7/1 ligados: função `avisos-plano` publicada (Verify JWT desligado),
   segredo `AVISOS_SEGREDO` criado no painel (o formulário de segredos do MCP do Supabase estava pausado), extensões `pg_cron` e `pg_net` instaladas e job
   `avisos-plano-diario` (`0 11 * * *` UTC = 8h em Brasília). Teste: o comando do job devolveu 200 com `pendentes: 0`. A senha do job vive só em `cron.job`
   (não está em arquivo do repositório). Para ver respostas: `select * from net._http_response order by id desc limit 5;`.
-- **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática que preencha `plano_fim`, nota fiscal; exclusão automática dos dados vencidos (hoje manual, `empresas_para_exclusao()`).
+- **Exclusão automática dos dados vencidos** (migração `20261215000035_exclusao_automatica.sql`; guia em `docs/operacao/fim-do-plano.md`): `empresas_vencidas_para_exclusao()` (Individual, data `plano_fim + 3 meses` já passada
+  no horário de Brasília e ao menos um aviso de exclusão enviado para essa data ANTES dela; renovar tira da lista), `excluir_empresa_vencida(emp, arquivos_apagados)` (reconfere, grava `exclusoes_plano` sem dados pessoais,
+  apaga em cascata e devolve as contas que ficaram sem empresa) — ambas só `service_role`. Função de servidor `supabase/functions/excluir-vencidos` (agendamento `x-cron-secret` = `AVISOS_SEGREDO`): apaga os arquivos
+  do bucket `biblioteca` ANTES do banco, depois a empresa, depois as contas órfãs (`/auth/v1/admin/users`), e manda resumo a `CONTATO_DESTINO`. **Modo simulação por padrão**: só apaga com o segredo
+  `EXCLUSAO_AUTOMATICA` = `ligada`; limite `EXCLUSAO_MAXIMO` (padrão 3). Testes: bloco 37 de `rls.test.sql` (inclui Mapa com revisão emitida), `exclusaoPlano.test.ts`; a função foi exercitada de ponta a ponta no
+  Supabase local (`supabase functions serve --env-file`). **Status em produção: nada publicado ainda** (migração 35, função e agendamento dependem de aprovação; ligar a exclusão só depois de ver a lista em simulação).
+- **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática que preencha `plano_fim`, nota fiscal.
 
 ## Arquitetura
 - `src/dominio/` — regras puras, testadas: `calculo.ts` (cálculo e Check), `colunas.ts`, `pq.ts` (leitura de PQ),
