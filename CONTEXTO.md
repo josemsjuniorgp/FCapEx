@@ -57,12 +57,12 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   `avisos_plano_pendentes()` (só service_role), função `supabase/functions/avisos-plano` (Resend; segredo `AVISOS_SEGREDO`; chamada diária por pg_cron) e
   `empresas_para_exclusao()`. **A exclusão dos dados NÃO é automática** (decisão: irreversível, fica manual até haver cobrança). Testes: bloco 32 de
   `rls.test.sql`, `planos.test.ts`, `avisosPlano.test.ts`, `e2e/fimplano.cjs`.
-- **PENDENTE (fim do plano, a fazer com o usuário):** (1) **testar o bloqueio ponta a ponta em produção** com uma empresa de teste (o usuário diz qual das 3
-  empresas usar ou pede para criar uma nova): definir `plano_fim` vencido, conferir a faixa vermelha e a tela somente leitura, depois remover o prazo
-  (`plano_fim = null`); migração 29 já aplicada e verificada em produção em 2026-12-14. (2) **ligar os e-mails 30/7/1**: publicar a função `avisos-plano`
-  (Verify JWT desligado), criar os segredos `AVISOS_SEGREDO` e `RESEND_API_KEY` (e opcional `AVISOS_REMETENTE`) e agendar a chamada diária com pg_cron/pg_net;
-  passo a passo em `docs/operacao/fim-do-plano.md`. Sem isso o bloqueio vale, mas ninguém é avisado por e-mail.
-- **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática que preencha `plano_fim`, nota fiscal; publicar e agendar `avisos-plano` em produção (passos em `docs/operacao/fim-do-plano.md`).
+- **Fim do plano em produção (2026-12-14):** migração 29 aplicada; bloqueio testado ponta a ponta numa empresa de teste (prazo futuro = faixa amarela com edição;
+  prazo vencido = faixa vermelha e somente leitura; prazo removido = normal). E-mails 30/7/1 ligados: função `avisos-plano` publicada (Verify JWT desligado),
+  segredo `AVISOS_SEGREDO` criado no painel (o formulário de segredos do MCP do Supabase estava pausado), extensões `pg_cron` e `pg_net` instaladas e job
+  `avisos-plano-diario` (`0 11 * * *` UTC = 8h em Brasília). Teste: o comando do job devolveu 200 com `pendentes: 0`. A senha do job vive só em `cron.job`
+  (não está em arquivo do repositório). Para ver respostas: `select * from net._http_response order by id desc limit 5;`.
+- **Falta (Fase 3 B/C):** escolher o gateway (Asaas, Stripe, Pagar.me), assinatura automática que preencha `plano_fim`, nota fiscal; exclusão automática dos dados vencidos (hoje manual, `empresas_para_exclusao()`).
 
 ## Arquitetura
 - `src/dominio/` — regras puras, testadas: `calculo.ts` (cálculo e Check), `colunas.ts`, `pq.ts` (leitura de PQ),
