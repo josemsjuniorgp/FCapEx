@@ -1198,3 +1198,14 @@ select pg_temp.confere((select count(*) from public.empresas where id = (select 
 select pg_temp.confere((select j -> 'usuarios_orfaos' from res_gratis) = to_jsonb(array['00000000-0000-0000-0000-000000000051']::text[]), 'a conta que ficou sem empresa será apagada pela função de servidor');
 select pg_temp.confere((select count(*) from public.exclusoes_plano where empresa_nome = 'Empresa Grátis S' and plano = 'gratis' and plano_fim is null and avisos_enviados = 1) = 1, 'ficou registrada como plano Grátis');
 select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='R')) = 1, 'a outra empresa Grátis não foi tocada');
+
+-- 41) Endurecimento (migração 20261214112002): visitantes não executam as funções auxiliares; usuários logados sim; search_path fixo
+select pg_temp.confere(not has_function_privilege('anon', 'public.eh_membro_total(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.listar_membros(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.limite_projetos()', 'execute')
+  and not has_function_privilege('anon', 'public.projeto_dono()', 'execute'), 'anônimo não executa as funções auxiliares');
+select pg_temp.confere(has_function_privilege('authenticated', 'public.eh_membro_total(uuid)', 'execute')
+  and has_function_privilege('service_role', 'public.limite_projetos()', 'execute'), 'usuário logado e servidor continuam executando');
+select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('eh_admin', 'pode_editar', 'pode_ver_projeto', 'checa_mesma_empresa', 'protege_revisao', 'checa_cronograma')
+     and coalesce(p.proconfig::text, '') like '%search_path=public%') = 6, 'search_path fixo nas funções endurecidas');
