@@ -23,7 +23,10 @@
 | **Tributos** | total parcial − base (cada um: total parcial × sua alíquota) | [3](03-do-preco-ao-custo-total.md) |
 | **Total geral** | total parcial × (1 + provisão) | [3](03-do-preco-ao-custo-total.md) |
 | **Escalation** (reajuste até a data do gasto) | Total geral × ((1 + taxa ao ano)^anos − 1), com anos = dias entre a data-base e a data do gasto ÷ 365,25 (gasto antes da data-base = 0 ano) | [3](03-do-preco-ao-custo-total.md) |
-| **Total com escalation** | Total geral + escalation | [3](03-do-preco-ao-custo-total.md) |
+| **Total com escalation** | Total geral + escalation (+ efeito cambial, se houver câmbio previsto) | [3](03-do-preco-ao-custo-total.md) |
+| **Escalation com taxa por ano** | fator = produto dos fatores de cada ano do calendário, cada um com a sua taxa; **com índice mensal**: produto das variações dos meses depois da data-base até o mês do gasto | [3](03-do-preco-ao-custo-total.md) |
+| **Efeito cambial** | Total geral × fator de escalation × (câmbio previsto do ano do gasto ÷ câmbio atual − 1) | [3](03-do-preco-ao-custo-total.md) |
+| **Custo do insumo (CPU)** | coeficiente × preço × câmbio × (1 + perda); preço da CPU = soma dos insumos | [3](03-do-preco-ao-custo-total.md) |
 | **Fator multiplicador de uma linha** | total parcial ÷ valor líquido (ex.: fornecimento nacional sem BDI = 1 ÷ 0,9075 = 1,1019) | [4](04-analisar-um-orcamento.md) |
 | **Taxa de uma quantidade** (ex.: kg/m³) | quantidade A ÷ quantidade B | [2](02-estrutura-do-orcamento.md) |
 
@@ -68,7 +71,7 @@
 | Grandeza | Fórmula |
 |---|---|
 | **Valor presente (VP)** | valor no ano *t* ÷ (1 + i)<sup>t</sup> |
-| **VPL** | Σ caixa<sub>t</sub> ÷ (1 + i)<sup>t</sup> (fim do ano; *t* começa em 1) |
+| **VPL** | Σ caixa<sub>t</sub> ÷ (1 + i)<sup>t</sup> (fim do ano; *t* começa em 1). Opção: o CapEx inicial pode ser descontado na **data média do gasto** (t fracionário, ex.: 0,5) |
 | **TIR** | a taxa *i* que torna o VPL igual a zero |
 | **Payback simples** | 1º ano em que o caixa acumulado é ≥ 0 |
 | **Payback descontado** | o mesmo, com o caixa descontado |

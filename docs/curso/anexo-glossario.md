@@ -32,7 +32,7 @@
 
 **Cotação firme × orçamentária.** A **firme** é uma proposta formal, com escopo e validade; a **orçamentária** é indicativa, sem compromisso ([módulo 0](00-nivelamento.md)).
 
-**CPU (composição de preços unitários).** Preço montado pela equipe a partir de insumos e coeficientes. Não é "firme" só por ser detalhada ([módulo 1](01-estimativa-e-maturidade.md)).
+**CPU (composição de preços unitários).** Preço montado pela equipe a partir de insumos e coeficientes: custo do insumo = coeficiente × preço × câmbio × (1 + perda); preço da CPU = soma dos insumos. Não é "firme" só por ser detalhada ([módulo 1](01-estimativa-e-maturidade.md); [módulo 3, seção 9](03-do-preco-ao-custo-total.md)).
 
 **Data-base do preço.** A data a que um preço se refere (a da cotação ou da tabela). O escalation conta os anos a partir dela ([módulo 3](03-do-preco-ao-custo-total.md)).
 
@@ -48,7 +48,7 @@
 
 **Desembolso.** Distribuição do CapEx pelos anos de obra ([módulo 6](06-planejamento-e-cronograma.md)).
 
-**Escalation.** Reajuste esperado dos preços entre a data-base e a data do gasto, calculado com uma taxa ao ano e mostrado **à parte** do custo-base. Não é provisão nem contingência ([módulo 3](03-do-preco-ao-custo-total.md)).
+**Escalation.** Reajuste esperado dos preços entre a data-base e a data do gasto, calculado com uma taxa ao ano (única, por ano ou um índice mensal; pode variar por insumo da CPU) e mostrado **à parte** do custo-base. Não é provisão nem contingência ([módulo 3](03-do-preco-ao-custo-total.md)). No estudo, só entra se o CapEx for **nominal** ([módulo 7](07-matematica-financeira.md)).
 
 **EAP (WBS).** Estrutura Analítica do Projeto: a divisão hierárquica da obra em partes menores ([módulo 2](02-estrutura-do-orcamento.md)).
 

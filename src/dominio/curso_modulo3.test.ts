@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { bdiFinal, calcular, totais } from './calculo';
+import { calcularCpu, precoNaMoeda, type Cpu } from './cpu';
+import { escalationDaLinha, fatorDaTaxa } from './escalation';
 import { itemVazio } from './pq';
 import type { Bdi, Item, Parametros, Tributo } from './tipos';
 
@@ -203,3 +205,73 @@ describe('curso — módulo 3: escalation (seção 8 e exercícios 9 a 11)', () 
   });
 });
 
+
+describe('curso — módulo 3: taxa por ano, câmbio por ano e CPU (seções 8 e 9, exercícios 12 e 13)', () => {
+  const GER_CONCRETO = 1000018.33;
+  it('taxa por ano: 6% em 2026 e 4% em 2027, de 01/01/2026 a 01/01/2028 → fator 1,102326; escalation R$ 102.328,32', () => {
+    const f = fatorDaTaxa({ id: 't', nome: 'Civil', taxa: 0.05, observacao: '', porAno: { '2026': 0.06, '2027': 0.04 } }, '2026-01-01', '2028-01-01')!;
+    expect(f).toBeCloseTo(1.102326, 6);
+    expect(GER_CONCRETO * (f - 1)).toBeCloseTo(102328.32, 1);
+    expect(GER_CONCRETO * f).toBeCloseTo(1102346.65, 1);
+    // com a taxa única de 5% o fator seria 1,05² = 1,1025: a curva por ano muda o resultado
+    expect(fatorDaTaxa({ id: 't', nome: 'Civil', taxa: 0.05, observacao: '' }, '2026-01-01', '2028-01-01')!).toBeCloseTo(1.1024, 4);
+    expect(GER_CONCRETO * (fatorDaTaxa({ id: 't', nome: 'Civil', taxa: 0.05, observacao: '' }, '2026-01-01', '2028-01-01')! - 1)).toBeCloseTo(102428, 0);
+  });
+  it('índice mensal: três meses de 0,45% depois do mês da data-base → fator 1,013560 (o dia não conta)', () => {
+    const serie = { '2026-02': 0.0045, '2026-03': 0.0045, '2026-04': 0.0045 };
+    const f = fatorDaTaxa({ id: 'i', nome: 'INCC', taxa: 0.05, observacao: '', serie }, '2026-01-20', '2026-04-05')!;
+    expect(f).toBeCloseTo(Math.pow(1.0045, 3), 10);
+    expect(f).toBeCloseTo(1.013561, 6);
+  });
+  it('câmbio por ano: britador com 4% a.a. por 4 anos e dólar de R$ 5,20 → R$ 5,80 em 2030: efeito cambial R$ 694.998,62', () => {
+    const PC: Parametros = { ...P, cambioPorAno: { USD: { '2030': 5.8 } }, escalations: [{ id: 'eq4', nome: 'Equipamentos 4%', taxa: 0.04, observacao: '' }] };
+    const r = calcular(L({ qtd: 1, preco: 850000, moeda: 'USD', orig: 'I', fnac: 'frs', fint: 'fmc', esc: 'eq4', dbase: '2026-01-01', dgasto: '2030-01-01' }), PC) as unknown as { ger: number; escv: number; fcamb: number; camv: number; totesc: number };
+    expect(r.escv).toBeCloseTo(874561.02, 2);
+    expect(r.fcamb).toBeCloseTo(5.8 / 5.2, 10);
+    expect(r.camv).toBeCloseTo(694998.62, 2);
+    expect(r.totesc).toBeCloseTo(5148760.33 + 874561.02 + 694998.62, 1);
+  });
+  const CPU_ALV: Cpu = { id: 'c', nome: 'Alvenaria de bloco de concreto', unidade: 'm²', observacao: '', insumos: [
+    { id: 'bl', ordem: 1, tipo: 'material', descricao: 'Bloco de concreto', unidade: 'un', coef: 12.5, preco: 3.2, moeda: 'BRL', perda: 0.05, fonte: '' },
+    { id: 'ar', ordem: 2, tipo: 'material', descricao: 'Argamassa de assentamento', unidade: 'm³', coef: 0.03, preco: 450, moeda: 'BRL', perda: 0.1, fonte: '' },
+    { id: 'pe', ordem: 3, tipo: 'mao_de_obra', descricao: 'Pedreiro', unidade: 'h', coef: 0.9, preco: 38, moeda: 'BRL', perda: 0, fonte: '' },
+    { id: 'se', ordem: 4, tipo: 'mao_de_obra', descricao: 'Servente', unidade: 'h', coef: 0.9, preco: 24, moeda: 'BRL', perda: 0, fonte: '' },
+  ] };
+  it('CPU da alvenaria: bloco 42,00 + argamassa 14,85 + pedreiro 34,20 + servente 21,60 = R$ 112,65 por m²; 850 m² = R$ 95.752,50', () => {
+    const r = calcularCpu(CPU_ALV, { BRL: 1 });
+    expect(r.problemas).toEqual([]);
+    expect(r.porInsumo.bl).toBeCloseTo(42, 6);
+    expect(r.porInsumo.ar).toBeCloseTo(14.85, 6);
+    expect(r.porInsumo.pe).toBeCloseTo(34.2, 6);
+    expect(r.porInsumo.se).toBeCloseTo(21.6, 6);
+    expect(r.total).toBeCloseTo(112.65, 6);
+    expect(r.porTipo.material).toBeCloseTo(56.85, 6);
+    expect(r.porTipo.mao_de_obra).toBeCloseTo(55.8, 6);
+    expect(precoNaMoeda(r.total, 'BRL', { BRL: 1 })).toBeCloseTo(112.65, 6);
+    expect(850 * 112.65).toBeCloseTo(95752.5, 6);
+  });
+  it('escalation por insumo: material a 4% e mão de obra a 8% por 3 anos → média dos fatores ponderada pelo custo de cada insumo (≈ 1,1917)', () => {
+    const taxas = [
+      { id: 'mat', nome: 'Materiais 4%', taxa: 0.04, observacao: '' },
+      { id: 'mo', nome: 'Mão de obra 8%', taxa: 0.08, observacao: '' },
+    ];
+    const cpu: Cpu = { ...CPU_ALV, insumos: CPU_ALV.insumos.map(i => ({ ...i, esc: i.tipo === 'material' ? 'mat' : 'mo' })) };
+    const e = escalationDaLinha({ esc: 'mat', dbase: '2026-01-01', dgasto: '2029-01-01', cpu: 'c' }, taxas, null, { cpus: [cpu], cambio: { BRL: 1 } });
+    const anos = 1096 / 365.25;   // 01/01/2026 a 01/01/2029 (2028 é bissexto)
+    const esperado = (56.85 * Math.pow(1.04, anos) + 55.8 * Math.pow(1.08, anos)) / 112.65;
+    expect(e.fator).toBeCloseTo(esperado, 9);
+    expect(e.fator!).toBeGreaterThan(Math.pow(1.04, 3));      // acima do que o material sozinho daria
+    expect(e.fator!).toBeLessThan(Math.pow(1.08, 3));         // abaixo do que a mão de obra sozinha daria
+    expect(e.fator!).toBeCloseTo(1.1917, 3);
+  });
+  it('exercício 12: reboco 0,025 m³ de argamassa (10% de perda) + pedreiro 0,6 h + servente 0,6 h → R$ 49,575 por m²; 400 m² = R$ 19.830,00', () => {
+    const cpu: Cpu = { id: 'r', nome: 'Reboco', unidade: 'm²', observacao: '', insumos: [
+      { id: 'a', ordem: 1, tipo: 'material', descricao: 'Argamassa', unidade: 'm³', coef: 0.025, preco: 450, moeda: 'BRL', perda: 0.1, fonte: '' },
+      { id: 'p', ordem: 2, tipo: 'mao_de_obra', descricao: 'Pedreiro', unidade: 'h', coef: 0.6, preco: 38, moeda: 'BRL', perda: 0, fonte: '' },
+      { id: 's', ordem: 3, tipo: 'mao_de_obra', descricao: 'Servente', unidade: 'h', coef: 0.6, preco: 24, moeda: 'BRL', perda: 0, fonte: '' },
+    ] };
+    const r = calcularCpu(cpu, { BRL: 1 });
+    expect(r.total).toBeCloseTo(49.575, 6);
+    expect(400 * r.total!).toBeCloseTo(19830, 6);
+  });
+});

@@ -24,7 +24,7 @@ Você só precisa de:
 ## 1. Criar a conta
 
 1. Abra **www.fcapex.com.br** e clique em **Criar conta, escolha seu plano** (canto superior direito). A página rola até a seção **Planos**: a conta só é criada depois que você escolhe o plano.
-2. No card do plano, clique em **Criar conta**. Para conhecer o sistema, escolha **Grátis**. Nos planos **Individual** e **Empresa**, a contratação é combinada por e-mail com a nossa equipe; até lá, a conta começa no plano Grátis. O cadastro abre mostrando **Plano escolhido**, com o link **trocar** para voltar à escolha.
+2. No card do plano, clique em **Criar conta**. Para conhecer o sistema, escolha **Grátis**. Nos planos **Individual** e **Empresa**, a contratação é combinada por e-mail com a nossa equipe; até lá, a conta começa no plano Grátis. O plano **Individual** pode ser contratado por **pessoa física** ou por empresa; contratando pela internet como consumidor, você pode **desistir em até 7 dias corridos** da contratação, sem justificar, e o valor pago é devolvido (art. 49 do Código de Defesa do Consumidor; veja os Termos de Uso, seção sobre desistência). O cadastro abre mostrando **Plano escolhido**, com o link **trocar** para voltar à escolha.
 3. Preencha o **E-mail** e a **Senha**.
 4. Marque **Li e aceito os Termos de Uso e a Política de Privacidade**. Os dois nomes são links: você pode abri-los para ler antes de aceitar. Sem essa marcação o sistema **não cria a conta**.
 5. Clique em **Criar conta**.
@@ -113,6 +113,8 @@ Depois de criar a empresa você chega à tela de **Projetos**, ainda vazia.
 | **Padrões da empresa** | O modelo de BDIs, moedas, tributos e fretes que cada projeto novo recebe de cópia. Só o Administrador vê este item. | 5 |
 | **Carteira de Investimentos** | Compara os estudos de todos os projetos e mostra o que cabe no orçamento de investimento. | 20 |
 | **Equipe** | Quem faz parte da empresa e o papel de cada um. | 3 |
+| **Plano** | O plano da empresa, o que já foi usado, as datas de vigência e o botão **Pedir contratação ou upgrade**. Nos planos Grátis e Individual aparece sempre; no Empresa, só quando o plano chegou ao fim (somente leitura). | 3 |
+| **Ajuda e Curso** | Este manual e o curso teórico, dentro do sistema (veja a seção 5.1). | 2 |
 
 ### Cartão da conta (canto inferior esquerdo)
 
@@ -121,6 +123,15 @@ Depois de criar a empresa você chega à tela de **Projetos**, ainda vazia.
 - **Sair**.
 - **Trocar empresa** (aparece só se você participa de mais de uma).
 - Links para os **Termos de Uso** e a **Política de Privacidade**.
+
+### 5.1 Ajuda e Curso
+
+O item **Ajuda e Curso** do menu abre o **Manual** (como usar o sistema, passo a passo) e o **Curso teórico** (o porquê por trás dos cálculos). As duas abas no alto da página alternam entre eles. O texto abre com o índice à esquerda e navega sem recarregar a página; no fim de cada capítulo há os botões **Anterior** e **Próximo**.
+
+- **Busca.** O campo **Buscar** na lateral procura em todos os capítulos do manual (ou do curso, se você estiver nele) e mostra o trecho encontrado; a partir de 2 letras.
+- **Botão "?" em cada tela.** Ao lado do título de cada tela, aba ou janela (Projetos, Biblioteca, Carteira, Equipe, Padrões, cada aba do projeto e do estudo, Novo Mapa…), o **?** abre **o capítulo que explica aquela tela**, em outra aba do navegador, sem tirar você do que está fazendo.
+- **Baixar PDF.** O botão **Baixar PDF** abre o texto completo em uma página só, própria para impressão: clique em **Imprimir / salvar em PDF** e, na janela do navegador, escolha **Salvar como PDF**. Funciona para o manual e para o curso.
+- **Quem pode ver.** O manual e o curso são abertos a **todos os papéis**, inclusive Somente leitura.
 
 > **Primeiro passo no sistema.** Na tela de Projetos, o sistema orienta: *"Crie o primeiro cliente no botão + Novo cliente, à esquerda."* É exatamente o que fazemos no [capítulo 4](04-clientes-e-projetos.md).
 

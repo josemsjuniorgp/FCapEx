@@ -104,3 +104,11 @@ describe('módulo 7 — exercício 7 e fluxo com mais de uma troca de sinal', ()
     expect(tirDe(f)).toBeNull();            // o FCapEx não mostra TIR nesse caso (aparece "—"): use o VPL
   });
 });
+
+describe('módulo 7 — desconto do CapEx na data média do gasto (convenção do FCapEx)', () => {
+  it('R$ 1.000 gastos no ano 1 a 10% a.a.: fim do ano = 909,09; meio do ano (t = 0,5) = 953,46', () => {
+    expect(1000 / 1.1).toBeCloseTo(909.09, 2);
+    expect(1000 / Math.sqrt(1.1)).toBeCloseTo(953.46, 2);
+    expect(1000 / Math.sqrt(1.1)).toBeGreaterThan(1000 / 1.1);   // gasto mais cedo → pesa mais no VPL
+  });
+});

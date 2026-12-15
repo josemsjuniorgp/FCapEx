@@ -5,7 +5,7 @@
 > **Pontos para revisão especializada** estão marcados com ⚠️ (**tributos e legislação**, composição do BDI, tratamento do câmbio e da provisão). O cálculo é uma **modelagem do FCapEx** e **não substitui a orientação do seu contador ou tributarista**.
 
 **Para quem:** orçamentista, engenheiro de custos, analista de investimentos e gestor.
-**Tempo estimado:** 2h20 (leitura 60 min, exercícios 80 min). É o módulo mais importante de quem orça.
+**Tempo estimado:** 2h50 (leitura 75 min, exercícios 95 min). É o módulo mais importante de quem orça.
 **Pré-requisito:** [Módulo 0B](00-nivelamento.md) (vocabulário de obras) e [Módulo 2](02-estrutura-do-orcamento.md) (estrutura da PQ).
 **Depois deste módulo você será capaz de:**
 
@@ -67,7 +67,7 @@ Algumas práticas:
 
 - **Defina uma data-base** do câmbio e registre-a (por exemplo, nas Observações do Mapa). Um orçamento sem data-base de câmbio não pode ser comparado com outro.
 - **Mostre a sensibilidade** quando houver muita parcela em moeda estrangeira: "a cada R$ 0,10 no dólar, o CapEx muda R$ X".
-- ⚠️ **Qual câmbio usar** (cotação do dia, média, projeção para a data do desembolso) é uma **decisão de política da empresa**, não uma regra do sistema. O FCapEx usa o câmbio **cadastrado no projeto** e o **congela** ao emitir uma revisão: mudar o câmbio depois não altera as revisões emitidas ([manual, capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md)).
+- ⚠️ **Qual câmbio usar** (cotação do dia, média, projeção para a data do desembolso) é uma **decisão de política da empresa**, não uma regra do sistema. O FCapEx usa o câmbio **cadastrado no projeto** e o **congela** ao emitir uma revisão: mudar o câmbio depois não altera as revisões emitidas ([manual, capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md)). Se você quiser estimar o câmbio **na data do gasto**, o sistema aceita um **câmbio previsto por ano** e mostra o efeito à parte, como **efeito cambial** (seção 8.2).
 
 ---
 
@@ -268,7 +268,7 @@ Pontos que valem a atenção:
 - **Incide sobre o Total geral.** O reajuste alcança tudo o que está na linha (BDI, frete, tributos e provisão), proporcionalmente.
 - **Gasto antes da data-base = 0 ano.** O sistema não "deflaciona" um preço.
 - **Não é provisão nem contingência.** A provisão cobre incerteza de **quantidade e de escopo**; a contingência cobre **eventos de risco**; o escalation cobre a **passagem do tempo** sobre o preço. Misturar os três esconde o que cada um significa.
-- ⚠️ **A taxa é uma premissa.** Ela vem de índices de preços (por exemplo, o INCC para obras) e do seu julgamento; o sistema não busca índices. Registre a fonte e a data da premissa. A taxa é **única ao ano** (não há curva mês a mês), e o **câmbio não é projetado**: numa linha em dólar o escalation incide sobre o valor já convertido pelo câmbio cadastrado.
+- ⚠️ **A taxa é uma premissa.** Ela vem de índices de preços (por exemplo, o INCC para obras) e do seu julgamento; o sistema não busca índices. Registre a fonte e a data da premissa. Por padrão a taxa é **única** para todo o período; as variações (taxa por ano, índice mensal) estão na seção 8.1. O escalation incide sobre o valor **já convertido** pelo câmbio cadastrado: a variação do câmbio entre hoje e a data do gasto **não** está nele, e só aparece se você informar o câmbio previsto (seção 8.2).
 
 **Exemplo 1: o concreto estrutural (seção 7.2).** Total geral de R$ 1.000.018,33. Taxa de 5% ao ano, preço de 01/01/2026 e gasto em 01/01/2030 (4 anos exatos):
 
@@ -281,6 +281,64 @@ Pontos que valem a atenção:
 **Exemplo 2: a correia (seção 7.1).** (O sistema calcula com os valores sem arredondar, por isso os centavos podem diferir em 1 de uma conta feita com os totais já arredondados.) Total geral de R$ 1.144.066,12, com a taxa *Equipamentos* de 8% ao ano pelos mesmos 4 anos: fator 1,08⁴ = 1,360489; escalation de **R$ 412.423,20**; total com escalation de **R$ 1.556.489,32**.
 
 **O Mapa com as duas linhas:** Total geral R$ 2.144.084,45; escalation **R$ 627.933,40** (29,3% do custo-base); total com escalation **R$ 2.772.017,85**. É essa diferença que a gestão precisa enxergar ao pedir o orçamento do investimento aprovado, e não só o preço de tabela de hoje.
+
+### 8.1 Taxa por ano e índice mensal
+
+A taxa única é uma simplificação. Quando a sua premissa muda de um ano para o outro, ou você quer seguir um índice publicado, o FCapEx tem duas alternativas à taxa única ([manual, capítulo 5, seção 8](../manual/05-padroes-e-parametros.md#8-escalation-reajuste-de-preços-no-tempo)):
+
+- **Taxa diferente por ano.** Cada ano do calendário tem a sua taxa; os anos que não estão na lista usam a taxa-padrão. Um gasto que **atravessa a virada do ano** usa a taxa de cada ano, **dia a dia**: o fator é o produto dos fatores de cada pedaço.
+- **Índice mensal (INCC, IPCA, IGP-M…).** Você cola a variação de **cada mês** e o fator é o **produto das variações dos meses depois do mês da data-base até o mês do gasto**. O **dia não conta**: só o mês.
+
+**Exemplo 3: taxa por ano.** Concreto estrutural (Total geral R$ 1.000.018,33): 6% em 2026 e 4% em 2027, preço de 01/01/2026 e gasto em 01/01/2028. O gasto cobre exatamente 2026 e 2027: fator = 1,06 × 1,04 = **1,102326** (com a taxa única de 5%, seria ≈ 1,1024). Escalation: 1.000.018,33 × 0,102326 = **R$ 102.328,32**; total com escalation: **R$ 1.102.346,65**. (Quando o período não cobre anos inteiros, cada pedaço entra com os seus dias.)
+
+**Exemplo 4: índice mensal.** Três meses seguidos de 0,45%, entre a data-base (20/01/2026) e o gasto (05/04/2026), contam **fevereiro, março e abril**: fator = 1,0045³ = **1,013561**. O dia 20 e o dia 5 não mudam nada.
+
+### 8.2 Câmbio previsto por ano e efeito cambial
+
+Numa linha em moeda estrangeira, o escalation corrige o **preço em dólar** (por exemplo, o reajuste do fabricante), mas o **dólar** também muda até a data da compra. O sistema separa os dois efeitos, para você poder discuti-los separadamente:
+
+- Você informa o **câmbio previsto por ano** (por exemplo, dólar a R$ 5,80 em 2030).
+- A linha ganha o **efeito cambial**, mostrado à parte do escalation:
+
+> **fator de câmbio = câmbio previsto do ano do gasto ÷ câmbio atual**
+> **Efeito cambial = Total geral × fator de escalation × (fator de câmbio − 1)**
+
+A multiplicação pelo fator de escalation existe porque o efeito do câmbio incide sobre o preço **já reajustado**. Se o ano do gasto não tem previsão, vale a do último ano anterior que tem; antes do primeiro ano previsto, vale o câmbio atual (efeito zero).
+
+**Exemplo 5: o britador (seção 7.3).** Total geral R$ 5.148.760,33; escalation de 4% ao ano por 4 anos (fator 1,169859, **R$ 874.561,02**); dólar atual R$ 5,20 e previsto de R$ 5,80 em 2030. Fator de câmbio: 5,80 ÷ 5,20 = 1,115385. Efeito cambial: 5.148.760,33 × 1,169859 × 0,115385 = **R$ 694.998,62**. Total com escalation e câmbio: 5.148.760,33 + 874.561,02 + 694.998,62 = **R$ 6.718.319,97**.
+
+> ⚠️ A previsão do câmbio é uma **premissa de política da empresa** (qual fonte, qual cenário). O efeito cambial aparece apenas nas linhas dos **Mapas**; as receitas e o OpEx do estudo usam o câmbio atual. Veja o [capítulo 16 do manual](../manual/16-capex-receitas-e-opex-do-estudo.md) para levar o escalation e o efeito cambial ao estudo (CapEx **nominal**).
+
+---
+
+## 9. CPU: compondo o preço de uma linha sem cotação
+
+Nem todo preço vem de uma cotação. Em obras e serviços, o preço unitário muitas vezes é **composto**: quanto de bloco, de argamassa e de horas de mão de obra entra em **1 m²** de parede. Essa composição é a **CPU** (composição de preços unitários). A CPU responde "de onde vem este preço?" e permite **atualizar** um insumo (o cimento subiu) sem redigitar nada.
+
+Cada **insumo** da CPU tem: tipo (material, mão de obra, equipamento…), **coeficiente** (quanto entra em 1 unidade do serviço), **preço** do insumo, **moeda** e **perda**.
+
+> **Custo do insumo = coeficiente × preço × câmbio da moeda × (1 + perda)**
+> **Preço da CPU (por unidade) = soma do custo de todos os insumos**
+> **Custo da linha = quantidade × preço da CPU**
+
+**Exemplo 6: alvenaria de bloco de concreto (por m²).**
+
+| Insumo | Cálculo | R$ por m² |
+|---|---|---:|
+| Bloco de concreto (12,5 un, 5% de perda) | 12,5 × 3,20 × 1,05 | 42,00 |
+| Argamassa de assentamento (0,03 m³, 10% de perda) | 0,03 × 450 × 1,10 | 14,85 |
+| Pedreiro (0,9 h) | 0,9 × 38 | 34,20 |
+| Servente (0,9 h) | 0,9 × 24 | 21,60 |
+| **Preço da CPU** | | **112,65** |
+
+Material: 56,85; mão de obra: 55,80. Uma parede de **850 m²** custa 850 × 112,65 = **R$ 95.752,50** antes de BDI, tributos e provisão, que o sistema aplica depois, como em qualquer linha (seção 7).
+
+Pontos de atenção:
+
+- **A perda é do material, não do serviço.** Ela cobre quebra e desperdício (5% a mais de blocos), e fica visível, em vez de embutida no coeficiente.
+- **Insumo em dólar** é convertido pelo câmbio do projeto, como qualquer linha em moeda estrangeira (seção 2).
+- **Linha ligada à CPU tem preço travado.** O preço da linha passa a ser o da CPU; para mudar, altere a composição. Se um insumo mudar de preço, o sistema avisa e você **atualiza** os preços.
+- **Escalation por insumo.** Material e mão de obra não sobem na mesma taxa. Cada insumo pode ter a sua taxa de escalation, e o escalation da linha é a **média dos fatores ponderada pelo custo de cada insumo na CPU**. Na alvenaria, com material a 4% e mão de obra a 8% ao ano por 3 anos, o fator da linha é ≈ **1,1917**: acima do que o material sozinho daria (1,04³ = 1,1249) e abaixo do que a mão de obra sozinha daria (1,08³ = 1,2597).
 
 ---
 
@@ -310,6 +368,10 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 
 **Exercício 11 (reflexão).** Um colega propõe "já digitar nos preços unitários o valor reajustado até a data do gasto" e deixar a coluna de escalation vazia, porque "dá o mesmo total". Que problemas isso traz?
 
+**Exercício 12 (CPU).** Monte a CPU do **reboco** (por m²): argamassa **0,025 m³** a R$ 450 por m³ com **10%** de perda; **pedreiro 0,6 h** a R$ 38; **servente 0,6 h** a R$ 24. Qual é o preço da CPU? Quanto custam **400 m²** de reboco (antes de BDI, tributos e provisão)?
+
+**Exercício 13 (taxa por ano e câmbio).** **a)** O concreto estrutural (Total geral R$ 1.000.018,33) tem taxa de 6% em 2026 e 4% em 2027; preço de 01/01/2026 e gasto em 01/01/2028. Qual é o escalation? **b)** O britador (seção 7.3 e exercício 9, escalation de 4% ao ano) tem o dólar previsto em R$ 5,80 no ano do gasto (atual: R$ 5,20). Qual é o efeito cambial e o total com escalation e câmbio?
+
 ### Gabarito
 
 **Exercício 1.** Novo valor líquido: 850.000 × 5,50 = **R$ 4.675.000,00**. Aumento: 4.675.000 − 4.420.000 = **R$ 255.000,00**, ou **+5,77%** (255.000 ÷ 4.420.000). O frete internacional: 45.000 × 5,50 = **R$ 247.500,00** (era R$ 234.000,00: **+R$ 13.500,00**). Moeda estrangeira afeta o produto **e** o frete.
@@ -328,11 +390,15 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 
 **Exercício 8.** Problemas: **(1) Mistura de conceitos.** A provisão do FCapEx é de **engenharia** (incerteza de quantidade e de escopo), por linha; "folga de 10% em tudo" é contingência **gerencial**. Misturadas, ninguém sabe o que cada percentual cobre. **(2) Linhas já firmes.** Uma linha com **contrato fechado** não tem incerteza de preço, e uma folga de 10% nela é custo inventado. **(3) Perde a informação.** O que se quer saber (onde está o risco) fica escondido. Melhor: provisão **diferenciada por linha** (maior onde a definição é pior), e a folga gerencial, se existir, **declarada à parte** e explicitada na decisão. ⚠️ A política de percentuais por classe é decisão da empresa.
 
-**Exercício 9.** Fator: 1,04⁴ = **1,169859**. Escalation: 5.148.760,33 × 0,169859 = **R$ 874.561,02**. Total com escalation: **R$ 6.023.321,35**. O escalation é calculado sobre o valor **já em reais**: se o dólar também subir até a data da compra, esse efeito **não** está aí (o câmbio não é projetado) e deve ser tratado como premissa à parte.
+**Exercício 9.** Fator: 1,04⁴ = **1,169859**. Escalation: 5.148.760,33 × 0,169859 = **R$ 874.561,02**. Total com escalation: **R$ 6.023.321,35**. O escalation é calculado sobre o valor **já em reais**: se o dólar também subir até a data da compra, esse efeito **não** está aí, a menos que você informe o **câmbio previsto** (veja o exercício 13b).
 
 **Exercício 10.** **a)** 8 anos: fator 1,05⁸ = 1,477455; escalation de **R$ 477.464,20** e total com escalation de **R$ 1.477.482,53**. Dobrar o prazo **mais que dobra** o escalation (215.510,20 → 477.464,20), porque o reajuste é **composto**. **b)** Gasto antes da data-base conta como **0 ano**: fator 1, escalation **zero** (o sistema não reduz preços). **c)** Sem data (e com a taxa escolhida), o sistema **não calcula** o escalation daquela linha (fica zero) e mostra um aviso **⚠** na célula da taxa; o Check **não** muda, e o Total com escalation repete o Total geral.
 
 **Exercício 11.** Problemas: **(1) Some o custo-base.** Perde-se o preço **da data-base**, que é o que se compara com cotações, contratos e outras revisões. **(2) Esconde a premissa.** Ninguém mais sabe qual taxa e quais datas foram usadas, nem consegue mudá-las em um só lugar; trocar a taxa exigiria redigitar todos os preços. **(3) Mistura de conceitos.** Preço de fornecedor (fato) e previsão de reajuste (premissa) ficam no mesmo número; a **maturidade** (preço firme × estimado) passa a mentir sobre o quanto do valor é cotação. **(4) Pior para a decisão.** A diretoria precisa ver, à parte, **quanto do custo é reajuste esperado**. Melhor: preço na data-base na coluna de preço e o escalation na coluna própria, com a taxa e as datas visíveis.
+
+**Exercício 12.** Argamassa: 0,025 × 450 × 1,10 = **R$ 12,375**. Pedreiro: 0,6 × 38 = **R$ 22,80**. Servente: 0,6 × 24 = **R$ 14,40**. Preço da CPU: **R$ 49,575 por m²** (o sistema mostra 49,58 na tela, mas calcula com o valor inteiro). 400 m²: 400 × 49,575 = **R$ 19.830,00**. A mão de obra (R$ 37,20) pesa 75% do reboco: neste serviço, o reajuste da mão de obra decide o escalation da linha.
+
+**Exercício 13.** **a)** Fator: 1,06 × 1,04 = **1,102326**; escalation: 1.000.018,33 × 0,102326 = **R$ 102.328,32** (total com escalation: R$ 1.102.346,65). Com a taxa única de 5% o fator seria ≈ 1,1024 e o escalation, ≈ R$ 102.428: a curva por ano muda o resultado e documenta a premissa. **b)** Fator de câmbio: 5,80 ÷ 5,20 = 1,115385. Efeito cambial: 5.148.760,33 × 1,169859 × 0,115385 = **R$ 694.998,62**. Total com escalation e câmbio: 5.148.760,33 + 874.561,02 + 694.998,62 = **R$ 6.718.319,97**. Repare que o efeito cambial incide sobre o valor **já reajustado** (6.023.321,35), e não sobre o Total geral puro.
 
 ---
 
@@ -393,6 +459,8 @@ Resolva primeiro, sem olhar o gabarito. Use as alíquotas iniciais da seção 5.
 - **Como cada coluna calculada aparece, o Check e a conferência à mão:** [capítulo 9](../manual/09-do-preco-ao-total-geral.md).
 - **Ligar e desligar um tributo numa linha:** coluna do tributo (por exemplo, ISS) em **Gerenciar colunas**, [capítulo 8](../manual/08-a-grade-de-trabalho.md).
 - **Taxas de escalation, datas e as colunas de escalation:** [capítulo 5, seção 8](../manual/05-padroes-e-parametros.md#8-escalation-reajuste-de-preços-no-tempo) e [capítulo 9, seção 7](../manual/09-do-preco-ao-total-geral.md#7-escalation-o-reajuste-até-a-data-do-gasto).
+- **CPU (composição de preços unitários), taxa por ano, índice mensal e câmbio previsto:** [capítulo 5](../manual/05-padroes-e-parametros.md) (seções da CPU, do escalation e do câmbio previsto por ano).
+- **Levar escalation e efeito cambial ao estudo (CapEx nominal):** [capítulo 16, seção 2.1](../manual/16-capex-receitas-e-opex-do-estudo.md).
 - **O que a revisão congela (itens, BDIs, câmbio, tributos, fretes, escalation):** [capítulo 11](../manual/11-revisoes-comparacao-e-saidas.md).
 
 ---

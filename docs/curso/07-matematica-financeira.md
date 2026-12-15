@@ -71,9 +71,9 @@ E ao contrário: com taxa real de **8%** e inflação de **5%**, a nominal é 1,
 
 > **A regra de ouro: taxa e fluxo na mesma "moeda".** Fluxo em **moeda de hoje** (real) se desconta com taxa **real**. Fluxo em moeda corrente de cada ano (nominal) se desconta com taxa **nominal**. Misturar os dois é um dos erros mais comuns.
 
-**O FCapEx trabalha em termos reais**: preços e custos em **moeda de hoje**, sem inflação geral, e **taxa de desconto real**. Custos que sobem acima da inflação entram pelo **reajuste real** da linha ([manual, capítulo 16](../manual/16-capex-receitas-e-opex-do-estudo.md)).
+**Por padrão, o FCapEx trabalha em termos reais**: preços e custos em **moeda de hoje**, sem inflação geral, e **taxa de desconto real**. O sistema **não projeta a inflação geral** das receitas e do OpEx, e não busca índices na internet. Custos que sobem acima da inflação entram pelo **reajuste real** da linha ([manual, capítulo 16](../manual/16-capex-receitas-e-opex-do-estudo.md)).
 
-> **E o escalation do Mapa?** O escalation do [módulo 3](03-do-preco-ao-custo-total.md) estima o reajuste de preços **até a data do gasto** e é mostrado à parte no Mapa. Nesta versão ele **não entra no estudo**: o CapEx do estudo continua sendo o **Total geral** (moeda de hoje). Se a taxa de escalation for nominal (por exemplo, INCC), não a misture com um fluxo e uma taxa de desconto reais sem converter antes.
+> **E o escalation do Mapa?** O escalation do [módulo 3](03-do-preco-ao-custo-total.md) estima o reajuste de preços **até a data do gasto** (e, se você informar o câmbio previsto, o efeito cambial) e é mostrado à parte no Mapa. Ele **pode** entrar no estudo, mas só por escolha sua: na tela do estudo, em **Custo do CapEx dos Mapas**, troque **Real** (o padrão, que usa o Total geral em moeda de hoje) por **Nominal** (Total geral + escalation + efeito cambial; manual, capítulo 16, seção 2.1). Ao escolher Nominal, use uma **taxa de desconto nominal**: é a regra de ouro acima. O que **não** muda é o resto do estudo: receitas e OpEx continuam em moeda de hoje, sem inflação geral.
 
 ---
 
@@ -135,6 +135,8 @@ Um projeto simples, em **R$ mil**: investimento de **1.000 no ano 1** e caixa de
 Quanto maior a taxa, menor o VPL. A taxa em que ele chega a zero é a TIR.
 
 > **Convenção do FCapEx.** O sistema considera o caixa **no fim de cada ano** e começa a contar em **t = 1**. O CapEx do ano 1 já é descontado um período. Por isso o VPL do sistema vale **no começo do ano 1**, e não no fim da obra. Essa é a mesma convenção do exemplo acima. ⚠️ Alguns analistas preferem tratar o ano 0 como "hoje" ou desconto no **meio do ano**; as diferenças são pequenas, mas conheça a convenção ao comparar com planilhas de outras áreas.
+
+> **Desconto do CapEx inicial: fim do ano ou data do gasto.** Para o **CapEx inicial** (a obra) o sistema oferece uma segunda opção, **Desconto do CapEx inicial: na data média do gasto**. Em vez de tratar todo o gasto do ano como saído no **fim do ano**, ele desconta cada gasto pela sua **data média**: a do Cronograma (se o estudo está vinculado a ele) e a data do gasto de cada linha dos Mapas; sem datas, usa o **meio do ano**. Exemplo: R$ 1.000 gastos no ano 1 a 10% ao ano. No fim do ano, o valor presente é 1.000 ÷ 1,10 = **R$ 909,09**. Na data média (meio do ano, t = 0,5), é 1.000 ÷ 1,10^0,5 = **R$ 953,46**. Como o gasto sai mais cedo, o desconto é menor e o CapEx pesa **mais** no VPL. O padrão continua sendo o fim do ano.
 
 ---
 

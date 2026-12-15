@@ -14,8 +14,8 @@
 | Tema | O que o FCapEx faz | O que **não** faz | O que fazer |
 |---|---|---|---|
 | **Imposto de renda** | Alíquota única (IR + CSLL) sobre o lucro tributável do ano; incentivo opcional | **Não compensa prejuízo fiscal** de anos anteriores; IR nunca é negativo; não modela regimes especiais (o incentivo só reduz uma parcela da alíquota, como no capítulo 19) | Se o prejuízo fiscal for relevante, estime à parte o efeito sobre o VPL e registre nas Observações do estudo |
-| **Inflação** | Tudo em **termos reais**, com taxa real | Não projeta inflação nem índices de reajuste nominais | Use reajuste **real** por linha, quando preço ou custo sobe acima da inflação |
-| **Câmbio** | Um câmbio **fixo** por moeda, em todo o horizonte | Não projeta curva de câmbio ao longo dos anos | Rode cenários com câmbios diferentes e compare |
+| **Inflação** | Estudo em **termos reais** (padrão), com taxa real. Opcionalmente, o **CapEx dos Mapas em termos nominais**: soma o escalation (taxa ao ano, taxa por ano ou índice mensal, como INCC, IPCA e IGP-M) e o efeito cambial de cada linha | Não projeta a **inflação geral** das receitas e do OpEx: eles ficam em moeda de hoje, com só o reajuste real que você informar em cada linha. O sistema também não busca índices | Para um estudo nominal completo, use taxa de desconto **nominal** e informe o reajuste das linhas de receita e de OpEx; senão, fique no estudo real |
+| **Câmbio** | Um câmbio **atual** por moeda e, opcionalmente, o **câmbio previsto por ano**, que gera o **efeito cambial** nas linhas dos Mapas (à parte do escalation, e dentro do CapEx nominal do estudo) | As **receitas e o OpEx** do estudo em moeda estrangeira usam o câmbio atual em todo o horizonte; o sistema não busca nem projeta câmbio sozinho | Rode cenários com câmbios diferentes e compare |
 | **Capital de giro** | Não há | Estoques, contas a receber e a pagar não entram no fluxo | Se for relevante, inclua como CapEx adicional ou OpEx e documente |
 | **Financiamento** | Fluxo do **projeto** (antes do financiamento) | Não há juros, amortização, estrutura de capital, nem fluxo do acionista | Analise o financiamento em outra ferramenta; o FCapEx mostra o retorno do projeto |
 | **Risco** | Sensibilidade (tornado) e **3 cenários** | **Sem Monte Carlo**; sem distribuições de probabilidade nem correlação entre premissas | Use os cenários como teste de estresse, e leia o [módulo 9](../curso/09-incerteza-e-risco.md) |
@@ -34,13 +34,15 @@
 
 O IR de cada ano é **alíquota × máximo(0; EBITDA − depreciação)**. Em um ano de prejuízo, o IR é zero, e **o prejuízo não reduz o IR dos anos seguintes**. Isso **superestima o IR** em projetos com prejuízo nos primeiros anos de operação (rampa lenta, parada grande) e, portanto, **subestima o VPL**. No exemplo do [Anexo B](anexo-b-formulas.md), o ano com EBITDA de −200 paga IR zero e não abate o ano seguinte.
 
-### 2.2 Estudo em termos reais
+### 2.2 Estudo real por padrão; nominal só no CapEx
 
-Sem inflação, a taxa de desconto também deve ser **real**. Se a taxa da sua empresa é **nominal**, converta-a antes ([módulo 7](../curso/07-matematica-financeira.md)). O reajuste real por linha serve para o que sobe **mais ou menos** que a inflação.
+O estudo é, por padrão, em **termos reais**: preços em moeda de hoje e taxa de desconto **real**. Se a taxa da sua empresa é **nominal**, converta-a antes ([módulo 7](../curso/07-matematica-financeira.md)). O reajuste real por linha serve para o que sobe **mais ou menos** que a inflação.
 
-### 2.3 Câmbio fixo
+A opção **Custo do CapEx dos Mapas: Nominal** ([capítulo 16](16-capex-receitas-e-opex-do-estudo.md)) soma ao CapEx o escalation e o efeito cambial previstos nos Mapas. Ela muda **só o CapEx**: receitas e OpEx continuam como você os informou. Por isso, no regime nominal, use **taxa nominal** e confira se o reajuste das linhas de receita e de OpEx também está nominal. Misturar CapEx nominal com receitas reais, ou o contrário, distorce o VPL.
 
-Cada moeda tem **um** câmbio, aplicado a todos os anos. Receitas e custos em dólar ficam, portanto, **sem variação cambial** no tempo. Use os **cenários** e os Parâmetros do projeto para ver o efeito de outro câmbio.
+### 2.3 Câmbio: previsão por ano só nos Mapas
+
+Cada moeda tem um câmbio **atual** e, se você quiser, uma **previsão por ano** ([capítulo 5](05-padroes-e-parametros.md)). A previsão entra nas **linhas dos Mapas** (como efeito cambial, à parte do escalation). As **receitas e o OpEx** do estudo, em moeda estrangeira, usam o câmbio atual em todos os anos e ficam, portanto, **sem variação cambial** no tempo. Use os **cenários** e os Parâmetros do projeto para ver o efeito de outro câmbio.
 
 ### 2.4 Fluxo do projeto, não do acionista
 

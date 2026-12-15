@@ -159,6 +159,9 @@ Mudar o câmbio **no projeto** recalcula o Mapa em edição, mas **não** as rev
 **O que acontece quando o meu plano termina?**
 A empresa passa a **somente leitura**: dá para consultar tudo e exportar em Excel (Mapas, revisões, estudos e Carteira), mas não editar. No plano **Individual**, os dados ficam 3 meses assim e depois são excluídos; no **Empresa**, nada é apagado sem aviso. Você recebe e-mails 30, 7 e 1 dia antes, e uma faixa no sistema avisa 30 dias antes do fim ([capítulo 3](03-equipe-e-permissoes.md)). A exclusão do Individual é automática e definitiva (leva também os arquivos da Biblioteca e as contas de acesso que não pertençam a outra empresa): exporte os Excel antes da data avisada ou renove o plano.
 
+**Posso contratar o plano Individual como pessoa física? E se eu desistir?**
+**Sim.** O plano **Individual** pode ser comprado por pessoa física ou por empresa. Contratando pela internet como consumidor, você pode **desistir em até 7 dias corridos** da contratação, sem precisar justificar, e o valor pago é devolvido integralmente (art. 49 do Código de Defesa do Consumidor). Para desistir, escreva para **contato@fcapex.com.br**. Os dados que você cadastrou são de sua responsabilidade; antes de desistir, baixe em Excel o que quiser guardar. Condições de reembolso depois dos 7 dias não estão previstas nos Termos de Uso.
+
 **Por que só três ações no Desfazer?**
 É o limite do histórico (as últimas 3 ações). Para um ponto de volta seguro, **emita uma revisão** antes de grandes mudanças.
 
