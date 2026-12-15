@@ -4,7 +4,7 @@
  * Ao mudar o texto (de qualquer forma que altere direitos ou deveres), troque `VERSAO_TERMOS` e `RESUMO_MUDANCAS`:
  * quem aceitou outra versão vê a tela de novo aceite no próximo acesso e só continua depois de aceitar.
  */
-export const VERSAO_TERMOS = '2026-12-14';
+export const VERSAO_TERMOS = '2026-12-15';
 export const PENDENTE = '[a preencher]';
 
 export const RESPONSAVEL = {
@@ -13,7 +13,7 @@ export const RESPONSAVEL = {
   endereco: 'Av. Tedinho Alvim, 90, salas 409 e 410, bairro Liberdade, Divinópolis/MG, CEP 35.502-634',
   emailContato: 'contato@fcapex.com.br',          // atendimento e suporte
   emailPrivacidade: 'privacidade@fcapex.com.br',  // encarregado pelo tratamento de dados pessoais (LGPD)
-  encarregado: 'Equipe de Privacidade da NTEC Educação e Treinamentos Ltda',  // encarregado como área da empresa, sem nome de pessoa (confirmar na revisão jurídica)
+  encarregado: 'pessoa designada pela NTEC Educação e Treinamentos Ltda',  // encarregado: a NTEC designa a pessoa; ao designar, trocar por "Nome Completo, designado(a) pela NTEC…" (a ANPD pede divulgar a identidade)
   foro: 'Divinópolis/MG',       // comarca para eventuais disputas (sede da empresa; confirmar na revisão jurídica)
 };
 
@@ -24,6 +24,8 @@ export const RESUMO_MUDANCAS = [
   'Novas cláusulas: capacidade e idade, suspensão e encerramento, suporte e disponibilidade, confidencialidade, licença de uso, incidentes de segurança e nota fiscal.',
   'Registro dos acessos (data, hora e IP) por 6 meses, como manda o Marco Civil da Internet (art. 15).',
   'A Política de Privacidade passa a explicar quando somos controladores e quando somos operadores dos dados.',
+  'Os pedidos de contato enviados pelo site são guardados por 30 dias e depois excluídos automaticamente.',
+  'O encarregado pelo tratamento de dados pessoais é uma pessoa designada pela NTEC, com contato em privacidade@fcapex.com.br.',
 ];
 
 /** Metadados gravados na conta ao criar o cadastro: qual versão dos Termos foi aceita e quando. */

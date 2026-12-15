@@ -1126,3 +1126,16 @@ select pg_temp.confere((select count(*) from public.registros_acesso where usuar
 reset role;
 -- o registro sobrevive à exclusão da conta pelo prazo legal (sem chave estrangeira)
 delete from public.registros_acesso;
+
+-- 39) Pedidos de contato do site: guardados por 30 dias; a limpeza só roda no servidor
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.deve_falhar('select public.limpar_contatos_comerciais()', 'cliente chamar a limpeza dos contatos do site');
+reset role;
+set role service_role;
+insert into public.contatos_comerciais (nome, email, interesse, criado_em) values ('Contato novo', 'novo@exemplo.com.br', 'outro', now() - interval '29 days');
+insert into public.contatos_comerciais (nome, email, interesse, criado_em) values ('Contato antigo', 'antigo@exemplo.com.br', 'outro', now() - interval '31 days');
+select pg_temp.confere(public.limpar_contatos_comerciais() = 1, 'a limpeza apaga só o contato com mais de 30 dias');
+select pg_temp.confere((select count(*) from public.contatos_comerciais where email = 'novo@exemplo.com.br') = 1
+  and (select count(*) from public.contatos_comerciais where email = 'antigo@exemplo.com.br') = 0, 'o contato de 29 dias fica e o de 31 dias sai');
+delete from public.contatos_comerciais where email in ('novo@exemplo.com.br', 'antigo@exemplo.com.br');
+reset role;

@@ -16,9 +16,11 @@ Arquivos analisados: `src/telas/Legal.tsx` (texto) e `src/dominio/legal.ts` (dad
 | Responsabilidade (B2/B8) | FCapEx é só sistema; dados e resultados são do usuário | Feito: Termos §6 e §10; Política §1 (controlador x operador) |
 | Marco Civil art. 15 (B3) | Aplicar | Feito, e foi preciso construir: a produção **não guardava** IP e hora (tabela de auditoria vazia). Criado registro próprio por 6 meses (migração 36 + função `registrar-acesso` + limpeza) |
 | Cláusulas novas (B8) | Avançar | Feito: capacidade e idade (§2), suspensão e encerramento (§8), suporte e disponibilidade (§9), confidencialidade (§11), licença de uso (§12), incidentes (§13), proteção de dados (§14), nota fiscal (§4) |
+| Pedidos de contato do site (B3) | Guardar **30 dias** e excluir | Texto da Política §6 ajustado; migração 37 (`limpar_contatos_comerciais`) + cron diário; guia `docs/operacao/retencao-de-contatos.md` (15/12) |
+| Encarregado (B4) | Pessoa designada pela NTEC | Texto ajustado ("pessoa designada pela NTEC…"); falta pôr o nome quando for designada (a ANPD pede divulgar a identidade) |
 | Backups (A1) | Sem decisão | A promessa de "cópias de segurança periódicas" foi **retirada** do texto até haver backup real |
 
-Ainda dependem de decisão ou de advogado: plano Pro do Supabase (backups), encarregado (identidade), prazos de guarda dos contatos do site e do plano Grátis inativo, DPA, regras de reembolso além dos 7 dias, transferência internacional (cláusulas-padrão da ANPD), texto final de nota fiscal (depende da resposta do contador) e a revisão final por advogado.
+Ainda dependem de decisão ou de advogado: plano Pro do Supabase (backups), nome do encarregado, prazo do plano Grátis inativo (o dos contatos do site está decidido: 30 dias), DPA, regras de reembolso além dos 7 dias, transferência internacional (cláusulas-padrão da ANPD), texto final de nota fiscal (depende da resposta do contador) e a revisão final por advogado.
 
 ---
 

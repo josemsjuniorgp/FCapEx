@@ -191,7 +191,7 @@ export function Privacidade() {
       <p>Nenhum sistema é totalmente imune a falhas. Se houver um incidente que possa trazer risco relevante aos titulares, comunicaremos você e a Autoridade Nacional de Proteção de Dados nos termos da lei.</p>
 
       <h2>6. Por quanto tempo guardamos</h2>
-      <p>Os pedidos de contato enviados pelo formulário do site são guardados pelo tempo necessário para responder e negociar com você e podem ser excluídos a seu pedido.</p>
+      <p>Os pedidos de contato enviados pelo formulário do site são guardados por <b>30 dias</b>, contados do envio, e depois excluídos automaticamente. Se você quiser que sejam excluídos antes, é só pedir.</p>
       <p>Guardamos os dados enquanto a conta existir. Depois que o acesso terminar, seguimos o que está nos Termos de Uso: aviso por e-mail, prazo para exportar em Excel e só então exclusão, que alcança também os arquivos da Biblioteca e as contas de acesso.</p>
       <p>Os <b>registros de acesso</b> ficam por 6 meses e depois são apagados, salvo ordem judicial ou requisição de autoridade para guardar por mais tempo. Os dados fiscais ficam pelo prazo que a lei exigir.
         Se existirem cópias de segurança da infraestrutura, elas deixam de existir no fim do ciclo de rotação do provedor.</p>
