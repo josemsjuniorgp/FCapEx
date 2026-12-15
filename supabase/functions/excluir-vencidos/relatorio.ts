@@ -14,7 +14,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /** Resumo para o responsável pelo sistema. Devolve null quando não há nada a contar. */
 export function montarRelatorio(excluidas: Excluida[], falhas: Falha[]): { assunto: string; texto: string } | null {
   if (!excluidas.length && !falhas.length) return null;
-  const linhas: string[] = ['Exclusão automática dos dados vencidos (plano Individual).', ''];
+  const linhas: string[] = ['Exclusão automática dos dados vencidos (plano Individual vencido e conta Grátis inativa).', ''];
   if (excluidas.length) {
     linhas.push(`${plural(excluidas.length, 'empresa excluída', 'empresas excluídas')}:`);
     for (const e of excluidas) linhas.push(`- ${e.empresa}: ${plural(e.arquivos, 'arquivo', 'arquivos')} da biblioteca e ${plural(e.contas, 'conta de acesso', 'contas de acesso')} apagados`);

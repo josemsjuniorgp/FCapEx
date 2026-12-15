@@ -38,7 +38,7 @@ Regra dos marcos: para cada evento (início do somente leitura; exclusão no Ind
 ## Exclusão automática (Individual)
 Função `excluir-vencidos` (`supabase/functions/excluir-vencidos`), uma chamada por dia, **depois** dos avisos. A exclusão é **irreversível**; por isso:
 - **Entra** quem: é do plano Individual, tem `plano_fim`, a data de exclusão (`plano_fim` + 3 meses, horário de Brasília) já passou e há **pelo menos um aviso de exclusão enviado para essa data, antes dela**. Quem nunca foi avisado (sem administrador com e-mail, envio que falhou) **não** é apagado sozinho: aparece só na lista manual `empresas_para_exclusao()`.
-- **Não entra**: plano Empresa ou Grátis, empresa sem prazo, empresa que renovou (novo `plano_fim` tira da lista na hora; o banco confere de novo na exclusão).
+- **Não entra**: plano Empresa ou ilimitado, empresa sem prazo (o plano Grátis só entra pela regra de inatividade, abaixo), empresa que renovou (novo `plano_fim` tira da lista na hora; o banco confere de novo na exclusão).
 - Para cada empresa a função: 1) apaga os arquivos da biblioteca (o Storage não apaga por SQL); 2) `excluir_empresa_vencida` apaga a empresa em cascata e grava em `exclusoes_plano` (nome, datas, quantidades; sem dados pessoais); 3) apaga as **contas de acesso** de quem ficou sem nenhuma empresa (conta que também está em outra empresa continua); 4) manda um resumo para `CONTATO_DESTINO`.
 - **Modo simulação por padrão**: sem o segredo `EXCLUSAO_AUTOMATICA` = `ligada` a função só lista quem seria excluído (resposta com `"modo":"simulacao"`), sem apagar nada. Para ligar: Edge Functions > Secrets > `EXCLUSAO_AUTOMATICA` = `ligada`. Para desligar, apague o segredo ou troque o valor.
 - **Limite por execução**: `EXCLUSAO_MAXIMO` (padrão 3, máximo 20): se algo estiver errado, o estrago do dia fica limitado.
@@ -58,6 +58,14 @@ select cron.schedule('excluir-vencidos-diario', '30 11 * * *', $$
 4. Só depois de conferir a lista, e com **backup recente**, ligar `EXCLUSAO_AUTOMATICA = ligada`.
 5. Histórico: `select * from public.exclusoes_plano order by excluida_em desc;`.
 
+## Conta Grátis inativa (30 dias sem acesso)
+Regra dos Termos (seção 5) e da Política (seção 6): a empresa do plano **Grátis** sem nenhum acesso por **30 dias** é excluída, com aviso por e-mail **7 dias antes** (o e-mail traz o último dia para entrar). Usa a mesma trilha do fim do plano:
+- **Último acesso** (`ultimo_acesso_empresa(empresa)`): o maior entre a criação da empresa, o último login (`auth.users.last_sign_in_at`), o último `registros_acesso` e a última renovação de sessão (`auth.sessions.refreshed_at`) de **qualquer membro**. Conta nova conta como acesso (nunca é excluída antes de 30 dias).
+- **Aviso** (`avisos_inatividade_pendentes()`): com 23 dias ou mais sem acesso, o `avisos-plano` manda um e-mail ao administrador e registra em `avisos_plano` (tipo `inatividade`, `dias` = 7, `referencia` = data do último acesso). Se a pessoa entrar, o último acesso muda, o aviso antigo deixa de valer e os prazos recomeçam. **Esses e-mails só saem com o segredo `AVISOS_INATIVIDADE` = `ligado`** (nasce desligado).
+- **Exclusão**: `empresas_vencidas_para_exclusao()` passa a listar também (`motivo` = `inatividade`) a empresa Grátis cujo aviso é do último acesso atual e cuja data (**o maior entre último acesso + 30 dias e aviso + 7 dias**) já passou; apaga-se no dia seguinte a essa data. Sem aviso enviado, nunca entra. Quem executa é a mesma `excluir-vencidos`, com as mesmas travas (simulação até `EXCLUSAO_AUTOMATICA` = `ligada`, máximo por execução). `exclusoes_plano` registra o plano `gratis`.
+- **Para ligar, nesta ordem**: 1) aplicar a migração `20261215000038` (SQL Editor) e registrá-la; 2) publicar as funções `avisos-plano` e `excluir-vencidos` atualizadas; 3) ver a lista sem apagar: `select * from public.avisos_inatividade_pendentes();` e `select * from public.empresas_vencidas_para_exclusao();`; 4) ligar `AVISOS_INATIVIDADE` = `ligado` (os e-mails passam a sair no dia seguinte); 5) só depois, com a simulação conferida, `EXCLUSAO_AUTOMATICA` = `ligada`.
+- **Atenção**: quem contratou o Individual por e-mail começa no Grátis até o plano ser registrado; se ficar 30 dias sem entrar nesse intervalo, a conta entra nesta regra. Contas de teste da própria equipe no plano Grátis também. O plano `ilimitado` nunca entra.
+
 ## Exclusão manual (caso a automática esteja desligada ou a empresa não tenha sido avisada)
 Empresas do Individual que passaram de `plano_fim` + 3 meses:
 ```sql
@@ -69,3 +77,5 @@ Antes de excluir: confirme que os avisos de exclusão foram enviados, que a pess
 `20261214000029_fim_do_plano.sql`: aplicada à mão no SQL Editor e registrada em `supabase_migrations.schema_migrations` (version `20261214000029`, name `fim_do_plano`). O app tolera banco sem a migração (sem prazo, sem faixa); sem ela, o bloqueio de gravação não existe.
 
 `20261215000035_exclusao_automatica.sql`: `exclusoes_plano`, `empresas_vencidas_para_exclusao()` e `excluir_empresa_vencida()` (só `service_role`). Aplicada à mão no SQL Editor e registrada em `supabase_migrations.schema_migrations` (version `20261215000035`, name `exclusao_automatica`). Sem ela, a função `excluir-vencidos` não encontra a lista e não faz nada (resposta 500).
+
+`20261215000038_inatividade_gratis.sql`: tipo de aviso `inatividade`, `ultimo_acesso_empresa()`, `avisos_inatividade_pendentes()` e nova versão de `empresas_vencidas_para_exclusao()` (agora com `plano` e `motivo`) e de `excluir_empresa_vencida()`. Aplicada à mão no SQL Editor e registrada (version `20261215000038`, name `inatividade_gratis`). Enquanto ela não for aplicada, as funções de servidor **atualizadas** não funcionam (a lista de exclusão muda de formato): aplique a migração **antes** de publicar as funções.

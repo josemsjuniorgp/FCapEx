@@ -1,4 +1,4 @@
-// Função de servidor: exclusão automática dos dados de empresas do plano Individual vencidas (3 meses depois do fim do plano) e já avisadas.
+// Função de servidor: exclusão automática dos dados de empresas já avisadas: plano Individual vencido (3 meses depois do fim do plano) e plano Grátis sem acesso por 30 dias.
 // Roda uma vez por dia, chamada pelo agendamento do banco (veja docs/operacao/fim-do-plano.md). A exclusão é IRREVERSÍVEL, então:
 //  - nasce em MODO SIMULAÇÃO: só lista quem seria excluído. Só apaga de verdade com o segredo EXCLUSAO_AUTOMATICA = ligada;
 //  - apaga no máximo EXCLUSAO_MAXIMO empresas por execução (padrão 3);
@@ -29,7 +29,7 @@ function igual(a: string, b: string) {
   return d === 0;
 }
 
-interface Vencida { empresa_id: string; empresa_nome: string; plano_fim: string; data_exclusao: string; avisos_enviados: number }
+interface Vencida { empresa_id: string; empresa_nome: string; plano: string; plano_fim: string | null; data_exclusao: string; avisos_enviados: number; motivo: string }
 
 async function listarArquivos(empresa: string): Promise<string[]> {
   const r = await fetch(`${URL_BASE}/storage/v1/object/list/${BUCKET}`, {
@@ -81,7 +81,7 @@ Deno.serve(async req => {
 
   if (Deno.env.get('EXCLUSAO_AUTOMATICA') !== 'ligada') {
     return resposta(200, { modo: 'simulacao', aviso: 'Nada foi apagado. Para apagar de verdade, configure EXCLUSAO_AUTOMATICA = ligada.',
-      candidatas: vencidas.map(v => ({ empresa: v.empresa_nome, exclusao_avisada_para: v.data_exclusao, avisos: v.avisos_enviados })) });
+      candidatas: vencidas.map(v => ({ empresa: v.empresa_nome, plano: v.plano, motivo: v.motivo, exclusao_avisada_para: v.data_exclusao, avisos: v.avisos_enviados })) });
   }
 
   const maximo = maximoPorExecucao(Deno.env.get('EXCLUSAO_MAXIMO'));

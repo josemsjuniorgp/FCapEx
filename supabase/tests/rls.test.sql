@@ -1139,3 +1139,62 @@ select pg_temp.confere((select count(*) from public.contatos_comerciais where em
   and (select count(*) from public.contatos_comerciais where email = 'antigo@exemplo.com.br') = 0, 'o contato de 29 dias fica e o de 31 dias sai');
 delete from public.contatos_comerciais where email in ('novo@exemplo.com.br', 'antigo@exemplo.com.br');
 reset role;
+
+-- 40) Plano Grátis inativo: aviso aos 23 dias sem acesso, exclusão só depois da data avisada; qualquer acesso cancela e recomeça
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000050', 'gratis-r@exemplo'),
+  ('00000000-0000-0000-0000-000000000051', 'gratis-s@exemplo');
+select pg_temp.como('00000000-0000-0000-0000-000000000050');
+insert into ids values ('R', public.criar_empresa('Empresa Grátis R'));
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000051');
+insert into ids values ('S', public.criar_empresa('Empresa Grátis S'));
+reset role;
+select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='R')) = 'gratis', 'a empresa nova nasce no plano Grátis');
+-- clientes não chamam nenhuma das funções
+select pg_temp.como('00000000-0000-0000-0000-000000000050');
+select pg_temp.deve_falhar('select public.ultimo_acesso_empresa(gen_random_uuid())', 'cliente consultar o último acesso');
+select pg_temp.deve_falhar('select * from public.avisos_inatividade_pendentes()', 'cliente listar os avisos de inatividade');
+reset role;
+-- R: último login há 10 dias; S: há 24 dias (as duas empresas existem há 60 dias)
+update public.empresas set criado_em = now() - interval '60 days' where id in ((select v from ids where k='R'), (select v from ids where k='S'));
+update auth.users set last_sign_in_at = now() - interval '10 days' where id = '00000000-0000-0000-0000-000000000050';
+update auth.users set last_sign_in_at = now() - interval '24 days' where id = '00000000-0000-0000-0000-000000000051';
+select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='R')) = 0, '10 dias sem acesso: sem aviso');
+select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')
+   and tipo = 'inatividade' and dias = 7 and dias_sem_acesso = 24 and dias_restantes = 7 and emails = array['gratis-s@exemplo']) = 1,
+   '24 dias sem acesso: aviso pendente com 7 dias de folga, para o administrador');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id in ((select v from ids where k='R'), (select v from ids where k='S'))) = 0, 'sem aviso enviado: não entra na exclusão');
+-- aviso enviado: some da lista de pendentes; ainda não pode excluir
+insert into public.avisos_plano (empresa_id, tipo, dias, referencia)
+  select v, 'inatividade', 7, (public.ultimo_acesso_empresa(v) at time zone 'America/Sao_Paulo')::date from ids where k='S';
+select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')) = 0, 'avisada: não repete o aviso');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S')) = 0, 'avisada há pouco: ainda não pode ser excluída');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='S')), 'excluir antes da data avisada');
+-- 40 dias sem acesso, aviso enviado há 3 dias: precisa de 7 dias de aviso, então ainda não
+update auth.users set last_sign_in_at = now() - interval '40 days' where id = '00000000-0000-0000-0000-000000000051';
+update public.empresas set criado_em = now() - interval '60 days' where id = (select v from ids where k='S');
+delete from public.avisos_plano where empresa_id = (select v from ids where k='S');
+insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
+  select v, 'inatividade', 7, (public.ultimo_acesso_empresa(v) at time zone 'America/Sao_Paulo')::date, now() - interval '3 days' from ids where k='S';
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S')) = 0, 'aviso de 3 dias atrás: falta completar os 7 dias de folga');
+-- acessar de novo cancela: registro de acesso recente muda o último acesso, e o aviso antigo deixa de valer
+insert into public.registros_acesso (usuario_id, ip) values ('00000000-0000-0000-0000-000000000051', '200.1.2.9');
+select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')) = 0, 'acesso recente: sem aviso');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S')) = 0, 'acesso recente: sai da lista de exclusão');
+delete from public.registros_acesso where usuario_id = '00000000-0000-0000-0000-000000000051';
+-- sessão renovada também conta como acesso
+insert into auth.sessions (user_id, created_at, refreshed_at) values ('00000000-0000-0000-0000-000000000051', now() - interval '40 days', (now() - interval '1 day') at time zone 'UTC');
+select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')) = 0, 'sessão renovada ontem: conta como acesso');
+delete from auth.sessions where user_id = '00000000-0000-0000-0000-000000000051';
+-- aviso enviado há 8 dias e 40 dias sem acesso: entra e é excluída
+update public.avisos_plano set enviado_em = now() - interval '8 days' where empresa_id = (select v from ids where k='S');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S') and motivo = 'inatividade' and plano = 'gratis') = 1, 'avisada há 8 dias e 40 dias sem acesso: entra na exclusão');
+insert into public.empresas (id, nome, plano) values ('00000000-0000-0000-0000-0000000000f1', 'Empresa ilimitada', 'ilimitado');
+select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = '00000000-0000-0000-0000-0000000000f1') = 0, 'plano ilimitado nunca entra');
+delete from public.empresas where id = '00000000-0000-0000-0000-0000000000f1';
+create temp table res_gratis as select public.excluir_empresa_vencida((select v from ids where k='S')) as j;
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='S')) = 0, 'a empresa Grátis inativa foi excluída');
+select pg_temp.confere((select j -> 'usuarios_orfaos' from res_gratis) = to_jsonb(array['00000000-0000-0000-0000-000000000051']::text[]), 'a conta que ficou sem empresa será apagada pela função de servidor');
+select pg_temp.confere((select count(*) from public.exclusoes_plano where empresa_nome = 'Empresa Grátis S' and plano = 'gratis' and plano_fim is null and avisos_enviados = 1) = 1, 'ficou registrada como plano Grátis');
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='R')) = 1, 'a outra empresa Grátis não foi tocada');

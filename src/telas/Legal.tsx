@@ -51,7 +51,7 @@ export function Termos() {
       <h2>3. Planos</h2>
       <p>O FCapEx tem planos <b>Grátis</b>, <b>Individual</b> e <b>Empresa</b>. Os limites, valores e condições de cada plano estão na página de Planos vigente na data da contratação.</p>
       <ul>
-        <li><b>Grátis:</b> para conhecer o sistema, com limites de uso (por exemplo, número de projetos, de linhas por Mapa e de usuários).</li>
+        <li><b>Grátis:</b> para conhecer o sistema, com limites de uso (por exemplo, número de projetos, de linhas por Mapa e de usuários). A conta Grátis sem nenhum acesso por 30 dias é excluída, como explica a seção 5.</li>
         <li><b>Individual:</b> compra por projeto, com validade de 12 meses, sem renovação automática, para um usuário de cada papel (até 4 pessoas). Pode ser contratado por pessoa física ou por empresa.</li>
         <li><b>Empresa:</b> assinatura mensal ou anual, de acordo com o número de usuários contratado; cada usuário é uma pessoa.</li>
       </ul>
@@ -63,6 +63,7 @@ export function Termos() {
         <li>Emitimos <b>nota fiscal</b> dos valores pagos, em nome do CPF ou CNPJ informado na contratação. Informe dados corretos: a correção posterior depende do que a legislação fiscal permitir.</li>
         <li>Se um pagamento atrasar, avisamos por e-mail e, passado o prazo informado no aviso, o acesso passa a <b>somente leitura</b>. Seus dados não são apagados por atraso de pagamento.</li>
         <li>Os pagamentos são processados por um provedor de pagamento; o FCapEx não guarda os dados completos do seu cartão.</li>
+        <li><b>Reembolso depois dos 7 dias.</b> Passado o prazo de desistência, não há reembolso do período já contratado, salvo falha do serviço atribuível a nós ou obrigação legal.</li>
         <li><b>Direito de desistência.</b> Se você contratar como consumidor (por exemplo, como pessoa física), pela internet, pode desistir em até <b>7 dias corridos</b> da contratação, sem precisar justificar, e devolvemos integralmente o valor pago. Para isso, escreva para <V v={RESPONSAVEL.emailContato} />.</li>
       </ul>
 
@@ -72,6 +73,7 @@ export function Termos() {
         <li>Antes de excluir qualquer dado por fim de plano, avisamos por e-mail os administradores da empresa <b>30, 7 e 1 dia antes</b> (se o prazo for combinado com menos antecedência, avisamos nos marcos que ainda restarem), e só excluímos depois de enviado ao menos um aviso.</li>
         <li>Enquanto o acesso estiver disponível, mesmo em somente leitura, você pode <b>exportar em Excel</b> cada Mapa de Preços, revisão emitida, estudo de viabilidade e a Carteira de Investimentos.</li>
         <li>A exclusão alcança os projetos, Mapas, estudos, arquivos da Biblioteca e as contas de acesso das pessoas da empresa que não pertençam a outra empresa. Não é possível recuperar o que foi excluído.</li>
+        <li><b>No plano Grátis</b>, a conta que ficar <b>30 dias sem nenhum acesso</b> é excluída. Quando faltarem 7 dias, avisamos por e-mail o administrador, informando o último dia para entrar; <b>entrar no sistema antes dessa data cancela a exclusão e reinicia a contagem</b>. A exclusão alcança os mesmos dados descritos acima e não pode ser desfeita: exporte em Excel o que quiser guardar.</li>
         <li>No plano Empresa, se a assinatura for cancelada, o acesso passa a somente leitura ao fim do período pago. Nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de exportá-lo.</li>
         <li>Você pode pedir a exclusão da sua conta e dos seus dados a qualquer momento, pelo contato indicado acima.</li>
       </ul>
@@ -192,7 +194,7 @@ export function Privacidade() {
 
       <h2>6. Por quanto tempo guardamos</h2>
       <p>Os pedidos de contato enviados pelo formulário do site são guardados por <b>30 dias</b>, contados do envio, e depois excluídos automaticamente. Se você quiser que sejam excluídos antes, é só pedir.</p>
-      <p>Guardamos os dados enquanto a conta existir. Depois que o acesso terminar, seguimos o que está nos Termos de Uso: aviso por e-mail, prazo para exportar em Excel e só então exclusão, que alcança também os arquivos da Biblioteca e as contas de acesso.</p>
+      <p>Guardamos os dados enquanto a conta existir; no plano Grátis, a conta sem nenhum acesso por <b>30 dias</b> é excluída, com aviso por e-mail 7 dias antes. Depois que o acesso terminar, seguimos o que está nos Termos de Uso: aviso por e-mail, prazo para exportar em Excel e só então exclusão, que alcança também os arquivos da Biblioteca e as contas de acesso.</p>
       <p>Os <b>registros de acesso</b> ficam por 6 meses e depois são apagados, salvo ordem judicial ou requisição de autoridade para guardar por mais tempo. Os dados fiscais ficam pelo prazo que a lei exigir.
         Se existirem cópias de segurança da infraestrutura, elas deixam de existir no fim do ciclo de rotação do provedor.</p>
 

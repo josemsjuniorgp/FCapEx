@@ -4,6 +4,7 @@
 // 3) só depois de enviar, registra em avisos_plano (assim, se o e-mail falhar, tenta de novo no dia seguinte).
 // Segredos da função (Edge Functions > Secrets):
 //   AVISOS_SEGREDO    senha do agendamento: a chamada precisa mandá-la no cabeçalho x-cron-secret.
+//   AVISOS_INATIVIDADE (opcional) "ligado" para mandar os avisos de conta Grátis sem acesso (23 dias). Ausente = não manda.
 //   RESEND_API_KEY    chave do Resend (a mesma do formulário de contato).
 //   AVISOS_REMETENTE  (opcional) remetente. Padrão: FCapEx <nao-responda@fcapex.com.br>
 // Publique com "Verify JWT" DESLIGADO (a proteção é o x-cron-secret).
@@ -24,7 +25,7 @@ function igual(a: string, b: string) {
   return d === 0;
 }
 
-interface Pendente extends AvisoPlano { empresa_id: string; emails: string[] }
+interface Pendente extends AvisoPlano { empresa_id: string; emails: string[]; referencia?: string }
 
 async function enviar(para: string[], m: { assunto: string; texto: string; html: string }): Promise<string | null> {
   const chave = Deno.env.get('RESEND_API_KEY');
@@ -54,6 +55,13 @@ Deno.serve(async req => {
   if (!lista.ok) return resposta(500, { erro: 'Não foi possível consultar os avisos', detalhe: (await lista.text()).slice(0, 300) });
   const pendentes = (await lista.json()) as Pendente[];
 
+  // Avisos de inatividade (plano Grátis sem acesso há 23 dias): só saem com AVISOS_INATIVIDADE = ligado (a chave nasce desligada).
+  if (Deno.env.get('AVISOS_INATIVIDADE') === 'ligado') {
+    const inat = await fetch(`${URL_BASE}/rest/v1/rpc/avisos_inatividade_pendentes`, { method: 'POST', headers: comoServico, body: '{}' });
+    if (!inat.ok) return resposta(500, { erro: 'Não foi possível consultar os avisos de inatividade', detalhe: (await inat.text()).slice(0, 300) });
+    pendentes.push(...((await inat.json()) as Pendente[]));
+  }
+
   const enviados: string[] = [];
   const falhas: { empresa: string; motivo: string }[] = [];
   for (const p of pendentes) {
@@ -62,7 +70,7 @@ Deno.serve(async req => {
     if (erro) { falhas.push({ empresa: p.empresa_nome, motivo: erro }); continue; }
     const reg = await fetch(`${URL_BASE}/rest/v1/avisos_plano`, {
       method: 'POST', headers: { ...comoServico, Prefer: 'resolution=ignore-duplicates' },
-      body: JSON.stringify({ empresa_id: p.empresa_id, tipo: p.tipo, dias: p.dias, referencia: p.data_evento }),
+      body: JSON.stringify({ empresa_id: p.empresa_id, tipo: p.tipo, dias: p.dias, referencia: p.referencia ?? p.data_evento }),
     });
     if (!reg.ok) { falhas.push({ empresa: p.empresa_nome, motivo: `e-mail enviado, mas o registro falhou (${reg.status})` }); continue; }
     enviados.push(`${p.empresa_nome} · ${p.tipo} · ${p.dias} dia(s)`);

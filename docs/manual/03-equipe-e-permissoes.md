@@ -156,6 +156,8 @@ Quando o plano tem **data de término** (o plano Individual, por exemplo, dura 1
 
 Planos **Grátis** e **Sem limites** não têm data de término.
 
+**Conta Grátis sem acesso.** No plano **Grátis**, a conta que ficar **30 dias sem nenhum acesso** (nenhum login nem uso do sistema) é **excluída**: projetos, Mapas, estudos, arquivos da Biblioteca e o acesso. Quando faltarem **7 dias**, o administrador recebe um e-mail com o **último dia para entrar**; **entrar no sistema antes dessa data cancela a exclusão** e a contagem recomeça. A exclusão é definitiva: exporte em Excel o que quiser guardar. Os planos Individual e Empresa seguem as regras de fim de plano acima.
+
 > **Dica.** Se o plano está perto do fim, exporte os Mapas em **Excel** (botão **Exportar Excel** em cada Mapa) e as revisões emitidas pela lista de revisões, em **Dados do Mapa**.
 
 ## O que observar

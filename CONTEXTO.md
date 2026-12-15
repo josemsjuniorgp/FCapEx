@@ -67,6 +67,11 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
   segredo `AVISOS_SEGREDO` criado no painel (o formulário de segredos do MCP do Supabase estava pausado), extensões `pg_cron` e `pg_net` instaladas e job
   `avisos-plano-diario` (`0 11 * * *` UTC = 8h em Brasília). Teste: o comando do job devolveu 200 com `pendentes: 0`. A senha do job vive só em `cron.job`
   (não está em arquivo do repositório). Para ver respostas: `select * from net._http_response order by id desc limit 5;`.
+- **Conta Grátis inativa** (migração `20261215000038_inatividade_gratis.sql`; guia em `docs/operacao/fim-do-plano.md`): empresa do plano `gratis` sem acesso por 30 dias é excluída, com aviso 7 dias antes
+  (decisão do dono, 15/12). `ultimo_acesso_empresa()` = maior entre criação da empresa, `last_sign_in_at`, `registros_acesso` e `auth.sessions.refreshed_at` dos membros; `avisos_inatividade_pendentes()` (23+ dias;
+  `avisos_plano` tipo `inatividade`, dias 7, referencia = data do último acesso; e-mail só com o segredo `AVISOS_INATIVIDADE` = `ligado`); `empresas_vencidas_para_exclusao()` agora também lista Grátis avisado
+  (`motivo` = `inatividade`; data = maior entre último acesso + 30 e aviso + 7). Mesmas travas da exclusão (simulação, `EXCLUSAO_MAXIMO`). Testes: bloco 40 de `rls.test.sql`, `avisosPlano.test.ts`. **Ordem para ligar**:
+  migração -> publicar `avisos-plano` e `excluir-vencidos` -> conferir listas -> `AVISOS_INATIVIDADE` -> por último `EXCLUSAO_AUTOMATICA`. Texto: Termos §3/§4/§5 (reembolso após 7 dias: sem reembolso) e Política §6.
 - **Exclusão automática dos dados vencidos** (migração `20261215000035_exclusao_automatica.sql`; guia em `docs/operacao/fim-do-plano.md`): `empresas_vencidas_para_exclusao()` (Individual, data `plano_fim + 3 meses` já passada
   no horário de Brasília e ao menos um aviso de exclusão enviado para essa data ANTES dela; renovar tira da lista), `excluir_empresa_vencida(emp, arquivos_apagados)` (reconfere, grava `exclusoes_plano` sem dados pessoais,
   apaga em cascata e devolve as contas que ficaram sem empresa) — ambas só `service_role`. Função de servidor `supabase/functions/excluir-vencidos` (agendamento `x-cron-secret` = `AVISOS_SEGREDO`): apaga os arquivos

@@ -25,6 +25,8 @@ export const RESUMO_MUDANCAS = [
   'Registro dos acessos (data, hora e IP) por 6 meses, como manda o Marco Civil da Internet (art. 15).',
   'A Política de Privacidade passa a explicar quando somos controladores e quando somos operadores dos dados.',
   'Os pedidos de contato enviados pelo site são guardados por 30 dias e depois excluídos automaticamente.',
+  'Reembolso: depois dos 7 dias de desistência, não há reembolso do período já contratado, salvo falha do serviço ou obrigação legal.',
+  'A conta do plano Grátis sem nenhum acesso por 30 dias passa a ser excluída, com aviso por e-mail 7 dias antes; entrar no sistema cancela a exclusão.',
   'O encarregado pelo tratamento de dados pessoais é uma pessoa designada pela NTEC, com contato em privacidade@fcapex.com.br.',
 ];
 

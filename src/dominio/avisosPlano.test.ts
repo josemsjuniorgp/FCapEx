@@ -33,3 +33,21 @@ describe('e-mails de fim de plano', () => {
     expect(h).not.toContain('<Alfa>');
   });
 });
+
+describe('e-mail de conta Grátis inativa', () => {
+  const inat: AvisoPlano = { empresa_nome: 'Ana Souza', plano: 'gratis', tipo: 'inatividade', dias: 7, dias_restantes: 7, data_evento: '2027-03-15', dias_sem_acesso: 24 };
+  it('diz quantos dias sem acesso, o último dia para entrar e que a exclusão é definitiva', () => {
+    const m = montarMensagem(inat);
+    expect(m.assunto).toBe('[FCapEx] Sua conta Grátis será excluída se você não entrar até 15/03/2027');
+    expect(m.texto).toContain('24 dias sem acesso');
+    expect(m.texto).toContain('até 15/03/2027 (7 dias)');
+    expect(m.texto).toContain('definitiva');
+    expect(m.texto).toContain('basta entrar no sistema');
+    expect(m.texto).toContain('contato@fcapex.com.br');
+  });
+  it('escapa o nome da empresa no HTML e não fala de plano Individual nem de somente leitura', () => {
+    const m = montarMensagem({ ...inat, empresa_nome: 'A & <B>' });
+    expect(m.html).toContain('A &amp; &lt;B&gt;');
+    expect(m.texto).not.toContain('somente leitura');
+  });
+});
