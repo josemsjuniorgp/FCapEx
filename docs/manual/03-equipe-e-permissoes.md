@@ -135,15 +135,26 @@ A mesma conta pode estar em várias empresas, **com papel diferente em cada uma*
 
 ---
 
-## O plano e o limite de pessoas
+## O plano e os limites
 
-Cada empresa tem um **plano**, que aparece no item **Plano** do menu, com o que já foi usado. O plano define quantas pessoas podem entrar na empresa:
+Cada empresa tem um **plano**, que aparece no item **Plano** do menu, com o que já foi usado. O plano define **quantos projetos**, **quantas linhas por Mapa de Preços** e **quantas pessoas** a empresa pode ter:
 
-- **Grátis:** 1 usuário (só você).
-- **Individual:** até 4 pessoas, **uma em cada papel** (Administrador, Orçamentista, Gerência e Somente leitura).
-- **Empresa:** o número de usuários contratados; cada usuário é uma pessoa.
+| Plano | Projetos | Linhas por Mapa de Preços | Pessoas |
+|---|---|---|---|
+| **Grátis** | 1 | até 30 | 1 (só você) |
+| **Individual** | 1 | sem limite | até 4, **uma em cada papel** (Administrador, Orçamentista, Gerência e Somente leitura) |
+| **Empresa** | sem limite | sem limite | o número de usuários contratados; cada usuário é uma pessoa |
+| **Sem limites** | sem limite | sem limite | sem limite |
 
-Quando a empresa chega ao limite, o botão **Convidar** fica desabilitado e um aviso explica o motivo. Convites pendentes também ocupam vaga. Chegar ao limite **não apaga nada**: o sistema só impede de incluir mais gente. Para ampliar, use **Pedir contratação ou upgrade** na página **Plano**.
+Na página **Plano**, o sistema mostra o quanto a empresa já usou de cada item: **Projetos**, **Pessoas na empresa** e **Maior Mapa de Preços (linhas)**.
+
+Quando a empresa chega a um limite, o sistema avisa e **impede só o que passaria do limite**:
+
+- **Projetos:** o botão **Novo projeto** fica desabilitado, com a mensagem *"O plano … permite … projeto(s) nesta empresa"*.
+- **Linhas por Mapa:** não dá para inserir nem importar linhas além do limite; a mensagem informa o máximo do plano (por exemplo, *"O plano Grátis permite até 30 linhas por Mapa de Preços"*). Se uma PQ não cabe, reduza a PQ ou peça um plano maior.
+- **Pessoas:** o botão **Convidar** fica desabilitado e um aviso explica o motivo. Convites pendentes também ocupam vaga.
+
+Chegar a um limite **não apaga nada**: o sistema só impede de incluir mais. Para ampliar, use **Pedir contratação ou upgrade** na página **Plano**.
 
 ### O fim do plano
 
