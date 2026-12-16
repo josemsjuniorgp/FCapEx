@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ProvedorSessao, useSessao } from './app/Sessao';
 import { iniciais, ProvedorAviso } from './app/ui';
 import { NOME_PAPEL } from './dados/api';
@@ -11,6 +11,7 @@ import { Comparar } from './telas/Comparar';
 import { DefinirSenha } from './telas/DefinirSenha';
 import { EditorPx } from './telas/EditorPx';
 import { Empresas } from './telas/Empresas';
+import { Painel } from './telas/Painel';
 import { Entrar } from './telas/Entrar';
 import { Equipe } from './telas/Equipe';
 import { Plano } from './telas/Plano';
@@ -39,8 +40,9 @@ const MENU: [string, string, string][] = [
 ];
 
 function Shell() {
-  const { sessao, carregando, empresa, empresas, escolherEmpresa, sair, definirSenha, veCarteira, plano, ehAdmin } = useSessao();
+  const { sessao, carregando, empresa, empresas, operador, escolherEmpresa, sair, definirSenha, veCarteira, plano, ehAdmin } = useSessao();
   const local = useLocation();
+  const navegar = useNavigate();
   // documentos legais: públicos, abrem com ou sem login
   if (local.pathname === '/termos') return <Termos />;
   if (local.pathname === '/privacidade') return <Privacidade />;
@@ -53,7 +55,7 @@ function Shell() {
   if (definirSenha) return <DefinirSenha />;
   // a versão dos Termos mudou (ou a conta nunca aceitou): só segue depois do aceite
   if (!aceitouVersaoAtual(sessao.user.user_metadata)) return <AceiteTermos />;
-  if (!empresa) return <Empresas />;
+  if (!empresa) return operador ? <Painel /> : <Empresas />;
   return (
     <div className="app">
       <nav className="side" aria-label="Navegação">
@@ -71,7 +73,8 @@ function Shell() {
           </div>
           <span className="conta-email" title={sessao.user.email}>{sessao.user.email}</span>
           <div className="conta-acoes">
-            {empresas.length > 1 && <button onClick={() => escolherEmpresa(null)}>Trocar empresa</button>}
+            {operador && <button onClick={() => { escolherEmpresa(null); navegar('/'); }}>Painel de empresas</button>}
+            {!operador && empresas.length > 1 && <button onClick={() => escolherEmpresa(null)}>Trocar empresa</button>}
             <button onClick={sair}>Sair</button>
           </div>
           <div className="rodape-legal"><a href="/termos" target="_blank" rel="noopener">Termos de Uso</a><span>·</span><a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></div>

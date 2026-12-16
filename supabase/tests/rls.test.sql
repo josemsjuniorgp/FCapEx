@@ -1281,3 +1281,135 @@ select pg_temp.confere((select count(*) from pg_constraint c
   'toda chave estrangeira do esquema public tem índice');
 select pg_temp.confere((select qual from pg_policies where schemaname = 'public' and tablename = 'membros_projetos' and policyname = 'mp_ler') ~ 'SELECT auth\.uid\(\)',
   'mp_ler calcula auth.uid() uma vez por consulta');
+
+-- 45) Usuário mestre (migração 20261216000042): enxerga e edita tudo em todas as empresas sem ser membro; ninguém mais vira mestre
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000fa', 'mestre@x');   -- não é membro de nenhuma empresa
+insert into public.administradores_plataforma (usuario_id) values ('00000000-0000-0000-0000-0000000000fa');
+-- a tabela é fechada para a aplicação
+select pg_temp.confere(not has_table_privilege('anon', 'public.administradores_plataforma', 'select')
+  and not has_table_privilege('authenticated', 'public.administradores_plataforma', 'select')
+  and not has_table_privilege('authenticated', 'public.administradores_plataforma', 'insert')
+  and has_table_privilege('service_role', 'public.administradores_plataforma', 'select'), 'tabela de mestres: só o servidor lê; ninguém da aplicação lê ou grava');
+select pg_temp.confere(not has_function_privilege('anon', 'public.eh_operador()', 'execute') and has_function_privilege('authenticated', 'public.eh_operador()', 'execute'),
+  'eh_operador: visitante não executa; usuário logado sim');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.confere(public.eh_operador() = false, 'Alice (admin da A) não é mestre');
+select pg_temp.deve_falhar($q$insert into public.administradores_plataforma (usuario_id) values ('00000000-0000-0000-0000-00000000000a')$q$, 'Alice se tornar mestre');
+select pg_temp.deve_falhar($q$select * from public.administradores_plataforma$q$, 'Alice ler a tabela de mestres');
+reset role;
+-- o mestre vê tudo e tem papel de administrador, mesmo sem ser membro
+insert into public.clientes (empresa_id, nome) select v, 'Cliente secreto P' from ids where k='P';
+select pg_temp.confere((select count(*) from public.membros where usuario_id = '00000000-0000-0000-0000-0000000000fa') = 0, 'o mestre do teste não é membro de nenhuma empresa');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(public.eh_operador(), 'mestre é mestre');
+select pg_temp.confere((select count(*) from public.empresas where id in ((select v from ids where k='A'), (select v from ids where k='P'))) = 2, 'mestre vê a empresa A e a P (sem ser membro de nenhuma)');
+select pg_temp.confere((select count(*) from public.clientes where nome = 'Cliente secreto P') = 1, 'mestre vê o cliente da empresa P');
+select pg_temp.confere((select count(*) from public.projetos where id = (select v from ids where k='projA')) = 1, 'mestre vê o projeto da A');
+select pg_temp.confere((select count(*) from public.itens where empresa_id = (select v from ids where k='A')) >= 2, 'mestre vê os itens da A');
+select pg_temp.confere(public.eh_admin((select v from ids where k='A')) and public.pode_editar((select v from ids where k='P')) and public.pode_ver_carteira((select v from ids where k='A')),
+  'mestre vale como administrador com acesso total em qualquer empresa');
+select pg_temp.confere(public.papel_no_projeto((select v from ids where k='projA')) = 'admin', 'mestre é administrador de qualquer projeto');
+select pg_temp.confere(public.papel_no_projeto('00000000-0000-0000-0000-00000000dead') is null, 'projeto inexistente continua sem papel');
+select pg_temp.confere((select count(*) from public.listar_membros((select v from ids where k='P'))) >= 1, 'mestre lista a equipe de qualquer empresa');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='P')) ->> 'plano') is not null, 'mestre lê a situação do plano de qualquer empresa');
+-- edita: cliente (cria, altera, exclui) e nome da empresa
+insert into public.clientes (empresa_id, nome) select v, 'Cliente do mestre' from ids where k='P';
+update public.clientes set nome = 'Cliente do mestre 2' where nome = 'Cliente do mestre';
+select pg_temp.confere((select count(*) from public.clientes where nome = 'Cliente do mestre 2') = 1, 'mestre cria e altera cliente em empresa alheia');
+delete from public.clientes where nome = 'Cliente do mestre 2';
+update public.empresas set nome = 'Empresa P (mestre)' where id = (select v from ids where k='P');
+select pg_temp.confere((select nome from public.empresas where id = (select v from ids where k='P')) = 'Empresa P (mestre)', 'mestre altera a empresa');
+-- a revisão emitida continua imutável, até para o mestre
+create temp table item_emitido as
+  select i.id from public.itens i join public.revisoes r on r.id = i.revisao_id where r.emitida_em is not null and not i.titulo limit 1;
+grant select on item_emitido to authenticated;
+select pg_temp.confere((select count(*) from item_emitido) = 1, 'existe um item de revisão emitida para o teste do mestre');
+select pg_temp.deve_falhar(format($q$update public.itens set quantidade = 99 where id = %L$q$, (select id from item_emitido)), 'mestre editar item de revisão emitida');
+reset role;
+update public.empresas set nome = 'Empresa P' where id = (select v from ids where k='P');
+-- os outros usuários continuam isolados
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.confere((select count(*) from public.clientes where empresa_id = (select v from ids where k='A')) = 0, 'Bob continua sem ver a empresa A com um mestre existindo');
+select pg_temp.confere(public.eh_admin((select v from ids where k='A')) = false, 'Bob continua sem ser admin da A');
+reset role;
+-- fim do plano: a empresa vira somente leitura para a equipe, mas não para o mestre
+update public.empresas set plano_fim = now() - interval '1 day' where id = (select v from ids where k='A');
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='A')) ->> 'somente_leitura')::boolean, 'plano encerrado: a equipe vê somente leitura');
+select pg_temp.deve_falhar(format($q$insert into public.clientes (empresa_id, nome) values (%L, 'bloqueado')$q$, (select v from ids where k='A')), 'plano encerrado: orçamentista gravar');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='A')) ->> 'somente_leitura')::boolean = false, 'plano encerrado: o mestre não fica em somente leitura');
+insert into public.clientes (empresa_id, nome) select v, 'Cliente do mestre (plano encerrado)' from ids where k='A';
+select pg_temp.confere((select count(*) from public.clientes where nome = 'Cliente do mestre (plano encerrado)') = 1, 'plano encerrado: o mestre grava');
+reset role;
+delete from public.clientes where nome = 'Cliente do mestre (plano encerrado)';
+update public.empresas set plano_fim = null where id = (select v from ids where k='A');
+
+-- 46) Painel da plataforma (migração 20261216000043): lista as empresas em cards e exclui projetos, clientes e empresas inteiras. Só o operador.
+reset role;
+select pg_temp.confere(not has_function_privilege('anon', 'public.painel_empresas(text,text,integer,integer)', 'execute')
+  and has_function_privilege('authenticated', 'public.painel_empresas(text,text,integer,integer)', 'execute'), 'painel_empresas: visitante não executa; usuário logado sim');
+select pg_temp.confere(not has_function_privilege('anon', 'public.excluir_empresa_inteira(uuid)', 'execute')
+  and has_function_privilege('authenticated', 'public.excluir_empresa_inteira(uuid)', 'execute'), 'excluir_empresa_inteira: visitante não executa; usuário logado sim');
+-- quem não é operador não lista nem apaga nada (nem o administrador de uma empresa)
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.deve_falhar($q$select public.painel_empresas()$q$, 'Alice listar o painel');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa_inteira(%L)$q$, (select v from ids where k='A')), 'Alice excluir a própria empresa pela função do painel');
+reset role;
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='A')) = 1, 'a empresa A continua existindo');
+-- o operador lê o painel: totais, uma página, plano, uso e responsável
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((public.painel_empresas() ->> 'total_empresas')::int = (select count(*) from public.empresas), 'painel: total de empresas');
+select pg_temp.confere((public.painel_empresas() ->> 'total')::int = (select count(*) from public.empresas), 'painel: sem filtro, total = todas');
+select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) = 1, 'painel: a empresa A está nos cards');
+select pg_temp.confere((select (x ->> 'projetos')::int from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) >= 1, 'painel: conta os projetos da empresa A');
+select pg_temp.confere((select x ->> 'responsavel' from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) = 'alice@a', 'painel: responsável = quem criou a empresa');
+select pg_temp.confere((select x ->> 'plano_nome' from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) is not null, 'painel: traz o nome do plano');
+select pg_temp.confere((public.painel_empresas() -> 'por_plano') is not null and (select sum(value::int) from jsonb_each_text(public.painel_empresas() -> 'por_plano')) = (select count(*) from public.empresas), 'painel: por_plano soma todas as empresas');
+-- busca por nome (sem curinga) e por e-mail do responsável, filtro de plano, paginação
+select pg_temp.confere((public.painel_empresas(busca => 'alice@a') ->> 'total')::int >= 1, 'painel: busca pelo e-mail do responsável');
+select pg_temp.confere((public.painel_empresas(busca => '%') ->> 'total')::int = 0, 'painel: % não vira curinga');
+select pg_temp.confere((public.painel_empresas(busca => 'empresa a') ->> 'total')::int >= 1, 'painel: busca pelo nome sem diferenciar maiúsculas');
+select pg_temp.confere((public.painel_empresas(filtro_plano => 'plano-que-nao-existe') ->> 'total')::int = 0, 'painel: filtro de plano sem resultado');
+select pg_temp.confere(jsonb_array_length(public.painel_empresas(limite => 1) -> 'itens') = 1 and (public.painel_empresas(limite => 1) ->> 'total')::int >= 2, 'painel: limite de 1 card por página');
+select pg_temp.confere(jsonb_array_length(public.painel_empresas(limite => 1, deslocamento => 100000) -> 'itens') = 0, 'painel: página além do fim vem vazia');
+reset role;
+
+-- exclusão: projeto (com revisão emitida) e cliente pelo operador, e a empresa inteira, mesmo com plano encerrado
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids values ('EQ', public.criar_empresa('Empresa Q (a excluir)'));
+reset role;
+update public.empresas set plano = 'ilimitado' where id = (select v from ids where k='EQ');   -- sem o limite de 1 projeto do Grátis
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+with x as (insert into public.clientes (empresa_id, nome) select v, 'Cliente Q' from ids where k='EQ' returning id) insert into ids select 'cliQ', id from x;
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='EQ'), (select v from ids where k='cliQ'), 'Projeto Q1' returning id) insert into ids select 'projQ1', id from x;
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='EQ'), (select v from ids where k='cliQ'), 'Projeto Q2' returning id) insert into ids select 'projQ2', id from x;
+insert into ids values ('pxQ1', public.criar_px((select v from ids where k='projQ1'), 'Mapa Q', 'PX Padrão v1', array['seq','desc','qtd','preco']));
+insert into ids values ('pxQ2', public.criar_px((select v from ids where k='projQ2'), 'Mapa Q2', 'PX Padrão v1', array['seq','desc']));
+insert into public.itens (empresa_id, revisao_id, posicao, seq, descricao, quantidade, preco, pacote, tipo, natureza, moeda)
+  select (select v from ids where k='EQ'), r.id, 1, 1, 'Item Q', 1, 10, 'SERV-CIV-1', 'C', 'N', 'BRL' from public.revisoes r where r.px_id = (select v from ids where k='pxQ1');
+insert into ids values ('revQ', public.emitir_revisao((select v from ids where k='pxQ1'), 10));
+-- excluir um projeto que tem revisão emitida (não é "editar" a revisão: o projeto inteiro sai)
+delete from public.projetos where id = (select v from ids where k='projQ1');
+select pg_temp.confere((select count(*) from public.projetos where id = (select v from ids where k='projQ1')) = 0, 'operador exclui projeto com revisão emitida');
+select pg_temp.confere((select count(*) from public.itens where empresa_id = (select v from ids where k='EQ')) = 0, 'os itens do projeto excluído saíram junto');
+-- excluir o cliente leva os projetos dele
+delete from public.clientes where id = (select v from ids where k='cliQ');
+select pg_temp.confere((select count(*) from public.projetos where empresa_id = (select v from ids where k='EQ')) = 0, 'excluir o cliente leva os projetos dele');
+reset role;
+-- empresa com plano encerrado e equipe: o operador a exclui inteira
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'equipeq@q');
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-0000000000f1', 'admin' from ids where k='EQ';
+update public.empresas set plano_fim = now() - interval '1 day' where id = (select v from ids where k='EQ');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.excluir_empresa_inteira((select v from ids where k='EQ'));
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa_inteira(%L)$q$, (select v from ids where k='EQ')), 'excluir de novo a empresa que já saiu');
+reset role;
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='EQ')) = 0, 'a empresa Q foi excluída');
+select pg_temp.confere((select count(*) from public.membros where empresa_id = (select v from ids where k='EQ')) = 0
+  and (select count(*) from public.pxs where empresa_id = (select v from ids where k='EQ')) = 0
+  and (select count(*) from public.revisoes where empresa_id = (select v from ids where k='EQ')) = 0, 'nada da empresa Q sobrou (equipe, mapas, revisões)');
+select pg_temp.confere((select count(*) from auth.users where email = 'equipeq@q') = 1, 'a conta da pessoa continua existindo (só a empresa sai)');
+-- a empresa A e as outras seguem intactas
+select pg_temp.confere((select count(*) from public.empresas where id in ((select v from ids where k='A'))) = 1, 'outras empresas continuam existindo');

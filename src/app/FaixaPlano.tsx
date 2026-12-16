@@ -4,10 +4,13 @@ import { estadoDoPlano, textoDaFaixa } from '../dominio/planos';
 
 /** Faixa no alto de todas as telas: avisa 30 dias antes do fim do plano e, depois do fim, que a empresa está em somente leitura. */
 export function FaixaPlano() {
-  const { plano } = useSessao();
+  const { plano, operador } = useSessao();
   if (!plano) return null;
   const estado = estadoDoPlano(plano);
-  const texto = textoDaFaixa(estado, plano);
+  // quem opera a plataforma segue editando depois do fim do plano: o aviso fala só do plano, sem prometer "somente leitura" a quem edita
+  const texto = operador && estado.tipo === 'leitura' && !plano.somente_leitura
+    ? 'O plano desta empresa terminou.'
+    : textoDaFaixa(estado, plano);
   if (!texto) return null;
   return (
     <div className={'banner faixa-plano' + (estado.tipo === 'leitura' ? ' encerrado' : '')} role="status">

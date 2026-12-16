@@ -8,7 +8,6 @@ export function Empresas() {
   const { empresas, escolherEmpresa, recarregarEmpresas, sessao, sair } = useSessao();
   const [nome, setNome] = useState('');
   const acao = useAcao();
-
   async function criar() {
     if (!nome.trim()) return;
     let id = '';

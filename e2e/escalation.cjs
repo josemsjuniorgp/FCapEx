@@ -139,6 +139,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   await passo('desfazer e refazer a taxa', async () => {
     await celula('Taxa de escalation').locator('select').selectOption('');
     await celula('Escalation (R$)').getByText('0,00').waitFor();
+    // a tela mostra o valor na hora, mas o passo só entra no histórico depois que o banco confirma: espera o botão apontar para a taxa
+    await p.locator('button[aria-label="Desfazer"][title^="Desfazer: Taxa de escalation"]').waitFor();
     await p.getByRole('button', { name: 'Desfazer' }).click();
     await celula('Escalation (R$)').getByText('237,47').waitFor();
   });

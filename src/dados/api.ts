@@ -83,19 +83,29 @@ export function traduzErro(msg: string): string {
 }
 
 // ------------------------------------------------------------------ empresas e equipe
-export async function minhasEmpresas(): Promise<Empresa[]> {
+/**
+ * As empresas que a pessoa enxerga. O OPERADOR da plataforma (cadastrado só pelo painel do banco) enxerga e
+ * administra TODAS as empresas sem ser membro: aqui entra como administrador com acesso total em cada uma (o banco decide de verdade).
+ * Se o banco ainda não tem a função (migração por aplicar), ninguém é operador e tudo segue como sempre.
+ */
+export async function carregarEmpresas(): Promise<{ empresas: Empresa[]; operador: boolean }> {
+  const operador = await supabase.rpc('eh_operador').then(r => !r.error && r.data === true, () => false);
+  // quem opera a plataforma não carrega lista nenhuma: o painel pagina no servidor e a empresa é aberta uma de cada vez (lerEmpresaDoOperador)
+  if (operador) return { operador, empresas: [] };
   const { data: u } = await supabase.auth.getUser();
   const uid = u.user?.id ?? '';
   const rows = ok(await supabase.from('membros').select('papel, acesso_total, empresas(id, nome)').eq('usuario_id', uid));
   const meus = ok(await supabase.from('membros_projetos').select('empresa_id, projeto_id, papel').eq('usuario_id', uid)) as
     { empresa_id: string; projeto_id: string; papel: Papel }[];
-  return (rows as unknown as { papel: Papel; acesso_total: boolean; empresas: { id: string; nome: string } }[])
+  const empresas = (rows as unknown as { papel: Papel; acesso_total: boolean; empresas: { id: string; nome: string } }[])
     .map(r => ({
       id: r.empresas.id, nome: r.empresas.nome, papel: r.papel, acessoTotal: r.papel === 'admin' || r.acesso_total,
       projetos: Object.fromEntries(meus.filter(m => m.empresa_id === r.empresas.id).map(m => [m.projeto_id, m.papel])) as Record<string, Papel>,
     }))
     .sort((a, b) => a.nome.localeCompare(b.nome));
+  return { empresas, operador: false };
 }
+export const minhasEmpresas = async (): Promise<Empresa[]> => (await carregarEmpresas()).empresas;
 /** Plano atual da empresa e o que já foi usado (para avisar antes de bater no limite). */
 export const lerPlano = async (emp: string) => ok(await supabase.rpc('situacao_plano', { emp })) as SituacaoPlano;
 export const criarEmpresa = async (nome: string) => ok(await supabase.rpc('criar_empresa', { nome })) as string;
@@ -767,4 +777,36 @@ export async function salvarCarteira(emp: string, c: Partial<Carteira>) {
   if (c.taxaUnica !== undefined) o.taxa_unica = c.taxaUnica;
   if (c.decisoes !== undefined) o.decisoes = c.decisoes;
   return ok(await supabase.from('carteiras').upsert(o, { onConflict: 'empresa_id' }));
+}
+
+// ------------------------------------------------------------------ painel da plataforma (só quem opera o sistema; o servidor barra os demais)
+export interface CardEmpresa {
+  id: string; nome: string; plano: string; plano_nome: string; plano_fim: string | null; criado_em: string;
+  projetos: number; clientes: number; membros: number; responsavel: string | null; ultimo_acesso: string | null;
+}
+export interface PainelEmpresas {
+  total_empresas: number; contas: number; por_plano: Record<string, number>;
+  /** quantas empresas atendem à busca e ao filtro (o total das páginas) */
+  total: number; itens: CardEmpresa[];
+}
+export async function painelEmpresas(o: { busca?: string; plano?: string; limite?: number; deslocamento?: number } = {}): Promise<PainelEmpresas> {
+  const r = ok(await supabase.rpc('painel_empresas', {
+    busca: o.busca ?? '', filtro_plano: o.plano ?? '', limite: o.limite ?? 60, deslocamento: o.deslocamento ?? 0,
+  }));
+  return r as PainelEmpresas;
+}
+/** Abre uma empresa como administrador com acesso total (só para quem opera a plataforma). */
+export async function lerEmpresaDoOperador(id: string): Promise<Empresa | null> {
+  const r = await supabase.from('empresas').select('id, nome').eq('id', id).maybeSingle();
+  if (r.error || !r.data) return null;
+  return { id: r.data.id as string, nome: r.data.nome as string, papel: 'admin', acessoTotal: true, projetos: {} };
+}
+/** Exclui a empresa e tudo o que é dela. Os arquivos da biblioteca saem do armazenamento primeiro (SQL não apaga arquivo). Não tem volta. */
+export async function excluirEmpresaInteira(id: string) {
+  const arquivos = await listarArquivos(id);
+  for (let i = 0; i < arquivos.length; i += 100) {
+    const r = await supabase.storage.from('biblioteca').remove(arquivos.slice(i, i + 100).map(a => a.caminho));
+    if (r.error) throw new Error(traduzErro(r.error.message));
+  }
+  ok(await supabase.rpc('excluir_empresa_inteira', { emp: id }));
 }

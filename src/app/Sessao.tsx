@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, tipoLinkInicial } from '../dados/supabase';
-import { carregarTodosParametros, ESCOPO_MODELO, lerPlano, minhasEmpresas, registrarAcesso, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
+import { carregarTodosParametros, ESCOPO_MODELO, carregarEmpresas, lerEmpresaDoOperador, lerPlano, registrarAcesso, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
 import type { SituacaoPlano } from '../dominio/planos';
 import type { Parametros } from '../dominio/tipos';
 import { ehRestrito, papelNoProjeto as papelDe, podeEditarAlgumProjeto, podeEditarNoProjeto, veCarteira as veCarteiraDe, type AcessoMembro, type PapelAcesso } from '../dominio/acesso';
@@ -10,8 +10,11 @@ interface Ctx {
   sessao: Session | null;
   carregando: boolean;
   empresas: Empresa[];
+  /** quem opera a plataforma: enxerga e administra todas as empresas, sem ser membro (nunca aparece na interface) */
+  operador: boolean;
   empresa: Empresa | null;
-  escolherEmpresa: (id: string | null) => void;
+  /** quem opera a plataforma abre uma empresa de cada vez: a função espera a empresa carregar */
+  escolherEmpresa: (id: string | null) => void | Promise<void>;
   recarregarEmpresas: () => Promise<void>;
   /** parâmetros do PADRÃO DA EMPRESA (modelo copiado para cada projeto novo) */
   parametros: Parametros | null;
@@ -54,12 +57,15 @@ export const useSessao = () => {
 
 const CHAVE = 'fcapex:empresa';
 const CHAVE_ACESSO = 'fcapex:acesso-registrado';
+const CHAVE_OPERADOR = 'fcapex:empresa-aberta';   // só na aba (sessionStorage): um novo login sempre começa no painel
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [sessao, setSessao] = useState<Session | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
+  const [operador, setOperador] = useState(false);
   const [empresaId, setEmpresaId] = useState<string | null>(() => localStorage.getItem(CHAVE));
+  const [empresaOp, setEmpresaOp] = useState<Empresa | null>(null);   // empresa aberta por quem opera a plataforma
   const [todos, setTodos] = useState<Record<string, ParametrosEscopo> | null>(null);
   const [definirSenha, setDefinirSenha] = useState<'invite' | 'recovery' | null>(
     tipoLinkInicial === 'invite' || tipoLinkInicial === 'recovery' ? tipoLinkInicial : null);
@@ -80,15 +86,23 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, [sessao?.user.id]);
 
   const recarregarEmpresas = useCallback(async () => {
-    setEmpresas(await minhasEmpresas());
+    const r = await carregarEmpresas();
+    setEmpresas(r.empresas); setOperador(r.operador);
   }, []);
 
   useEffect(() => {
-    if (!sessao) { setEmpresas([]); return; }
+    if (!sessao) { setEmpresas([]); setOperador(false); return; }
     recarregarEmpresas().finally(() => setCarregando(false));
   }, [sessao?.user.id, recarregarEmpresas]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const empresa = empresas.find(e => e.id === empresaId) ?? (empresas.length === 1 ? empresas[0] : null);
+  // quem opera a plataforma sempre começa no painel; só recarregar a página dentro de uma empresa volta para ela
+  useEffect(() => {
+    if (!operador) { setEmpresaOp(null); return; }
+    const guardada = sessionStorage.getItem(CHAVE_OPERADOR);
+    if (guardada) lerEmpresaDoOperador(guardada).then(e => { if (e) setEmpresaOp(e); else sessionStorage.removeItem(CHAVE_OPERADOR); });
+  }, [operador]);
+
+  const empresa = operador ? empresaOp : (empresas.find(e => e.id === empresaId) ?? (empresas.length === 1 ? empresas[0] : null));
 
   const recarregarParametros = useCallback(async () => {
     if (!empresa) { setTodos(null); return; }
@@ -113,16 +127,22 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   const parametrosDe = useCallback((id: string | null | undefined) => (todos ? todos[id ?? ESCOPO_MODELO] ?? null : null), [todos]);
 
-  const escolherEmpresa = (id: string | null) => {
+  const escolherEmpresa = async (id: string | null) => {
+    if (operador) {
+      if (!id) { sessionStorage.removeItem(CHAVE_OPERADOR); setEmpresaOp(null); return; }
+      const e = await lerEmpresaDoOperador(id);
+      if (e) { sessionStorage.setItem(CHAVE_OPERADOR, id); setEmpresaOp(e); }
+      return;
+    }
     if (id) localStorage.setItem(CHAVE, id); else localStorage.removeItem(CHAVE);
     setEmpresaId(id);
   };
 
-  const sair = async () => { sessionStorage.removeItem(CHAVE_ACESSO); await supabase.auth.signOut(); escolherEmpresa(null); };
+  const sair = async () => { sessionStorage.removeItem(CHAVE_ACESSO); sessionStorage.removeItem(CHAVE_OPERADOR); await supabase.auth.signOut(); setEmpresaOp(null); localStorage.removeItem(CHAVE); setEmpresaId(null); };
 
   return (
     <C.Provider value={{
-      sessao, carregando, empresas, empresa, escolherEmpresa, recarregarEmpresas,
+      sessao, carregando, empresas, operador, empresa, escolherEmpresa, recarregarEmpresas,
       parametros: todos?.[ESCOPO_MODELO]?.p ?? null, moedas: todos?.[ESCOPO_MODELO]?.moedas ?? [],
       parametrosDe,
       recarregarParametros,
