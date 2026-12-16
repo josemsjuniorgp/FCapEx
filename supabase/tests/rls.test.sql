@@ -1348,14 +1348,19 @@ update public.empresas set plano_fim = null where id = (select v from ids where 
 
 -- 46) Painel da plataforma (migração 20261216000043): lista as empresas em cards e exclui projetos, clientes e empresas inteiras. Só o operador.
 reset role;
-select pg_temp.confere(not has_function_privilege('anon', 'public.painel_empresas(text,text,integer,integer)', 'execute')
-  and has_function_privilege('authenticated', 'public.painel_empresas(text,text,integer,integer)', 'execute'), 'painel_empresas: visitante não executa; usuário logado sim');
-select pg_temp.confere(not has_function_privilege('anon', 'public.excluir_empresa_inteira(uuid)', 'execute')
-  and has_function_privilege('authenticated', 'public.excluir_empresa_inteira(uuid)', 'execute'), 'excluir_empresa_inteira: visitante não executa; usuário logado sim');
+select pg_temp.confere(not has_function_privilege('anon', 'public.painel_empresas(text,text,text,integer,integer)', 'execute')
+  and has_function_privilege('authenticated', 'public.painel_empresas(text,text,text,integer,integer)', 'execute'), 'painel_empresas: visitante não executa; usuário logado sim');
+select pg_temp.confere(not has_function_privilege('anon', 'public.excluir_empresa(uuid,boolean)', 'execute')
+  and has_function_privilege('authenticated', 'public.excluir_empresa(uuid,boolean)', 'execute'), 'excluir_empresa: visitante não executa; usuário logado sim');
+select pg_temp.confere(not has_function_privilege('anon', 'public.restaurar_empresa(uuid)', 'execute')
+  and has_function_privilege('authenticated', 'public.restaurar_empresa(uuid)', 'execute'), 'restaurar_empresa: visitante não executa; usuário logado sim');
+select pg_temp.confere(to_regprocedure('public.excluir_empresa_inteira(uuid)') is null, 'a função antiga que apagava qualquer empresa não existe mais');
 -- quem não é operador não lista nem apaga nada (nem o administrador de uma empresa)
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 select pg_temp.deve_falhar($q$select public.painel_empresas()$q$, 'Alice listar o painel');
-select pg_temp.deve_falhar(format($q$select public.excluir_empresa_inteira(%L)$q$, (select v from ids where k='A')), 'Alice excluir a própria empresa pela função do painel');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa(%L)$q$, (select v from ids where k='A')), 'Alice excluir a própria empresa pela função do painel');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa(%L, true)$q$, (select v from ids where k='A')), 'Alice apagar de vez a própria empresa pela função do painel');
+select pg_temp.deve_falhar(format($q$select public.restaurar_empresa(%L)$q$, (select v from ids where k='A')), 'Alice restaurar empresa');
 reset role;
 select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='A')) = 1, 'a empresa A continua existindo');
 -- o operador lê o painel: totais, uma página, plano, uso e responsável
@@ -1398,18 +1403,65 @@ select pg_temp.confere((select count(*) from public.itens where empresa_id = (se
 delete from public.clientes where id = (select v from ids where k='cliQ');
 select pg_temp.confere((select count(*) from public.projetos where empresa_id = (select v from ids where k='EQ')) = 0, 'excluir o cliente leva os projetos dele');
 reset role;
--- empresa com plano encerrado e equipe: o operador a exclui inteira
+
+-- 47) Empresas excluídas (migração 20261216000044): excluir empresa com plano contratado NÃO apaga; vai para "Excluídas", a equipe perde o acesso
+-- e o operador restaura. Só o plano Grátis pode ser apagado de vez.
+-- EQ (plano ilimitado) tem uma pessoa na equipe (f1) e um cliente.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'equipeq@q');
 insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-0000000000f1', 'admin' from ids where k='EQ';
 update public.empresas set plano_fim = now() - interval '1 day' where id = (select v from ids where k='EQ');
+insert into public.clientes (empresa_id, nome) select v, 'Cliente Q2' from ids where k='EQ';
+select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.confere(public.eh_membro((select v from ids where k='EQ')) and (select count(*) from public.empresas where id = (select v from ids where k='EQ')) = 1
+  and (select count(*) from public.clientes where empresa_id = (select v from ids where k='EQ')) = 1, 'antes: a equipe vê a empresa Q e o cliente');
+-- a empresa com plano contratado nunca é apagada de vez por aqui
 select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
-select public.excluir_empresa_inteira((select v from ids where k='EQ'));
-select pg_temp.deve_falhar(format($q$select public.excluir_empresa_inteira(%L)$q$, (select v from ids where k='EQ')), 'excluir de novo a empresa que já saiu');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa(%L, true)$q$, (select v from ids where k='EQ')), 'apagar de vez uma empresa com plano contratado');
+select pg_temp.confere(public.excluir_empresa((select v from ids where k='EQ')) = 'excluida', 'excluir empresa com plano contratado: vai para Excluídas');
 reset role;
-select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='EQ')) = 0, 'a empresa Q foi excluída');
-select pg_temp.confere((select count(*) from public.membros where empresa_id = (select v from ids where k='EQ')) = 0
-  and (select count(*) from public.pxs where empresa_id = (select v from ids where k='EQ')) = 0
-  and (select count(*) from public.revisoes where empresa_id = (select v from ids where k='EQ')) = 0, 'nada da empresa Q sobrou (equipe, mapas, revisões)');
-select pg_temp.confere((select count(*) from auth.users where email = 'equipeq@q') = 1, 'a conta da pessoa continua existindo (só a empresa sai)');
--- a empresa A e as outras seguem intactas
+select pg_temp.confere((select excluida_em is not null from public.empresas where id = (select v from ids where k='EQ')), 'a empresa Q continua existindo, marcada como excluída');
+select pg_temp.confere((select count(*) from public.clientes where empresa_id = (select v from ids where k='EQ')) = 1
+  and (select count(*) from public.membros where empresa_id = (select v from ids where k='EQ')) >= 1, 'nada foi apagado: cliente e equipe seguem no banco');
+-- a equipe perde o acesso, inclusive de leitura
+select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.confere(not public.eh_membro((select v from ids where k='EQ')) and not public.eh_admin((select v from ids where k='EQ')), 'excluída: a equipe não é mais membro nem administradora');
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='EQ')) = 0, 'excluída: a equipe não vê a empresa');
+select pg_temp.confere((select count(*) from public.clientes where empresa_id = (select v from ids where k='EQ')) = 0, 'excluída: a equipe não vê os clientes');
+select pg_temp.confere((select count(*) from public.membros where empresa_id = (select v from ids where k='EQ')) = 0, 'excluída: a equipe não vê a lista de pessoas');
+select pg_temp.deve_falhar(format($q$insert into public.clientes (empresa_id, nome) values (%L, 'não pode')$q$, (select v from ids where k='EQ')), 'excluída: a equipe gravar');
+select pg_temp.deve_falhar(format($q$select public.excluir_empresa(%L)$q$, (select v from ids where k='EQ')), 'excluída: a equipe excluir ou apagar a empresa');
+select pg_temp.deve_falhar(format($q$select public.restaurar_empresa(%L)$q$, (select v from ids where k='EQ')), 'excluída: a equipe restaurar a empresa');
+-- o operador continua vendo tudo e o painel separa as seções
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((select count(*) from public.clientes where empresa_id = (select v from ids where k='EQ')) = 1 and public.eh_membro((select v from ids where k='EQ')), 'excluída: o operador continua vendo a empresa');
+select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='EQ')) = 0, 'painel: excluída fora de Ativas');
+select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas(situacao => 'excluidas') -> 'itens') x where x ->> 'id' = (select v::text from ids where k='EQ') and x ->> 'excluida_em' is not null) = 1, 'painel: excluída aparece em Excluídas, com a data');
+select pg_temp.confere((public.painel_empresas() ->> 'total_excluidas')::int = 1, 'painel: conta as excluídas');
+select pg_temp.confere((public.painel_empresas() ->> 'total_empresas')::int = (select count(*) from public.empresas where excluida_em is null), 'painel: total de ativas não conta as excluídas');
+select pg_temp.confere((public.painel_empresas(situacao => 'excluidas') ->> 'total')::int = 1 and (public.painel_empresas(situacao => 'excluidas', busca => 'equipeq@q') ->> 'total')::int = 1, 'painel: Excluídas lista e busca pelo e-mail da equipe');
+select pg_temp.confere((select (x ->> 'clientes')::int from jsonb_array_elements(public.painel_empresas(situacao => 'excluidas') -> 'itens') x limit 1) = 1, 'painel: a empresa excluída mantém a contagem de clientes');
+-- as rotinas automáticas ignoram empresa excluída (aviso por e-mail e exclusão por vencimento)
+reset role;
+update public.empresas set plano = 'individual', plano_fim = now() + interval '5 days' where id = (select v from ids where k='EQ');
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='EQ')) = 0, 'excluída: sem e-mail de aviso do fim do plano');
+update public.empresas set excluida_em = null where id = (select v from ids where k='EQ');
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='EQ')) >= 1, 'sem estar excluída, o aviso do fim do plano sai (prova de que o teste anterior vale)');
+update public.empresas set plano = 'ilimitado', plano_fim = now() - interval '1 day', excluida_em = now() where id = (select v from ids where k='EQ');
+-- restaurar devolve o acesso à equipe
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.restaurar_empresa((select v from ids where k='EQ'));
+reset role;
+select pg_temp.confere((select excluida_em is null from public.empresas where id = (select v from ids where k='EQ')), 'restaurada: sai da seção Excluídas');
+select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.confere(public.eh_membro((select v from ids where k='EQ')) and (select count(*) from public.clientes where empresa_id = (select v from ids where k='EQ')) = 1, 'restaurada: a equipe volta a ver a empresa e os dados');
+-- plano Grátis pode ser apagado de vez
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids values ('EG', public.criar_empresa('Empresa G (grátis)'));
+select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='EG')) = 'gratis', 'empresa nova nasce no plano Grátis');
+select pg_temp.confere(public.excluir_empresa((select v from ids where k='EG'), true) = 'apagada', 'plano Grátis: apagada de vez');
+reset role;
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='EG')) = 0, 'a empresa Grátis saiu do banco');
+select pg_temp.confere((select count(*) from auth.users where email = 'equipeq@q') = 1, 'a conta da pessoa continua existindo');
+-- limpeza da empresa Q (feita pelo dono do banco; o painel nunca apaga empresa paga)
+delete from public.empresas where id = (select v from ids where k='EQ');
 select pg_temp.confere((select count(*) from public.empresas where id in ((select v from ids where k='A'))) = 1, 'outras empresas continuam existindo');

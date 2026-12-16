@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { Confirmar, dataHora, plural, useAcao, Vazio } from '../app/ui';
 import {
-  excluirCliente, excluirEmpresaInteira, excluirProjeto, listarClientes, listarProjetos, painelEmpresas,
+  apagarEmpresaGratis, excluirCliente, excluirEmpresa, excluirProjeto, listarClientes, listarProjetos, painelEmpresas, restaurarEmpresa,
   type CardEmpresa, type Cliente, type PainelEmpresas, type Projeto,
 } from '../dados/api';
 
@@ -12,6 +12,7 @@ const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 
 /** Situação do plano para o selo do card. */
 function situacao(c: CardEmpresa): { texto: string; cls: string } {
+  if (c.excluida_em) return { texto: `Excluída em ${dia(c.excluida_em)}`, cls: 'p-err' };
   if (!c.plano_fim) return { texto: 'Ativo', cls: 'p-ok' };
   const fim = new Date(c.plano_fim);
   return fim.getTime() <= Date.now() ? { texto: `Encerrado em ${dia(c.plano_fim)}`, cls: 'p-err' } : { texto: `Ativo até ${dia(c.plano_fim)}`, cls: 'p-ok' };
@@ -28,6 +29,7 @@ export function Painel() {
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [plano, setPlano] = useState('');
+  const [aba, setAba] = useState<'ativas' | 'excluidas'>('ativas');
   const [aberta, setAberta] = useState<string | null>(null);        // card com "Clientes e projetos" aberto
   const [excluindo, setExcluindo] = useState<string | null>(null);  // card com a confirmação de exclusão da empresa aberta
   const [digitado, setDigitado] = useState('');
@@ -39,21 +41,29 @@ export function Painel() {
   const carregar = useCallback(async (de: number) => {
     const minha = ++seq.current;
     try {
-      const r = await painelEmpresas({ busca: buscaAplicada, plano, limite: POR_PAGINA, deslocamento: de });
+      const r = await painelEmpresas({ busca: buscaAplicada, plano, situacao: aba, limite: POR_PAGINA, deslocamento: de });
       if (minha !== seq.current) return;           // chegou resposta de uma busca antiga
       setErro(''); setDados(r);
       setCards(c => (de === 0 ? r.itens : [...c, ...r.itens]));
     } catch (e) { if (minha === seq.current) setErro(e instanceof Error ? e.message : String(e)); }
-  }, [buscaAplicada, plano]);
+  }, [buscaAplicada, plano, aba]);
   useEffect(() => { setAberta(null); setExcluindo(null); carregar(0); }, [carregar]);
 
   async function abrir(empresaId: string, destino = '/') { ir(destino); await escolherEmpresa(empresaId); }
 
-  async function excluirEmpresa(c: CardEmpresa) {
-    if (digitado.trim() !== c.nome.trim()) return;
-    if (await acao(() => excluirEmpresaInteira(c.id), `Empresa "${c.nome}" excluída.`)) {
-      setExcluindo(null); setDigitado(''); setAberta(null); await carregar(0);
-    }
+  function trocarAba(a: 'ativas' | 'excluidas') { if (a === aba) return; setAba(a); setPlano(''); setCards([]); setDados(null); }
+
+  /** Plano Grátis: apaga de vez (pede o nome). Plano contratado: vai para Excluídas, sem apagar nada. */
+  async function excluir(c: CardEmpresa) {
+    const gratis = c.plano === 'gratis';
+    if (gratis && digitado.trim() !== c.nome.trim()) return;
+    const feito = gratis
+      ? await acao(() => apagarEmpresaGratis(c.id), `Empresa "${c.nome}" apagada.`)
+      : await acao(() => excluirEmpresa(c.id), `Empresa "${c.nome}" movida para Excluídas.`);
+    if (feito) { setExcluindo(null); setDigitado(''); setAberta(null); await carregar(0); }
+  }
+  async function restaurar(c: CardEmpresa) {
+    if (await acao(() => restaurarEmpresa(c.id), `Empresa "${c.nome}" restaurada.`)) { setAberta(null); await carregar(0); }
   }
 
   const planos = Object.entries(dados?.por_plano ?? {});
@@ -68,13 +78,22 @@ export function Painel() {
         <button className="btn small" onClick={sair}>Sair</button>
       </div>
       <h1 style={{ margin: '8px 0 4px' }}>Painel de empresas</h1>
-      <p className="note" style={{ marginBottom: 14 }}>Empresas que contrataram algum plano. Abra qualquer uma para ver e editar tudo, ou exclua projetos, clientes e a empresa inteira.</p>
+      <p className="note" style={{ marginBottom: 14 }}>Empresas que contrataram algum plano. Abra qualquer uma para ver e editar tudo, ou exclua projetos, clientes e a empresa. Empresa com plano contratado não é apagada: vai para a aba Excluídas e pode ser restaurada.</p>
 
       {erro && <p className="note" role="alert" style={{ color: 'var(--err)' }}>{erro}</p>}
 
+      <div className="row" role="tablist" aria-label="Situação das empresas" style={{ marginBottom: 12, gap: 8 }}>
+        <button role="tab" aria-selected={aba === 'ativas'} className={`btn small${aba === 'ativas' ? ' primary' : ''}`} onClick={() => trocarAba('ativas')}>
+          Ativas{dados ? ` (${dados.total_empresas})` : ''}
+        </button>
+        <button role="tab" aria-selected={aba === 'excluidas'} className={`btn small${aba === 'excluidas' ? ' primary' : ''}`} onClick={() => trocarAba('excluidas')}>
+          Excluídas{dados ? ` (${dados.total_excluidas})` : ''}
+        </button>
+      </div>
+
       {dados && (
         <div className="kpis" style={{ borderRadius: 10, border: '1px solid var(--line)', marginBottom: 14 }}>
-          <div className="kpi"><small>Empresas</small><b>{dados.total_empresas}</b></div>
+          <div className="kpi"><small>{aba === 'ativas' ? 'Empresas' : 'Empresas excluídas'}</small><b>{aba === 'ativas' ? dados.total_empresas : dados.total_excluidas}</b></div>
           <div className="kpi"><small>Contas de usuário</small><b>{dados.contas}</b></div>
           {planos.map(([p, n]) => (
             <button key={p} className="pill p-info" aria-pressed={plano === p} style={{ opacity: plano && plano !== p ? 0.55 : 1 }}
@@ -92,7 +111,7 @@ export function Painel() {
         {dados && <span className="note">{plural(dados.total, 'empresa', 'empresas')}{buscaAplicada || plano ? ' com este filtro' : ''}</span>}
       </div>
 
-      {dados && !cards.length && <Vazio>{buscaAplicada || plano ? 'Nenhuma empresa com esse filtro.' : 'Ainda não há empresas cadastradas.'}</Vazio>}
+      {dados && !cards.length && <Vazio>{buscaAplicada || plano ? 'Nenhuma empresa com esse filtro.' : aba === 'excluidas' ? 'Nenhuma empresa excluída.' : 'Ainda não há empresas cadastradas.'}</Vazio>}
 
       <div className="cards" aria-label="Empresas" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))' }}>
         {cards.map(c => {
@@ -112,14 +131,29 @@ export function Painel() {
               </div>
               <div className="note">Criada em {dia(c.criado_em)} · {c.ultimo_acesso ? `último acesso da equipe ${dataHora(c.ultimo_acesso)}` : 'a equipe ainda não acessou'}</div>
               {excluindo === c.id ? (
-                <div className="confirm" role="alert">
-                  <span>Excluir a empresa <b>{c.nome}</b> com {plural(c.projetos, 'projeto', 'projetos')}, {plural(c.clientes, 'cliente', 'clientes')}, os arquivos da biblioteca e o acesso de {plural(c.membros, 'pessoa', 'pessoas')}? <b>Não há como desfazer.</b> As contas das pessoas continuam existindo.</span>
-                  <input className="in" aria-label="Digite o nome da empresa para confirmar" placeholder="Digite o nome exato da empresa" autoFocus value={digitado}
-                    onChange={e => setDigitado(e.target.value)} onKeyDown={e => e.key === 'Enter' && excluirEmpresa(c)} />
-                  <div className="row">
-                    <button className="btn small dz" disabled={digitado.trim() !== c.nome.trim()} onClick={() => excluirEmpresa(c)}>Excluir empresa</button>
-                    <button className="btn small" onClick={() => { setExcluindo(null); setDigitado(''); }}>Cancelar</button>
+                c.plano === 'gratis' ? (
+                  <div className="confirm" role="alert">
+                    <span>Apagar a empresa <b>{c.nome}</b> (plano Grátis) com {plural(c.projetos, 'projeto', 'projetos')}, {plural(c.clientes, 'cliente', 'clientes')}, os arquivos da biblioteca e o acesso de {plural(c.membros, 'pessoa', 'pessoas')}? <b>Não há como desfazer.</b> As contas das pessoas continuam existindo.</span>
+                    <input className="in" aria-label="Digite o nome da empresa para confirmar" placeholder="Digite o nome exato da empresa" autoFocus value={digitado}
+                      onChange={e => setDigitado(e.target.value)} onKeyDown={e => e.key === 'Enter' && excluir(c)} />
+                    <div className="row">
+                      <button className="btn small dz" disabled={digitado.trim() !== c.nome.trim()} onClick={() => excluir(c)}>Apagar de vez</button>
+                      <button className="btn small" onClick={() => { setExcluindo(null); setDigitado(''); }}>Cancelar</button>
+                    </div>
                   </div>
+                ) : (
+                  <Confirmar msg={<>Excluir a empresa <b>{c.nome}</b>? Ela vai para a aba Excluídas: <b>nada é apagado</b> (projetos, clientes, arquivos e a lista de pessoas ficam guardados) e dá para restaurar depois. Enquanto estiver excluída, {plural(c.membros, 'pessoa', 'pessoas')} da equipe não consegue{c.membros === 1 ? '' : 'm'} entrar nela.</>}
+                    sim="Excluir empresa" onNao={() => setExcluindo(null)} onSim={() => excluir(c)} />
+                )
+              ) : c.excluida_em ? (
+                <div className="row">
+                  <button className="btn small primary" onClick={() => restaurar(c)}>Restaurar empresa</button>
+                  {c.plano === 'gratis' && <button className="btn small danger" onClick={() => { setExcluindo(c.id); setDigitado(''); }}>Apagar de vez</button>}
+                  <span className="spacer" style={{ flex: 1 }} />
+                  <button className="btn small" aria-expanded={aberta === c.id} onClick={() => setAberta(aberta === c.id ? null : c.id)}>
+                    {aberta === c.id ? 'Fechar clientes e projetos' : 'Clientes e projetos'}
+                  </button>
+                  <button className="btn small" onClick={() => abrir(c.id)}>Abrir empresa</button>
                 </div>
               ) : (
                 <div className="row">
@@ -131,7 +165,7 @@ export function Painel() {
                   <button className="btn small primary" onClick={() => abrir(c.id)}>Abrir empresa</button>
                 </div>
               )}
-              {aberta === c.id && <ClientesEProjetos card={c} abrir={abrir} aoMudar={() => carregar(0)} />}
+              {aberta === c.id && <ClientesEProjetos card={c} guardada={!!c.excluida_em} abrir={abrir} aoMudar={() => carregar(0)} />}
             </article>
           );
         })}
@@ -146,8 +180,8 @@ export function Painel() {
   );
 }
 
-/** Dentro do card: os clientes da empresa com os projetos de cada um, para abrir ou excluir direto do painel. */
-function ClientesEProjetos({ card, abrir, aoMudar }: { card: CardEmpresa; abrir: (empresa: string, destino?: string) => Promise<void>; aoMudar: () => void }) {
+/** Dentro do card: os clientes da empresa com os projetos de cada um, para abrir ou excluir direto do painel (empresa na seção Excluídas: só para ver e abrir). */
+function ClientesEProjetos({ card, guardada, abrir, aoMudar }: { card: CardEmpresa; guardada: boolean; abrir: (empresa: string, destino?: string) => Promise<void>; aoMudar: () => void }) {
   const acao = useAcao();
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
@@ -174,7 +208,7 @@ function ClientesEProjetos({ card, abrir, aoMudar }: { card: CardEmpresa; abrir:
             <div className="row">
               <strong style={{ flex: 1 }}>{c.nome}</strong>
               <span className="note">{plural(ps.length, 'projeto', 'projetos')}</span>
-              {perguntar !== 'c:' + c.id && <button className="btn small danger" onClick={() => setPerguntar('c:' + c.id)}>Excluir cliente</button>}
+              {!guardada && perguntar !== 'c:' + c.id && <button className="btn small danger" onClick={() => setPerguntar('c:' + c.id)}>Excluir cliente</button>}
             </div>
             {perguntar === 'c:' + c.id && (
               <Confirmar msg={<>Excluir o cliente <b>{c.nome}</b> com {plural(ps.length, 'projeto', 'projetos')} e todos os Mapas, estudos e cronogramas deles? Não há como desfazer.</>}
@@ -185,7 +219,7 @@ function ClientesEProjetos({ card, abrir, aoMudar }: { card: CardEmpresa; abrir:
                 <div className="row">
                   <span style={{ flex: 1, minWidth: 0 }}>{p.nome} <span className="note">{p.fase || 'fase não informada'}</span></span>
                   {perguntar !== 'p:' + p.id && <>
-                    <button className="btn small danger" onClick={() => setPerguntar('p:' + p.id)}>Excluir projeto</button>
+                    {!guardada && <button className="btn small danger" onClick={() => setPerguntar('p:' + p.id)}>Excluir projeto</button>}
                     <button className="btn small" onClick={() => abrir(card.id, `/projeto/${p.id}`)}>Abrir projeto</button>
                   </>}
                 </div>

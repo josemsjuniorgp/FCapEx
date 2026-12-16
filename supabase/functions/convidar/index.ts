@@ -47,7 +47,10 @@ Deno.serve(async req => {
   if (!/^[0-9a-f-]{36}$/i.test(empresa)) return resposta(400, { erro: 'Empresa inválida.' });
 
   const meu = await api(`/rest/v1/membros?select=papel&empresa_id=eq.${empresa}&usuario_id=eq.${meuId}`);
-  const ehAdminDaEmpresa = !!(meu.corpo as { papel: string }[] | null)?.some?.(m => m.papel === 'admin');
+  // empresa excluída (migração 44): a equipe perdeu o acesso, então o administrador dela também não convida; sem a coluna, nenhuma é excluída
+  const sit = await api(`/rest/v1/empresas?select=excluida_em&id=eq.${empresa}`);
+  const excluida = Array.isArray(sit.corpo) && !!(sit.corpo as { excluida_em: string | null }[])[0]?.excluida_em;
+  const ehAdminDaEmpresa = !excluida && !!(meu.corpo as { papel: string }[] | null)?.some?.(m => m.papel === 'admin');
   // usuário mestre (desenvolvedor da plataforma) administra qualquer empresa; sem a tabela (migração por aplicar) ninguém é mestre
   const mestre = await api(`/rest/v1/administradores_plataforma?select=usuario_id&usuario_id=eq.${meuId}`);
   const ehMestre = Array.isArray(mestre.corpo) && mestre.corpo.length > 0;

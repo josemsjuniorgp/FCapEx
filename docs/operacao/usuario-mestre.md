@@ -50,8 +50,10 @@ Ao entrar, quem está em `administradores_plataforma` **não vai para a tela de 
 - **Card:** nome, plano, situação (Ativo, Ativo até a data ou Encerrado em), responsável (quem criou a empresa), quantidade de projetos, clientes e pessoas, data de criação e último acesso da equipe.
 - **Abrir empresa:** entra na empresa com acesso total (como Administrador). O botão "Painel de empresas", no canto da barra lateral, volta ao painel. Recarregar a página dentro de uma empresa volta para ela; um novo login sempre começa no painel.
 - **Clientes e projetos:** abre, dentro do card, a lista de clientes e projetos da empresa, com "Abrir projeto" (vai direto ao projeto) e "Excluir projeto" / "Excluir cliente" (com confirmação; excluir o cliente leva os projetos dele).
-- **Excluir empresa:** apaga a empresa inteira (projetos, Mapas, revisões, estudos, equipe, biblioteca e os arquivos dela no armazenamento). Só habilita o botão depois de digitar o nome exato da empresa. **Não há como desfazer e o plano Free do Supabase não tem backup**: antes de excluir a empresa de um cliente de verdade, faça o backup. As contas das pessoas continuam existindo (a exclusão é só da empresa). Se o armazenamento falhar no meio, a empresa não é apagada e dá para tentar de novo.
-- O painel usa as funções `painel_empresas` e `excluir_empresa_inteira` (migração 43), que respondem "Sem permissão" a qualquer pessoa fora de `administradores_plataforma`. A interface é só a vitrine: a barreira está no servidor.
+- **Excluir empresa (plano contratado): NÃO apaga.** O card vai para a aba **Excluídas** (com a data) e tudo fica guardado: projetos, Mapas, revisões, estudos, clientes, biblioteca (inclusive os arquivos no armazenamento) e a lista de pessoas. Enquanto estiver excluída, **a equipe da empresa perde o acesso** (para ela é como se tivesse sido excluída; as contas continuam existindo) e só o painel enxerga os dados. **Restaurar empresa** devolve tudo como estava. Na aba Excluídas dá para abrir a empresa e ver clientes e projetos, mas o painel não oferece apagar clientes e projetos de uma empresa excluída. Empresa excluída também fica fora dos e-mails de aviso (fim do plano, inatividade) e da exclusão automática por vencimento.
+- **Excluir empresa (plano Grátis): apaga de vez.** Só habilita o botão "Apagar de vez" depois de digitar o nome exato da empresa. **Não há como desfazer e o plano Free do Supabase não tem backup.** Apaga projetos, Mapas, revisões, estudos, equipe, biblioteca e os arquivos dela no armazenamento; as contas das pessoas continuam existindo. Se o armazenamento falhar no meio, a empresa não é apagada e dá para tentar de novo. O servidor recusa apagar de vez empresa de plano contratado (mesmo por chamada direta).
+- Excluir **projeto** ou **cliente** (dentro de empresa ativa) continua sendo definitivo, com confirmação.
+- O painel usa as funções `painel_empresas`, `excluir_empresa(emp, definitivo)` e `restaurar_empresa` (migrações 43 e 44; a antiga `excluir_empresa_inteira` foi removida na 44), que respondem "Sem permissão" a qualquer pessoa fora de `administradores_plataforma`. A interface é só a vitrine: a barreira está no servidor.
 
 ## O que o mestre pode e o que não pode
 
@@ -60,7 +62,10 @@ Ao entrar, quem está em `administradores_plataforma` **não vai para a tela de 
 | Ver todas as empresas, projetos, relatórios e a Carteira | Sim |
 | Criar, editar e excluir dados de qualquer empresa | Sim |
 | Gerenciar a equipe (convidar, trocar papel, remover) e os padrões de qualquer empresa | Sim |
-| Excluir projetos, clientes e **empresas inteiras** (pelo painel) | Sim |
+| Excluir projetos e clientes (pelo painel) | Sim |
+| Mover empresa paga para Excluídas e restaurar (pelo painel) | Sim |
+| Apagar de vez uma empresa do plano Grátis (pelo painel) | Sim |
+| Apagar de vez uma empresa de plano contratado | **Não** (o servidor recusa; ela só vai para Excluídas) |
 | Continuar editando depois do **fim do plano** da empresa | Sim (a empresa fica em somente leitura só para a equipe) |
 | Editar uma **revisão já emitida** | **Não**: revisão emitida é imutável para todo mundo |
 | Passar dos **limites do plano** (projetos, linhas por Mapa, pessoas) | **Não**: o limite é regra do produto, não de acesso |

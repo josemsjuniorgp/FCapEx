@@ -1,6 +1,6 @@
 // Painel da plataforma (a tela inicial de quem opera o sistema, o desenvolvedor; "usuário mestre" só nos documentos internos).
 // Sem ser membro de nenhuma empresa, quem opera: cai no painel ao entrar, vê as empresas em cards, abre qualquer empresa e projeto,
-// edita mesmo depois do fim do plano e exclui projetos, clientes e a empresa inteira. O cadastro é feito por SQL (painel do Supabase).
+// edita mesmo depois do fim do plano e exclui projetos e clientes, move empresas pagas para Excluídas (e restaura) e só apaga de vez as do plano Grátis. O cadastro é feito por SQL (painel do Supabase).
 // REGRA DO PRODUTO: nada na interface nem nas requisições do navegador pode revelar que esse perfil existe (a palavra "mestre" não aparece).
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
@@ -179,21 +179,79 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
     await p.screenshot({ path: `${S}/shots/painel-5-exclusoes.png` });
   });
 
-  await passo('exclui a empresa inteira: só com o nome digitado; leva os arquivos da biblioteca; as contas ficam', async () => {
+  const abaExcluidas = async () => {
+    await p.getByRole('tab', { name: /^Excluídas/ }).click();
+    await p.getByRole('searchbox', { name: 'Buscar empresa' }).fill(empresa);
+    await p.getByText('1 empresa com este filtro').waitFor();
+    await card().waitFor();
+  };
+
+  await passo('empresa com plano contratado: "Excluir empresa" não apaga, só a move para a aba Excluídas (nada some do banco)', async () => {
     await card().getByRole('button', { name: 'Excluir empresa' }).click();
-    const botao = card().locator('.confirm').getByRole('button', { name: 'Excluir empresa' });
+    await card().locator('.confirm').getByText(/nada é apagado/).waitFor();
+    await card().locator('.confirm').getByRole('button', { name: 'Cancelar' }).click();       // cancelar não muda nada
+    if (psql(`select excluida_em is null from public.empresas where id = '${idEmpresa}'`) !== 't') throw new Error('cancelar não deveria excluir');
+    await card().getByRole('button', { name: 'Excluir empresa' }).click();
+    await p.screenshot({ path: `${S}/shots/painel-6-excluir-empresa.png` });
+    await card().locator('.confirm').getByRole('button', { name: 'Excluir empresa' }).click();
+    await p.getByText(`Empresa "${empresa}" movida para Excluídas.`).waitFor();
+    if (await p.locator('article[data-empresa]', { hasText: empresa }).count()) throw new Error('o card continua em Ativas');
+    if (psql(`select count(*) from public.empresas where id = '${idEmpresa}' and excluida_em is not null`) !== '1') throw new Error('a empresa não ficou marcada como excluída');
+    if (arquivos() !== '1') throw new Error('o arquivo da biblioteca não deveria sair');
+    if (psql(`select count(*) from public.clientes where empresa_id = '${idEmpresa}'`) !== '2') throw new Error('os clientes não deveriam sair');
+    await conferirSemMestre('depois de mover para Excluídas');
+  });
+
+  await passo('na aba Excluídas o card mostra a data, "Restaurar empresa", e não deixa apagar clientes por dentro', async () => {
+    await abaExcluidas();
+    await card().getByText(/Excluída em/).waitFor();
+    await card().getByRole('button', { name: 'Restaurar empresa' }).waitFor();
+    if (await card().getByRole('button', { name: 'Apagar de vez' }).count()) throw new Error('empresa de plano contratado não pode ser apagada de vez');
+    await card().getByRole('button', { name: 'Clientes e projetos' }).click();
+    await card().locator('[data-cliente]').first().waitFor();
+    if (await card().getByRole('button', { name: /^Excluir (cliente|projeto)$/ }).count()) throw new Error('empresa excluída não deveria permitir apagar clientes e projetos');
+    await p.screenshot({ path: `${S}/shots/painel-7-excluidas.png` });
+  });
+
+  await passo('enquanto está excluída, a dona perde o acesso: volta ao cadastro de empresa e a conta continua existindo', async () => {
+    await sair();
+    await entrar(dono);
+    await p.getByPlaceholder('Nome da empresa').waitFor();
+    if (psql(`select count(*) from auth.users where email = '${dono}'`) !== '1') throw new Error('a conta da dona não deveria sair');
+    await sair();
+  });
+
+  await passo('restaurar traz a empresa de volta às Ativas e a dona volta a entrar nela', async () => {
+    await entrar(operadora);
+    await p.getByRole('heading', { name: 'Painel de empresas' }).waitFor();
+    await abaExcluidas();
+    await card().getByRole('button', { name: 'Restaurar empresa' }).click();
+    await p.getByText(`Empresa "${empresa}" restaurada.`).waitFor();
+    if (psql(`select excluida_em is null from public.empresas where id = '${idEmpresa}'`) !== 't') throw new Error('a empresa continua marcada como excluída');
+    await sair();
+    await entrar(dono);
+    await p.locator('.faixa-plano.encerrado').waitFor();
+    await sair();
+  });
+
+  await passo('plano Grátis: aí sim apaga de vez — só com o nome digitado; leva os arquivos da biblioteca; as contas ficam', async () => {
+    psql(`update public.empresas set plano = 'gratis' where id = '${idEmpresa}'`);
+    await entrar(operadora);
+    await acharCard();
+    await card().getByRole('button', { name: 'Excluir empresa' }).click();
+    const botao = card().locator('.confirm').getByRole('button', { name: 'Apagar de vez' });
     if (await botao.isEnabled()) throw new Error('o botão deveria esperar o nome da empresa');
     await card().getByLabel('Digite o nome da empresa para confirmar').fill('outro nome');
     if (await botao.isEnabled()) throw new Error('com o nome errado o botão deveria continuar bloqueado');
     await card().getByLabel('Digite o nome da empresa para confirmar').fill(empresa);
-    await p.screenshot({ path: `${S}/shots/painel-6-excluir-empresa.png` });
+    await p.screenshot({ path: `${S}/shots/painel-8-apagar-gratis.png` });
     await botao.click();
-    await p.getByText(`Empresa "${empresa}" excluída.`).waitFor();
-    if (await p.locator('article[data-empresa]', { hasText: empresa }).count()) throw new Error('o card da empresa excluída continua na tela');
+    await p.getByText(`Empresa "${empresa}" apagada.`).waitFor();
+    if (await p.locator('article[data-empresa]', { hasText: empresa }).count()) throw new Error('o card da empresa apagada continua na tela');
     if (psql(`select count(*) from public.empresas where id = '${idEmpresa}'`) !== '0') throw new Error('a empresa continua no banco');
     if (arquivos() !== '0') throw new Error('o arquivo da biblioteca continua no armazenamento');
     if (psql(`select count(*) from auth.users where email = '${dono}'`) !== '1') throw new Error('a conta da dona não deveria sair junto');
-    await conferirSemMestre('depois de excluir');
+    await conferirSemMestre('depois de apagar');
   });
 
   await passo('a dona entra de novo e, sem empresa, volta ao cadastro de empresa', async () => {

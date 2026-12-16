@@ -783,15 +783,20 @@ export async function salvarCarteira(emp: string, c: Partial<Carteira>) {
 export interface CardEmpresa {
   id: string; nome: string; plano: string; plano_nome: string; plano_fim: string | null; criado_em: string;
   projetos: number; clientes: number; membros: number; responsavel: string | null; ultimo_acesso: string | null;
+  /** preenchida = a empresa está na seção "Excluídas" (a equipe perdeu o acesso, nada foi apagado) */
+  excluida_em: string | null;
 }
 export interface PainelEmpresas {
-  total_empresas: number; contas: number; por_plano: Record<string, number>;
+  /** empresas ativas e empresas na seção Excluídas (os dois números não dependem da aba aberta) */
+  total_empresas: number; total_excluidas: number; contas: number;
+  /** por plano, só da seção aberta */
+  por_plano: Record<string, number>;
   /** quantas empresas atendem à busca e ao filtro (o total das páginas) */
   total: number; itens: CardEmpresa[];
 }
-export async function painelEmpresas(o: { busca?: string; plano?: string; limite?: number; deslocamento?: number } = {}): Promise<PainelEmpresas> {
+export async function painelEmpresas(o: { busca?: string; plano?: string; situacao?: 'ativas' | 'excluidas'; limite?: number; deslocamento?: number } = {}): Promise<PainelEmpresas> {
   const r = ok(await supabase.rpc('painel_empresas', {
-    busca: o.busca ?? '', filtro_plano: o.plano ?? '', limite: o.limite ?? 60, deslocamento: o.deslocamento ?? 0,
+    busca: o.busca ?? '', filtro_plano: o.plano ?? '', situacao: o.situacao ?? 'ativas', limite: o.limite ?? 60, deslocamento: o.deslocamento ?? 0,
   }));
   return r as PainelEmpresas;
 }
@@ -801,12 +806,24 @@ export async function lerEmpresaDoOperador(id: string): Promise<Empresa | null> 
   if (r.error || !r.data) return null;
   return { id: r.data.id as string, nome: r.data.nome as string, papel: 'admin', acessoTotal: true, projetos: {} };
 }
-/** Exclui a empresa e tudo o que é dela. Os arquivos da biblioteca saem do armazenamento primeiro (SQL não apaga arquivo). Não tem volta. */
-export async function excluirEmpresaInteira(id: string) {
+/** Apaga os arquivos da biblioteca da empresa do armazenamento (SQL não apaga arquivo). Só antes de apagar a empresa de vez. */
+async function apagarArquivosDaEmpresa(id: string) {
   const arquivos = await listarArquivos(id);
   for (let i = 0; i < arquivos.length; i += 100) {
     const r = await supabase.storage.from('biblioteca').remove(arquivos.slice(i, i + 100).map(a => a.caminho));
     if (r.error) throw new Error(traduzErro(r.error.message));
   }
-  ok(await supabase.rpc('excluir_empresa_inteira', { emp: id }));
+}
+/** Empresa com plano contratado: vai para a seção Excluídas. Nada é apagado e dá para restaurar; a equipe perde o acesso enquanto isso. */
+export async function excluirEmpresa(id: string) {
+  ok(await supabase.rpc('excluir_empresa', { emp: id, definitivo: false }));
+}
+/** Plano Grátis: apaga a empresa e tudo o que é dela, arquivos incluídos. NÃO TEM VOLTA. O servidor recusa se o plano for contratado. */
+export async function apagarEmpresaGratis(id: string) {
+  await apagarArquivosDaEmpresa(id);
+  ok(await supabase.rpc('excluir_empresa', { emp: id, definitivo: true }));
+}
+/** Tira a empresa da seção Excluídas; a equipe volta a ter o acesso que tinha. */
+export async function restaurarEmpresa(id: string) {
+  ok(await supabase.rpc('restaurar_empresa', { emp: id }));
 }
