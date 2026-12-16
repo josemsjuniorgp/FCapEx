@@ -46,3 +46,33 @@ Ao criar uma tabela nova numa migração:
 - O padrão novo vale para tabelas criadas pelo papel `postgres` (o que o editor SQL e `supabase db push` usam). Tabelas criadas por outro papel (por exemplo pelo painel do Supabase como `supabase_admin`) continuam nascendo abertas: depois de criar uma assim, rode `revoke all on public.<tabela> from anon;`.
 
 O bloco 42 de `supabase/tests/rls.test.sql` confere tudo isso, inclusive que uma tabela criada hoje já nasce sem acesso do visitante.
+
+## 4. Permissões das funções do banco (migração `20261216000040`)
+
+Regra: **o visitante e o grupo PUBLIC não executam nenhuma função do esquema `public`**; o usuário logado executa só as funções que o app e as políticas de acesso (RLS) usam; **funções de gatilho (retorno `trigger`) não são executáveis por ninguém além do dono** (o Postgres só confere EXECUTE na criação do gatilho, não quando ele dispara). Funções só do servidor (`avisos_plano_pendentes`, `excluir_empresa_vencida`, `conta_por_email`, `limites_da_empresa` e semelhantes) são executáveis só pelo `service_role`.
+
+Ao criar uma função nova numa migração:
+- Ela já nasce sem EXECUTE para o visitante e para PUBLIC; usuário logado e servidor executam (padrão do Supabase). Se for **só do servidor**, faça `revoke execute on function ... from authenticated;`.
+- Função que o app chama por `.rpc(...)` ou que uma política usa precisa continuar executável por `authenticated`. Se for `SECURITY DEFINER`, **fixe o `search_path`** (`set search_path = public`) e **confira `auth.uid()` dentro dela**, como as existentes.
+- Função de gatilho: não precisa de nenhum `grant`.
+
+Revisão de 16/12/2026 das funções `SECURITY DEFINER` que o usuário logado executa (todas com `search_path` fixo; a maioria confere `auth.uid()` ou `eh_admin`):
+- Escrevem dados e conferem permissão antes: `adicionar_membro`, `definir_acesso_equipe`, `copiar_parametros`, `proximo_px_seq`, `criar_empresa`.
+- Ajudantes das políticas de acesso, relativos ao próprio usuário (`auth.uid()`): `eh_membro`, `eh_membro_total`, `tem_papel`, `papel_no_projeto`, `pode_editar_algum_projeto`, `pode_ver_cliente`, `pode_ver_cpu`, `pode_editar_cpu`, `pode_ver_projeto_da_empresa`, `situacao_plano`, `listar_membros`, `proximo_px_previsto`.
+- Sem checagem de quem chama, devolvem só um identificador interno quando se conhece o UUID de outro registro: `projeto_do_px`, `projeto_da_revisao`, `projeto_do_estudo`, `projeto_do_orcamento`, `empresa_somente_leitura`. Precisam ser `SECURITY DEFINER` para as políticas não entrarem em recursão. UUIDs não são adivinháveis, então o risco é baixo; **não** devolva dados novos por essas funções.
+
+Pontos de atenção do produto (não são falhas de permissão, decisões a tomar):
+1. `adicionar_membro` responde "Não existe conta com o e-mail X" quando a pessoa não tem cadastro. Qualquer usuário logado cria a própria empresa (`criar_empresa`) e vira administrador dela, então consegue **descobrir se um e-mail tem conta** no FCapEx. Se isso virar preocupação, trocar a resposta por uma mensagem única ("convite enviado") ou limitar a frequência.
+2. `criar_empresa` não limita quantas empresas uma mesma conta cria.
+
+Os objetos do projeto (30 tabelas, 1 sequência e 67 funções) pertencem todos ao papel `postgres`, então o padrão seguro das seções 3 e 4 vale para eles. O papel `supabase_admin` só é dono de objetos internos do Supabase, e seu padrão (acesso aberto) não nos alcança enquanto nada do projeto for criado por ele.
+
+O bloco 43 de `supabase/tests/rls.test.sql` confere as regras desta seção, inclusive que uma função criada hoje já nasce sem acesso do visitante.
+
+## 5. Desempenho (migração `20261216000041`)
+
+Toda chave estrangeira do esquema `public` tem índice (o bloco 44 do teste confere). Política de RLS que usa `auth.uid()` deve escrevê-lo como `(select auth.uid())`. Os avisos "Multiple Permissive Policies" do advisor (22 tabelas com uma política de leitura e uma de escrita que também cobre leitura) **foram mantidos de propósito**: juntar as políticas não muda o resultado e não traz ganho mensurável nesse volume, mas mexe na regra de acesso de 22 tabelas. Reavaliar quando uma consulta ficar lenta de fato.
+
+## 6. Dependências (`package.json` → `overrides`)
+
+O `npm audit` apontava 7 avisos, todos dentro do `exceljs` (arquivos zip no Node: `unzipper`, `archiver`, `glob`). Eles **nunca chegam ao navegador**: o app usa a versão própria para navegador do `exceljs` (campo `browser` do pacote), e o pacote final não contém essas bibliotecas. Mesmo assim, o `overrides` leva `unzipper`, `archiver` e `minimatch` às versões corrigidas e o `npm audit` fica em 0. Se uma atualização do `exceljs` quebrar a exportação de Excel nos testes, remova os `overrides` `unzipper`, `archiver` e `minimatch` e reavalie.

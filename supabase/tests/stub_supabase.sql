@@ -22,3 +22,6 @@ grant usage on schema public to authenticated, anon;
 -- (é o que a migração de privilégios mínimos precisa desfazer; sem isto o teste passaria mesmo com o defeito).
 alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
+-- Idem para funções: no Supabase, funções novas do esquema public nascem executáveis por anon, authenticated e service_role
+-- (além do PUBLIC padrão do Postgres). A migração de privilégios das funções precisa desfazer isso para anon/PUBLIC.
+alter default privileges for role postgres in schema public grant execute on functions to anon, authenticated, service_role;

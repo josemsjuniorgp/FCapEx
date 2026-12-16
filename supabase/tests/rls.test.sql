@@ -21,6 +21,8 @@ create function pg_temp.confere(cond boolean, rotulo text) returns void language
 begin if not coalesce(cond, false) then raise exception 'FALHOU: %', rotulo; end if; end $$;
 create function pg_temp.erro_de(sql text) returns text language plpgsql as $$
 begin execute sql; return null; exception when others then return sqlerrm; end $$;
+-- as funções auxiliares do teste são chamadas pelos papéis de teste (funções novas não nascem mais executáveis por PUBLIC)
+grant execute on function pg_temp.como(text), pg_temp.deve_falhar(text, text), pg_temp.confere(boolean, text), pg_temp.erro_de(text) to public;
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated, service_role;
 
@@ -1239,3 +1241,43 @@ select pg_temp.confere(has_table_privilege('authenticated', 'public.zz_tabela_no
   and not has_table_privilege('authenticated', 'public.zz_tabela_nova', 'truncate, references, trigger'), 'tabela nova: usuário logado só lê e grava (RLS decide as linhas)');
 drop table public.zz_tabela_nova;
 
+
+-- 43) Privilégios mínimos nas funções (migração 20261216000040): visitante e PUBLIC não executam nada; gatilhos não são chamáveis por
+--     usuário logado; o que o app e as políticas usam continua; funções novas já nascem assim
+select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('anon', p.oid, 'execute')) = 0, 'anônimo não executa nenhuma função do sistema');
+select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+   where n.nspname = 'public' and p.prokind = 'f' and a.grantee = 0 and a.privilege_type = 'EXECUTE') = 0, 'nenhuma função do sistema é executável por PUBLIC');
+select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prokind = 'f' and p.prorettype = 'trigger'::regtype
+     and has_function_privilege('authenticated', p.oid, 'execute')) = 0, 'usuário logado não executa funções de gatilho');
+select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname in ('criar_empresa', 'adicionar_membro', 'copiar_parametros', 'criar_px', 'definir_acesso_equipe',
+         'emitir_revisao', 'listar_membros', 'situacao_plano', 'eh_membro', 'eh_admin', 'pode_editar', 'pode_ver_projeto', 'pode_editar_projeto',
+         'pode_ver_carteira', 'pode_ver_cliente', 'pode_ver_cpu', 'pode_editar_cpu', 'papel_no_projeto', 'tem_papel', 'proximo_px_seq',
+         'proximo_px_previsto', 'projeto_do_px', 'projeto_da_revisao', 'empresa_somente_leitura')
+     and has_function_privilege('authenticated', p.oid, 'execute')) = 24, 'usuário logado continua executando as 24 funções que o app e as políticas usam');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.conta_por_email(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.excluir_empresa_vencida(uuid, integer)', 'execute')
+  and not has_function_privilege('authenticated', 'public.avisos_plano_pendentes()', 'execute')
+  and not has_function_privilege('authenticated', 'public.limites_da_empresa(uuid)', 'execute'), 'funções só do servidor continuam fechadas para usuário logado');
+select pg_temp.confere(has_function_privilege('service_role', 'public.avisos_plano_pendentes()', 'execute')
+  and has_function_privilege('service_role', 'public.excluir_empresa_vencida(uuid, integer)', 'execute')
+  and has_function_privilege('service_role', 'public.pode_ver_projeto(uuid)', 'execute'), 'o servidor (service_role) continua executando');
+-- função nova (como as próximas migrações vão criar): sem acesso para visitante e PUBLIC; usuário logado e servidor executam
+create function public.zz_funcao_nova() returns int language sql as $$ select 1 $$;
+select pg_temp.confere(not has_function_privilege('anon', 'public.zz_funcao_nova()', 'execute')
+  and not exists (select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                   where p.proname = 'zz_funcao_nova' and a.grantee = 0), 'função nova: visitante e PUBLIC sem acesso');
+select pg_temp.confere(has_function_privilege('authenticated', 'public.zz_funcao_nova()', 'execute')
+  and has_function_privilege('service_role', 'public.zz_funcao_nova()', 'execute'), 'função nova: usuário logado e servidor executam');
+drop function public.zz_funcao_nova();
+
+-- 44) Desempenho (migração 20261216000041): toda chave estrangeira tem índice; a política mp_ler usa (select auth.uid())
+select pg_temp.confere((select count(*) from pg_constraint c
+   where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+     and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] = c.conkey)) = 0,
+  'toda chave estrangeira do esquema public tem índice');
+select pg_temp.confere((select qual from pg_policies where schemaname = 'public' and tablename = 'membros_projetos' and policyname = 'mp_ler') ~ 'SELECT auth\.uid\(\)',
+  'mp_ler calcula auth.uid() uma vez por consulta');

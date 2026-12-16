@@ -32,6 +32,10 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 - `public/robots.txt`, `public/sitemap.xml` e `public/.well-known/security.txt` (contato `contato@fcapex.com.br`). **O `Expires` do security.txt vence em 01/12/2027 e precisa ser renovado todo ano** (o teste `src/app/seguranca_site.test.ts` falha 30 dias antes).
 - Migração `20261215000039_privilegios_minimos.sql`: visitante (anon) sem acesso a nenhuma tabela; usuário logado sem `TRUNCATE`/`REFERENCES`/`TRIGGER`; tabelas novas já nascem assim (vale para o papel `postgres`).
   Tabela interna nova continua precisando de `revoke all ... from authenticated` explícito. Bloco 42 dos testes de banco. Aplicada pelo dono no SQL Editor (e registrada em `schema_migrations`).
+- Migração `20261216000040_funcoes_privilegios_minimos.sql`: visitante e PUBLIC sem EXECUTE em nenhuma função de `public`; funções de gatilho não são executáveis por usuário logado; funções novas já nascem assim.
+  **Função nova `SECURITY DEFINER` precisa de `set search_path = public` e de checar `auth.uid()` dentro dela**; função só do servidor precisa de `revoke execute ... from authenticated`. Bloco 43 dos testes de banco. Revisão das funções e dois pontos de atenção do produto (descobrir se um e-mail tem conta pelo "adicionar membro"; sem limite de empresas por conta) no guia, seção 4.
+- Migração `20261216000041_indices_fks_e_initplan.sql`: índice em toda chave estrangeira e `mp_ler` com `(select auth.uid())`. Bloco 44. Os 110 avisos de "políticas permissivas múltiplas" foram mantidos de propósito (guia, seção 5).
+- `package.json` → `overrides` (`unzipper`, `archiver`, `minimatch`): `npm audit` em 0; essas bibliotecas nunca vão para o navegador (guia, seção 6).
 
 ### Fase 1 do plano comercial (fundação técnica)
 - **Termos de Uso e Política de Privacidade:** páginas públicas `/termos` e `/privacidade` (`src/telas/Legal.tsx`, dados em `src/dominio/legal.ts`).
