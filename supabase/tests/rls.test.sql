@@ -1209,3 +1209,33 @@ select pg_temp.confere(has_function_privilege('authenticated', 'public.eh_membro
 select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname in ('eh_admin', 'pode_editar', 'pode_ver_projeto', 'checa_mesma_empresa', 'protege_revisao', 'checa_cronograma')
      and coalesce(p.proconfig::text, '') like '%search_path=public%') = 6, 'search_path fixo nas funções endurecidas');
+
+-- 42) Privilégios mínimos (migração 20261215000039): visitante sem acesso a nenhuma tabela; usuário logado sem TRUNCATE/REFERENCES/TRIGGER;
+--     o que o sistema usa continua funcionando; tabelas novas já nascem assim
+select pg_temp.confere((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r'
+     and (has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate, references, trigger')
+          or has_any_column_privilege('anon', c.oid, 'select, insert, update, references'))) = 0, 'anônimo não tem privilégio em nenhuma tabela');
+select pg_temp.confere((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r'
+     and has_table_privilege('authenticated', c.oid, 'truncate, references, trigger')) = 0, 'usuário logado não tem TRUNCATE, REFERENCES nem TRIGGER');
+select pg_temp.confere(has_table_privilege('authenticated', 'public.projetos', 'select, insert, update, delete')
+  and has_table_privilege('authenticated', 'public.itens', 'select, insert, update, delete')
+  and has_table_privilege('authenticated', 'public.limites_plano', 'select')
+  and has_table_privilege('authenticated', 'public.membros_projetos', 'select')
+  and has_column_privilege('authenticated', 'public.empresas', 'nome', 'update')
+  and has_column_privilege('authenticated', 'public.empresas', 'padrao_codigo', 'update'), 'usuário logado continua lendo e gravando o que o sistema usa');
+select pg_temp.confere(has_table_privilege('service_role', 'public.contatos_comerciais', 'select, insert')
+  and has_table_privilege('service_role', 'public.registros_acesso', 'select, insert, delete')
+  and has_table_privilege('service_role', 'public.avisos_plano', 'select, insert')
+  and has_table_privilege('service_role', 'public.exclusoes_plano', 'select, insert'), 'o servidor (service_role) continua com acesso às tabelas internas');
+select pg_temp.confere(not has_sequence_privilege('anon', 'public.registros_acesso_id_seq', 'usage, select, update')
+  and not has_sequence_privilege('authenticated', 'public.registros_acesso_id_seq', 'usage, select, update')
+  and has_sequence_privilege('service_role', 'public.registros_acesso_id_seq', 'usage'), 'sequência do registro de acessos: só o servidor');
+-- tabela nova (como as próximas migrações vão criar): já nasce sem acesso para o visitante e sem TRUNCATE para o usuário logado
+create table public.zz_tabela_nova (id int);
+select pg_temp.confere(not has_table_privilege('anon', 'public.zz_tabela_nova', 'select, insert, update, delete, truncate, references, trigger'), 'tabela nova: visitante sem acesso');
+select pg_temp.confere(has_table_privilege('authenticated', 'public.zz_tabela_nova', 'select, insert, update, delete')
+  and not has_table_privilege('authenticated', 'public.zz_tabela_nova', 'truncate, references, trigger'), 'tabela nova: usuário logado só lê e grava (RLS decide as linhas)');
+drop table public.zz_tabela_nova;
+

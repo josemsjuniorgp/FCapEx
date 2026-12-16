@@ -59,7 +59,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 
   await passo('depois do fim: faixa de somente leitura, sem botões de edição e a gravação é barrada', async () => {
     prazo(`now() - interval '2 days'`);
-    await p.goto(SITE + '/'); await p.getByRole('heading', { name: 'Projetos' }).waitFor();
+    await p.goto(SITE + '/'); await p.getByRole('heading', { name: 'Clientes' }).waitFor();   // o título principal vira o nome do cliente assim que a lista carrega; "Clientes" é fixo
     await faixa.getByText('terminou em').waitFor();
     const t = await faixa.innerText();
     if (!/somente leitura/.test(t) || !/serão excluídos em/.test(t)) throw new Error('faixa: ' + t);
@@ -102,7 +102,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 
   await passo('renovado (prazo removido): a faixa some e a edição volta', async () => {
     psql(`update public.empresas set plano_fim = null where nome = '${nomeEmpresa}'`);
-    await p.goto(SITE + '/'); await p.getByRole('heading', { name: 'Projetos' }).waitFor();
+    await p.goto(SITE + '/'); await p.getByRole('heading', { name: 'Clientes' }).waitFor();   // o título principal vira o nome do cliente assim que a lista carrega; "Clientes" é fixo
     if (await faixa.count()) throw new Error('a faixa deveria sumir');
     await p.getByRole('button', { name: 'Abrir projeto' }).first().click();
     await U.capex(p);

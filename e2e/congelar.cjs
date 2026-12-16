@@ -84,7 +84,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await dlg.locator('.row', { hasText: 'Rev 0' }).getByRole('button', { name: 'Abrir' }).click();
     await p.getByText('Você está vendo a Rev 0').waitFor();
     await p.getByText(/Câmbio, tributos e fretes congelados na emissão/).waitFor();
-    const t = await totalBruto();
+    // o aviso aparece antes dos itens da revisão terminarem de carregar: espera o total chegar (até 15 s) em vez de ler uma vez só
+    let t = await totalBruto();
+    for (let i = 0; i < 30 && t !== t0; i++) { await p.waitForTimeout(500); t = await totalBruto(); }
     if (t !== t0) throw new Error(`a Rev 0 deveria manter o total emitido ${t0}, mas mostra ${t}`);
     if (await p.getByText(/mudaram desde a emissão/).count()) throw new Error('com a foto dos parâmetros não deveria haver aviso de divergência');
     await p.screenshot({ path: `${S}/shots/revisao-congelada.png` });

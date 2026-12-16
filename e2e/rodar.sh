@@ -20,7 +20,7 @@ if ! curl -s -o /dev/null http://127.0.0.1:54321/auth/v1/health; then
     npx supabase start >/dev/null 2>&1 || { echo "Falha ao subir o Supabase local"; exit 1; }
   fi
 fi
-npx supabase migration up >/dev/null 2>&1
+npx supabase migration up --include-all >/dev/null 2>&1   # --include-all: migrações trazidas da produção com data anterior às já aplicadas
 # Nos testes, a empresa nova nasce "ilimitado" (os roteiros usam vários projetos, pessoas e linhas); o roteiro "planos" testa os limites do Grátis.
 # (Só neste banco local de testes: em produção o padrão continua "gratis".)
 docker exec supabase_db_FCapEx psql -U postgres -c "alter table public.empresas alter column plano set default 'ilimitado'" >/dev/null 2>&1

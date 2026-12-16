@@ -18,3 +18,7 @@ create or replace function storage.foldername(name text) returns text[] language
 grant usage on schema storage to authenticated;
 grant select, insert, delete on storage.objects to authenticated;
 grant usage on schema public to authenticated, anon;
+-- Como no Supabase: tabelas e sequências novas do esquema public nascem com acesso total para anon, authenticated e service_role
+-- (é o que a migração de privilégios mínimos precisa desfazer; sem isto o teste passaria mesmo com o defeito).
+alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;

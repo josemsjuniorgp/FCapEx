@@ -26,6 +26,13 @@ Atualizado em 25/11/2026. O protótipo original (HTML único) está em `prototip
 (`supabase/functions/convidar`) são aplicadas no Supabase à parte. Quando uma migração **remove**
 algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o site, depois remove).
 
+**Segurança do site (revisão de 15/12/2026; guia em `docs/operacao/seguranca-do-site.md`):**
+- `vercel.json` manda CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` e `Permissions-Policy`. A CSP só deixa o site falar com ele mesmo, com o Supabase do projeto e com o Sentry:
+  **serviço novo de terceiros (analytics, chat, fonte, vídeo…) precisa ser liberado na CSP**, senão não funciona. O `npm run dev` não aplica esses cabeçalhos; teste na versão compilada.
+- `public/robots.txt`, `public/sitemap.xml` e `public/.well-known/security.txt` (contato `contato@fcapex.com.br`). **O `Expires` do security.txt vence em 01/12/2027 e precisa ser renovado todo ano** (o teste `src/app/seguranca_site.test.ts` falha 30 dias antes).
+- Migração `20261215000039_privilegios_minimos.sql`: visitante (anon) sem acesso a nenhuma tabela; usuário logado sem `TRUNCATE`/`REFERENCES`/`TRIGGER`; tabelas novas já nascem assim (vale para o papel `postgres`).
+  Tabela interna nova continua precisando de `revoke all ... from authenticated` explícito. Bloco 42 dos testes de banco. Aplicada pelo dono no SQL Editor (e registrada em `schema_migrations`).
+
 ### Fase 1 do plano comercial (fundação técnica)
 - **Termos de Uso e Política de Privacidade:** páginas públicas `/termos` e `/privacidade` (`src/telas/Legal.tsx`, dados em `src/dominio/legal.ts`).
   Rascunho em revisão jurídica: o encarregado é a "pessoa designada pela NTEC…" (decisão de 15/12: a NTEC designa; ao designar, pôr o nome em `RESPONSAVEL.encarregado`, `src/dominio/legal.ts`); pedidos de contato do site: 30 dias e exclusão automática (migração 37 + cron, `docs/operacao/retencao-de-contatos.md`); sem campos pendentes, some a faixa "versão preliminar";

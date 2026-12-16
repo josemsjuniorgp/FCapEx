@@ -1,0 +1,7 @@
+# Como relatar uma vulnerabilidade de segurança no FCapEx (RFC 9116).
+# Escreva SEGURANÇA no assunto e descreva o problema. Não publique detalhes antes de recebermos e respondermos o relato.
+Contact: mailto:contato@fcapex.com.br
+Contact: https://www.fcapex.com.br/#contato
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: pt, en
+Canonical: https://www.fcapex.com.br/.well-known/security.txt

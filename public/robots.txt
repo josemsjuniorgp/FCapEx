@@ -1,0 +1,16 @@
+# FCapEx: o que é público pode ser indexado; a área de trabalho (exige login) não.
+User-agent: *
+Allow: /
+Disallow: /entrar
+Disallow: /px/
+Disallow: /estudo/
+Disallow: /projeto/
+Disallow: /biblioteca
+Disallow: /negocio
+Disallow: /padroes
+Disallow: /equipe
+Disallow: /plano
+Disallow: /ajuda
+Disallow: /curso
+
+Sitemap: https://www.fcapex.com.br/sitemap.xml
