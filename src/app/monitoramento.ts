@@ -29,8 +29,17 @@ type Sentry = typeof import('@sentry/browser');
 let sentry: Sentry | null = null;
 export const monitoramentoAtivo = () => sentry !== null;
 
+/**
+ * Só as chaves que o monitoramento usa. NUNCA passe o objeto de variáveis do Vite inteiro: o Vite embute no site tudo o que começa com VITE_,
+ * inclusive as variáveis de sistema da Vercel (VITE_VERCEL_*), que trazem a mensagem do último commit, o repositório e a branch.
+ */
+const envDoBuild = (): Record<string, string | undefined> => ({
+  VITE_SENTRY_DSN: import.meta.env.VITE_SENTRY_DSN, VITE_AMBIENTE: import.meta.env.VITE_AMBIENTE,
+  VITE_VERSAO: import.meta.env.VITE_VERSAO, MODE: import.meta.env.MODE,
+});
+
 /** Liga o monitoramento se houver DSN. `ambiente`: producao, homologacao ou desenvolvimento. Devolve se ligou. */
-export async function iniciarMonitoramento(env: Record<string, string | undefined> = import.meta.env as Record<string, string | undefined>): Promise<boolean> {
+export async function iniciarMonitoramento(env: Record<string, string | undefined> = envDoBuild()): Promise<boolean> {
   const dsn = env.VITE_SENTRY_DSN?.trim();
   if (!dsn) return false;
   try {
