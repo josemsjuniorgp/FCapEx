@@ -1,5 +1,6 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
+import { funcaoAusente, MSG_SEM_EXCLUIDAS, painelDaVersaoAntiga } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
@@ -793,12 +794,19 @@ export interface PainelEmpresas {
   por_plano: Record<string, number>;
   /** quantas empresas atendem à busca e ao filtro (o total das páginas) */
   total: number; itens: CardEmpresa[];
+  /** true = o banco ainda não recebeu a migração 44: o painel funciona, mas sem a seção Excluídas */
+  excluidas_indisponivel?: boolean;
 }
 export async function painelEmpresas(o: { busca?: string; plano?: string; situacao?: 'ativas' | 'excluidas'; limite?: number; deslocamento?: number } = {}): Promise<PainelEmpresas> {
-  const r = ok(await supabase.rpc('painel_empresas', {
-    busca: o.busca ?? '', filtro_plano: o.plano ?? '', situacao: o.situacao ?? 'ativas', limite: o.limite ?? 60, deslocamento: o.deslocamento ?? 0,
-  }));
-  return r as PainelEmpresas;
+  const situacao = o.situacao ?? 'ativas';
+  const base = { busca: o.busca ?? '', filtro_plano: o.plano ?? '', limite: o.limite ?? 60, deslocamento: o.deslocamento ?? 0 };
+  const r = await supabase.rpc('painel_empresas', { ...base, situacao });
+  if (r.error && funcaoAusente(r.error.message, 'painel_empresas')) {
+    // banco sem a migração 44: a aba Ativas usa a versão anterior da função; Excluídas ainda não existe
+    if (situacao === 'excluidas') throw new Error(MSG_SEM_EXCLUIDAS);
+    return painelDaVersaoAntiga(ok(await supabase.rpc('painel_empresas', base)) as PainelEmpresas);
+  }
+  return ok(r) as PainelEmpresas;
 }
 /** Abre uma empresa como administrador com acesso total (só para quem opera a plataforma). */
 export async function lerEmpresaDoOperador(id: string): Promise<Empresa | null> {
@@ -816,14 +824,21 @@ async function apagarArquivosDaEmpresa(id: string) {
 }
 /** Empresa com plano contratado: vai para a seção Excluídas. Nada é apagado e dá para restaurar; a equipe perde o acesso enquanto isso. */
 export async function excluirEmpresa(id: string) {
-  ok(await supabase.rpc('excluir_empresa', { emp: id, definitivo: false }));
+  const r = await supabase.rpc('excluir_empresa', { emp: id, definitivo: false });
+  if (r.error && funcaoAusente(r.error.message, 'excluir_empresa')) throw new Error(MSG_SEM_EXCLUIDAS);   // nunca apaga empresa paga sem a seção Excluídas
+  ok(r);
 }
 /** Plano Grátis: apaga a empresa e tudo o que é dela, arquivos incluídos. NÃO TEM VOLTA. O servidor recusa se o plano for contratado. */
 export async function apagarEmpresaGratis(id: string) {
   await apagarArquivosDaEmpresa(id);
-  ok(await supabase.rpc('excluir_empresa', { emp: id, definitivo: true }));
+  const r = await supabase.rpc('excluir_empresa', { emp: id, definitivo: true });
+  // banco sem a migração 44: a função anterior apagava a empresa; o painel só chama esta função para o plano Grátis
+  if (r.error && funcaoAusente(r.error.message, 'excluir_empresa')) { ok(await supabase.rpc('excluir_empresa_inteira', { emp: id })); return; }
+  ok(r);
 }
 /** Tira a empresa da seção Excluídas; a equipe volta a ter o acesso que tinha. */
 export async function restaurarEmpresa(id: string) {
-  ok(await supabase.rpc('restaurar_empresa', { emp: id }));
+  const r = await supabase.rpc('restaurar_empresa', { emp: id });
+  if (r.error && funcaoAusente(r.error.message, 'restaurar_empresa')) throw new Error(MSG_SEM_EXCLUIDAS);
+  ok(r);
 }

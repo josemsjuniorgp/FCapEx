@@ -81,6 +81,11 @@ export function Painel() {
       <p className="note" style={{ marginBottom: 14 }}>Empresas que contrataram algum plano. Abra qualquer uma para ver e editar tudo, ou exclua projetos, clientes e a empresa. Empresa com plano contratado não é apagada: vai para a aba Excluídas e pode ser restaurada.</p>
 
       {erro && <p className="note" role="alert" style={{ color: 'var(--err)' }}>{erro}</p>}
+      {dados?.excluidas_indisponivel && (
+        <p className="note" role="status" style={{ marginBottom: 10 }}>
+          O banco de dados ainda não recebeu a migração 44: a aba Excluídas e a restauração ficam indisponíveis, e empresa com plano contratado não pode ser excluída por aqui até lá.
+        </p>
+      )}
 
       <div className="row" role="tablist" aria-label="Situação das empresas" style={{ marginBottom: 12, gap: 8 }}>
         <button role="tab" aria-selected={aba === 'ativas'} className={`btn small${aba === 'ativas' ? ' primary' : ''}`} onClick={() => trocarAba('ativas')}>

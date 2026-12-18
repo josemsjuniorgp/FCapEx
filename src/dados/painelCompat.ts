@@ -1,0 +1,18 @@
+// Compatibilidade do painel de empresas com um banco que ainda NÃO recebeu a migração 44 (empresas excluídas).
+// O site é publicado antes de o banco ser atualizado; sem isto o painel inteiro quebrava nesse intervalo.
+
+/** O banco ainda não recebeu a migração 44: a seção Excluídas e a exclusão com restauração não existem. */
+export const MSG_SEM_EXCLUIDAS = 'A seção Excluídas ainda não está ativa no banco de dados (falta aplicar a migração 44 no Supabase).';
+
+/** A mensagem de erro diz que a função do banco não existe (PostgREST: "Could not find the function…"; Postgres: "function … does not exist"). */
+export function funcaoAusente(msg: string, nome: string): boolean {
+  return msg.includes(nome) && (/could not find the function/i.test(msg) || /function .* does not exist/i.test(msg));
+}
+
+interface CardAntigo { excluida_em?: string | null }
+interface PainelAntigo<C extends CardAntigo> { itens: C[]; total_excluidas?: number }
+
+/** Resposta da versão anterior de painel_empresas, completada com o que a versão nova traz. */
+export function painelDaVersaoAntiga<C extends CardAntigo, P extends PainelAntigo<C>>(r: P): P & { total_excluidas: number; excluidas_indisponivel: true; itens: (C & { excluida_em: string | null })[] } {
+  return { ...r, total_excluidas: 0, excluidas_indisponivel: true, itens: r.itens.map(i => ({ ...i, excluida_em: i.excluida_em ?? null })) };
+}
