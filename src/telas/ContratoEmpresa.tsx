@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Dialogo, useAviso } from '../app/ui';
-import { convidarMembro, criarEmpresaContratada, definirContratoEmpresa, type CardEmpresa, type ContratoEmpresa } from '../dados/api';
+import { convidarMembro, criarEmpresaContratada, definirContratoEmpresa, definirPessoaFisica, type CardEmpresa, type ContratoEmpresa } from '../dados/api';
 import {
   dataParaIso, erroDoContrato, fimSugerido, hojeSP, isoParaData, MINIMO_USUARIOS_EMPRESA, type FormContrato, type PlanoContrato,
 } from '../dominio/contrato';
@@ -39,6 +39,7 @@ export function ContratoDialogo({ empresa, onFechar, onFeito }: { empresa?: Card
       admin: empresa.usuarios_admin ?? 1, padrao: empresa.usuarios_padrao ?? 5, premium: empresa.usuarios_premium ?? 5,
     };
   });
+  const [pessoaFisica, setPessoaFisica] = useState(!!empresa?.pessoa_fisica);   // contratante pessoa física: Excel só depois dos 7 dias de garantia
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -61,12 +62,15 @@ export function ContratoDialogo({ empresa, onFechar, onFeito }: { empresa?: Card
     try {
       if (!novo) {
         await definirContratoEmpresa(empresa.id, paraApi(f));
+        if (pessoaFisica !== !!empresa.pessoa_fisica) await definirPessoaFisica(empresa.id, pessoaFisica);
         avisar(`Contrato de "${empresa.nome}" atualizado.`);
       } else {
         const id = await criarEmpresaContratada(nome.trim(), paraApi(f));
+        let avisoPf = '';
+        if (pessoaFisica) { try { await definirPessoaFisica(id, true); } catch (x) { avisoPf = ` Atenção: não consegui marcar pessoa física (${(x as Error).message}).`; } }
         try {
           await convidarMembro(id, email.trim(), 'admin');
-          avisar(`Empresa "${nome.trim()}" criada e convite enviado para ${email.trim()}.`);
+          avisar(`Empresa "${nome.trim()}" criada e convite enviado para ${email.trim()}.${avisoPf}`);
         } catch (x) {
           avisar(`Empresa "${nome.trim()}" criada, mas o convite não saiu: ${(x as Error).message} Reenvie em Equipe, abrindo a empresa.`);
         }
@@ -118,6 +122,12 @@ export function ContratoDialogo({ empresa, onFechar, onFeito }: { empresa?: Card
             </div>
             <span className="note">Padrão + premium: <b>{total}</b> (mínimo {MINIMO_USUARIOS_EMPRESA}). O usuário padrão acessa um único projeto; o premium acessa quantos o administrador liberar.</span>
           </fieldset>
+        )}
+        {comDatas && (
+          <label className="row" style={{ gap: 8 }}>
+            <input type="checkbox" checked={pessoaFisica} onChange={e => setPessoaFisica(e.target.checked)} />
+            <span>Contratante é pessoa física <span className="note">(o Excel só é liberado 7 dias depois do início do plano, a garantia do consumidor)</span></span>
+          </label>
         )}
         {problema && <div className="banner" role="alert">{problema}</div>}
         {erro && !problema && <div className="banner" role="alert">{erro}</div>}

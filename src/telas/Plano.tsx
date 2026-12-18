@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { Dialogo, useAviso } from '../app/ui';
 import { enviarContato } from '../dados/api';
-import { dataCurta, estadoDoPlano, fracaoDeUso, TEXTO_CONGELADA, textoDaFaixa, usoDoPlano } from '../dominio/planos';
+import { dataCurta, estadoDoPlano, fracaoDeUso, motivoSemDownload, TEXTO_CONGELADA, textoDaFaixa, usoDoPlano } from '../dominio/planos';
 import { PLANOS, textoDoItem } from '../landing/planos';
 
 const ASSUNTOS: [string, string][] = [['individual', 'Plano Individual'], ['empresa', 'Plano Empresa'], ['outro', 'Outro assunto']];
@@ -35,6 +35,7 @@ export function Plano() {
               {ehAdmin && !semLimites && <button className="btn primary" onClick={() => setPedindo(true)}>Pedir contratação ou upgrade</button>}
             </div>
             {plano.congelada && <span className="note" role="status">{TEXTO_CONGELADA}</span>}
+            {!plano.congelada && motivoSemDownload(plano) && <span className="note" role="status">{motivoSemDownload(plano)}</span>}
             {(plano.ciclo || plano.plano_inicio) && (
               <div className="stack" style={{ gap: 4 }}>
                 {plano.ciclo && <div className="row"><span>Cobrança</span><span className="spacer" /><b>{plano.ciclo === 'mensal' ? 'Mensal' : 'Anual'}</b></div>}

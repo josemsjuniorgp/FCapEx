@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js';
 import { supabase, tipoLinkInicial } from '../dados/supabase';
 import { carregarTodosParametros, ESCOPO_MODELO, carregarEmpresas, lerEmpresaDoOperador, lerPlano, registrarAcesso, type Empresa, type Moeda, type ParametrosEscopo } from '../dados/api';
-import type { SituacaoPlano } from '../dominio/planos';
+import { motivoSemDownload, type SituacaoPlano } from '../dominio/planos';
 import type { Parametros } from '../dominio/tipos';
 import { ehRestrito, papelNoProjeto as papelDe, podeEditarAlgumProjeto, podeEditarNoProjeto, veCarteira as veCarteiraDe, type AcessoMembro, type PapelAcesso } from '../dominio/acesso';
 
@@ -32,6 +32,8 @@ interface Ctx {
   somenteLeitura: boolean;
   /** pode exportar em Excel? Falso só quando a empresa está congelada pela plataforma (consulta sim, baixar não) */
   podeBaixar: boolean;
+  /** por que não pode baixar agora (empresa congelada ou garantia de 7 dias da pessoa física); nulo = pode */
+  motivoSemDownload: string | null;
   /** administrador que pode ALTERAR dados (padrões, parâmetros, clientes, carteira); em somente leitura vira falso. Para equipe e plano use ehAdmin. */
   adminEdita: boolean;
   /** tem acesso só a alguns projetos (plano Empresa)? */
@@ -152,7 +154,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       podeEditar: !somenteLeitura && (empresa?.papel === 'admin' || empresa?.papel === 'orcamentista'),
       ehAdmin: empresa?.papel === 'admin',
       somenteLeitura,
-      podeBaixar: !plano?.congelada,
+      podeBaixar: motivoSemDownload(plano) === null,
+      motivoSemDownload: motivoSemDownload(plano),
       adminEdita: !somenteLeitura && empresa?.papel === 'admin',
       restrito: !!acesso && ehRestrito(acesso),
       papelNoProjeto, podeEditarProjeto,

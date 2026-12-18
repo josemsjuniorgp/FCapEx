@@ -7,6 +7,15 @@ export const MSG_SEM_EXCLUIDAS = 'A seção Excluídas ainda não está ativa no
 /** O banco ainda não recebeu a migração 45: contrato por tipo de usuário e congelar empresa não existem. */
 export const MSG_SEM_CONTRATO = 'O contrato por tipo de usuário e o congelamento ainda não estão ativos no banco de dados (falta aplicar a migração 45 no Supabase).';
 
+/** O banco ainda não recebeu a migração 46: chamados e o marcador de pessoa física não existem. */
+export const MSG_SEM_CHAMADOS = 'Os chamados ainda não estão ativos (falta aplicar a migração 46 no Supabase e publicar a função "chamado").';
+export const MSG_SEM_PESSOA_FISICA = 'O marcador de pessoa física ainda não está ativo no banco de dados (falta aplicar a migração 46 no Supabase).';
+
+/** A mensagem de erro diz que a tabela não existe (PostgREST: "Could not find the table…"; Postgres: "relation … does not exist"). */
+export function tabelaAusente(msg: string, nome: string): boolean {
+  return msg.includes(nome) && (/could not find the table/i.test(msg) || /relation .* does not exist/i.test(msg));
+}
+
 /** A mensagem de erro diz que a função do banco não existe (PostgREST: "Could not find the function…"; Postgres: "function … does not exist"). */
 export function funcaoAusente(msg: string, nome: string): boolean {
   return msg.includes(nome) && (/could not find the function/i.test(msg) || /function .* does not exist/i.test(msg));

@@ -45,6 +45,8 @@ export function Termos() {
         <li>Mantenha o e-mail de cadastro atualizado: é para ele que enviamos os avisos do plano e dos Termos. Aviso enviado ao e-mail cadastrado vale como comunicação.</li>
         <li>Quem cria uma empresa no sistema torna-se o <b>Administrador</b> dela e responde pelas pessoas que convida e pelo papel que dá a cada uma
           (Administrador, Orçamentista, Gerência ou Somente leitura).</li>
+        <li><b>Tipos de usuário no plano Empresa.</b> O contrato define quantas vagas há de cada tipo: <b>Administrador</b> (quem cria a empresa; controla tudo), <b>usuário premium</b> (acessa quantos projetos o Administrador liberar)
+          e <b>usuário padrão</b> (acessa um único projeto). O Administrador convida as pessoas, escolhe o tipo de cada uma e responde por quem convida; não é possível convidar além das vagas contratadas.</li>
         <li>Você é responsável por manter as informações do cadastro corretas e por tudo que for feito com a sua conta. Se desconfiar de acesso indevido, avise-nos de imediato e troque a senha.</li>
       </ul>
 
@@ -53,25 +55,28 @@ export function Termos() {
       <ul>
         <li><b>Grátis:</b> para conhecer o sistema, com limites de uso (por exemplo, número de projetos, de linhas por Mapa e de usuários). A conta Grátis sem nenhum acesso por 30 dias é excluída, como explica a seção 5.</li>
         <li><b>Individual:</b> compra por projeto, com validade de 12 meses, sem renovação automática, para um usuário de cada papel (até 4 pessoas). Pode ser contratado por pessoa física ou por empresa.</li>
-        <li><b>Empresa:</b> assinatura mensal ou anual, de acordo com o número de usuários contratado; cada usuário é uma pessoa.</li>
+        <li><b>Empresa:</b> assinatura mensal ou anual, com <b>no mínimo 10 usuários</b> (padrão e premium, fora o Administrador). O contrato define as vagas de Administrador, de usuário padrão e de usuário premium (seção 2); cada usuário é uma pessoa.</li>
       </ul>
       <p>Podemos ajustar planos e preços. A mudança não afeta o período já pago e só vale para você a partir da próxima contratação ou renovação, com aviso prévio por e-mail.</p>
 
       <h2>4. Pagamento, nota fiscal, cancelamento e desistência</h2>
       <ul>
         <li>O valor, a forma de pagamento e o prazo de cada plano são os informados na contratação. O plano Empresa é uma assinatura por período (mensal ou anual): antes de qualquer cobrança recorrente, informamos como ela funciona, e você pode cancelar quando quiser, mantendo o acesso até o fim do período já pago.</li>
+        <li><b>Renovação e cancelamento.</b> O Administrador pode renovar o plano a qualquer momento. Na assinatura mensal, a renovação é automática quando a cobrança automática estiver ativa, e o Administrador pode cancelá-la a qualquer momento (o cancelamento nos avisa por e-mail).
+          Enquanto a cobrança automática não estiver ativa, a renovação e o cancelamento são pedidos por e-mail para <V v={RESPONSAVEL.emailContato} />.</li>
         <li>Emitimos <b>nota fiscal</b> dos valores pagos, em nome do CPF ou CNPJ informado na contratação. Informe dados corretos: a correção posterior depende do que a legislação fiscal permitir.</li>
         <li>Se um pagamento atrasar, avisamos por e-mail e, passado o prazo informado no aviso, o acesso passa a <b>somente leitura</b>. Seus dados não são apagados por atraso de pagamento.</li>
         <li>Os pagamentos são processados por um provedor de pagamento; o FCapEx não guarda os dados completos do seu cartão.</li>
         <li><b>Reembolso depois dos 7 dias.</b> Passado o prazo de desistência, não há reembolso do período já contratado, salvo falha do serviço atribuível a nós ou obrigação legal.</li>
         <li><b>Direito de desistência.</b> Se você contratar como consumidor (por exemplo, como pessoa física), pela internet, pode desistir em até <b>7 dias corridos</b> da contratação, sem precisar justificar, e devolvemos integralmente o valor pago. Para isso, escreva para <V v={RESPONSAVEL.emailContato} />.</li>
+        <li><b>Excel de quem contrata como pessoa física.</b> Nesse caso, a exportação em Excel só é liberada <b>depois dos 7 dias</b> de desistência, para que a desistência não aconteça depois de o conteúdo ser baixado; a consulta no sistema funciona normalmente desde o início.</li>
       </ul>
 
       <h2>5. Fim do acesso e exclusão dos dados</h2>
       <ul>
         <li>No plano Individual, ao fim dos 12 meses o projeto fica por <b>3 meses em somente leitura</b>; depois disso os dados são excluídos.</li>
-        <li>Antes de excluir qualquer dado por fim de plano, avisamos por e-mail os administradores da empresa <b>30, 7 e 1 dia antes</b> (se o prazo for combinado com menos antecedência, avisamos nos marcos que ainda restarem), e só excluímos depois de enviado ao menos um aviso.</li>
-        <li>Enquanto o acesso estiver disponível, mesmo em somente leitura, você pode <b>exportar em Excel</b> cada Mapa de Preços, revisão emitida, estudo de viabilidade e a Carteira de Investimentos.</li>
+        <li>Antes de excluir qualquer dado por fim de plano, avisamos por e-mail os administradores da empresa <b>30, 7 e 1 dia antes</b> (na assinatura mensal do plano Empresa, 7 e 1 dia antes; se o prazo for combinado com menos antecedência, avisamos nos marcos que ainda restarem), e só excluímos depois de enviado ao menos um aviso. Do início do período de aviso até a data da exclusão, o sistema também mostra <b>todos os dias</b> um lembrete para baixar as suas informações em Excel.</li>
+        <li>Enquanto o acesso estiver disponível, mesmo em somente leitura, você pode <b>exportar em Excel</b> cada Mapa de Preços, revisão emitida, estudo de viabilidade e a Carteira de Investimentos (para quem contrata como pessoa física, depois dos 7 dias de desistência).</li>
         <li>A exclusão alcança os projetos, Mapas, estudos, arquivos da Biblioteca e as contas de acesso das pessoas da empresa que não pertençam a outra empresa. Não é possível recuperar o que foi excluído.</li>
         <li><b>No plano Grátis</b>, a conta que ficar <b>30 dias sem nenhum acesso</b> é excluída. Quando faltarem 7 dias, avisamos por e-mail o administrador, informando o último dia para entrar; <b>entrar no sistema antes dessa data cancela a exclusão e reinicia a contagem</b>. A exclusão alcança os mesmos dados descritos acima e não pode ser desfeita: exporte em Excel o que quiser guardar.</li>
         <li>No plano Empresa, se a assinatura for cancelada, o acesso passa a somente leitura ao fim do período pago. Nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de exportá-lo.</li>
@@ -85,6 +90,8 @@ export function Termos() {
         atualização e a licitude dos dados e dos arquivos, e o direito de usá-los. Isso inclui dados pessoais de terceiros (por exemplo, nomes e contatos de clientes e fornecedores): você deve ter
         fundamento legal para inseri-los, e, quanto a eles, é você o responsável (controlador) e nós somos apenas o operador, como explica a <Link to="/privacidade">Política de Privacidade</Link>.
         Não somos responsáveis por dados informados de forma errada, incompleta ou desatualizada, nem por conteúdo que viole direitos de terceiros.</p>
+      <p>A responsabilidade pelo <b>uso dos dados</b> é <b>inteiramente do usuário</b>: o que você e as pessoas da sua equipe fazem com eles (cadastrar, alterar, exportar, compartilhar com terceiros ou usar para decidir) é de responsabilidade da sua empresa.
+        O Administrador responde pelo acesso que dá às pessoas que convida, e a empresa responde pelo uso que elas fazem. Não nos responsabilizamos por prejuízos que decorram do uso dos dados, dentro dos limites da lei.</p>
 
       <h2>7. Uso adequado</h2>
       <p>Você concorda em não: tentar acessar dados de outras empresas ou áreas do sistema que não sejam suas; usar o sistema para fins ilegais; sobrecarregar, copiar em massa ou
@@ -94,11 +101,13 @@ export function Termos() {
       <ul>
         <li><b>Por você:</b> pode parar de usar e pedir o encerramento da conta quando quiser; a exclusão segue o que está na seção 5.</li>
         <li><b>Por nós:</b> podemos suspender ou encerrar uma conta que descumpra estes Termos, por exemplo por uso ilícito, fraude, tentativa de acesso a dados de outros, violação de direitos de terceiros ou risco à segurança do sistema. Quando possível, avisamos por e-mail e damos prazo razoável para corrigir; havendo risco imediato ou ilegalidade, a suspensão pode ser imediata.</li>
+        <li><b>Congelamento:</b> em vez de encerrar, podemos <b>congelar</b> a empresa, por exemplo por pendência de pagamento ou descumprimento destes Termos. Congelada, a empresa continua visível para consulta, mas ninguém altera dados, convida pessoas nem baixa arquivos ou Excel até a regularização. Quando possível, avisamos por e-mail antes ou logo depois, e nenhum dado é apagado por causa do congelamento.</li>
         <li>No encerramento, o acesso e a exclusão seguem a seção 5. Nada disso afasta direitos que a lei garante a você.</li>
       </ul>
 
       <h2>9. Suporte e disponibilidade</h2>
-      <p>O suporte é prestado por e-mail, em <V v={RESPONSAVEL.emailContato} />, em dias úteis, e buscamos responder em prazo razoável. Trabalhamos para manter o sistema disponível,
+      <p>O suporte é prestado por e-mail, em <V v={RESPONSAVEL.emailContato} />, e por <b>chamados abertos dentro do sistema</b> (menu Chamados): cada chamado chega à nossa equipe por e-mail, a resposta vai para o e-mail de quem o abriu e, quando o assunto termina, marcamos o chamado como resolvido.
+        O atendimento é em dias úteis, e buscamos responder em prazo razoável. Trabalhamos para manter o sistema disponível,
         mas não prometemos funcionamento sem interrupções nem recuperação de dados perdidos ou apagados: podem ocorrer manutenções e falhas fora do nosso controle, e, quando programadas, procuramos avisar antes.
         Por isso recomendamos que você exporte periodicamente os documentos importantes em Excel.</p>
 
@@ -157,7 +166,7 @@ export function Privacidade() {
         <li><b>Dados técnicos:</b> tipo de navegador e registros de erros do sistema, usados para segurança e para corrigir falhas.</li>
         <li><b>Aceite dos Termos:</b> a versão dos Termos de Uso aceita e a data do aceite.</li>
         <li><b>Dados de contratação e fiscais:</b> nome, CPF ou CNPJ e endereço informados na compra, para emitir a nota fiscal.</li>
-        <li><b>Contato:</b> informações que você enviar ao pedir suporte ou demonstração.</li>
+        <li><b>Contato e chamados:</b> informações que você enviar ao pedir suporte ou demonstração e os chamados abertos dentro do sistema (seu e-mail, a empresa, o assunto e a mensagem).</li>
       </ul>
 
       <h2>3. Para que usamos e em que base legal</h2>
@@ -193,7 +202,7 @@ export function Privacidade() {
       <p>Nenhum sistema é totalmente imune a falhas. Se houver um incidente que possa trazer risco relevante aos titulares, comunicaremos você e a Autoridade Nacional de Proteção de Dados nos termos da lei.</p>
 
       <h2>6. Por quanto tempo guardamos</h2>
-      <p>Os pedidos de contato enviados pelo formulário do site são guardados por <b>30 dias</b>, contados do envio, e depois excluídos automaticamente. Se você quiser que sejam excluídos antes, é só pedir.</p>
+      <p>Os pedidos de contato enviados pelo formulário do site são guardados por <b>30 dias</b>, contados do envio, e depois excluídos automaticamente. Se você quiser que sejam excluídos antes, é só pedir. Os <b>chamados</b> abertos dentro do sistema ficam guardados enquanto a empresa existir e são excluídos junto com ela.</p>
       <p>Guardamos os dados enquanto a conta existir; no plano Grátis, a conta sem nenhum acesso por <b>30 dias</b> é excluída, com aviso por e-mail 7 dias antes. Depois que o acesso terminar, seguimos o que está nos Termos de Uso: aviso por e-mail, prazo para exportar em Excel e só então exclusão, que alcança também os arquivos da Biblioteca e as contas de acesso.</p>
       <p>Os <b>registros de acesso</b> ficam por 6 meses e depois são apagados, salvo ordem judicial ou requisição de autoridade para guardar por mais tempo. Os dados fiscais ficam pelo prazo que a lei exigir.
         Se existirem cópias de segurança da infraestrutura, elas deixam de existir no fim do ciclo de rotação do provedor.</p>
@@ -205,7 +214,7 @@ export function Privacidade() {
 
       <h2>8. Cookies e armazenamento no navegador</h2>
       <p>O sistema usa o armazenamento local do navegador somente para o que é necessário ao funcionamento: manter você conectado (sessão de login), lembrar a empresa que você selecionou e as suas
-        preferências de tela, como filtros, colunas ocultas e larguras de coluna, além de um marcador de que o acesso desta sessão já foi registrado. Esses itens são essenciais e ficam no seu próprio navegador.</p>
+        preferências de tela, como filtros, colunas ocultas e larguras de coluna, além de um marcador de que o acesso desta sessão já foi registrado e, perto do fim de um plano, de que o lembrete diário para baixar as informações já foi mostrado hoje. Esses itens são essenciais e ficam no seu próprio navegador.</p>
       <p>Hoje <b>não usamos</b> cookies de publicidade, ferramentas de análise de visitas nem rastreadores de terceiros, no sistema e no site de apresentação. O monitoramento de erros (Sentry) não usa cookies
         e não recebe o seu e-mail nem o conteúdo dos seus projetos. Se um dia passarmos a medir visitas ou a usar cookies não essenciais, pediremos o seu consentimento antes e atualizaremos esta Política.</p>
 

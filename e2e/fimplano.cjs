@@ -50,6 +50,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     if (!/20 dias/.test(t) || !/depois são excluídos/.test(t)) throw new Error('faixa: ' + t);
     if (!(await p.getByRole('button', { name: 'Inserir item' }).isEnabled())) throw new Error('ainda deveria editar');
     await p.screenshot({ path: `${S}/shots/fimplano-1-aviso.png` });
+    // Individual no período de aviso: a janela diária (uma vez por dia) aparece; fecha para seguir
+    await p.getByRole('button', { name: 'Entendi' }).click();
   });
 
   await passo('Plano mostra a data do fim e a exclusão prevista só depois do fim', async () => {

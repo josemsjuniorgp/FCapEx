@@ -4,7 +4,7 @@
  * Ao mudar o texto (de qualquer forma que altere direitos ou deveres), troque `VERSAO_TERMOS` e `RESUMO_MUDANCAS`:
  * quem aceitou outra versão vê a tela de novo aceite no próximo acesso e só continua depois de aceitar.
  */
-export const VERSAO_TERMOS = '2026-12-15';
+export const VERSAO_TERMOS = '2026-12-18';
 export const PENDENTE = '[a preencher]';
 
 export const RESPONSAVEL = {
@@ -19,6 +19,13 @@ export const RESPONSAVEL = {
 
 /** O que mudou nesta versão, em poucas linhas (aparece na tela de novo aceite). Troque junto com `VERSAO_TERMOS`. */
 export const RESUMO_MUDANCAS = [
+  'Plano Empresa com três tipos de usuário: Administrador, usuário premium (vários projetos) e usuário padrão (um único projeto), com vagas definidas em contrato e no mínimo 10 usuários.',
+  'Renovação do plano a qualquer momento pelo Administrador; na assinatura mensal, renovação automática (quando a cobrança automática estiver ativa) e cancelamento a qualquer momento.',
+  'Quem contrata como pessoa física só exporta em Excel depois dos 7 dias de desistência.',
+  'Avisos de fim de plano: 30, 7 e 1 dia no plano anual; 7 e 1 dia no mensal; e um lembrete diário no sistema para baixar as informações antes da exclusão dos dados.',
+  'Congelamento da empresa: os dados ficam visíveis, mas nada é alterado, convidado nem baixado até a regularização.',
+  'Chamados de suporte abertos dentro do sistema.',
+  'A responsabilidade pelo uso dos dados é inteiramente do usuário e da sua empresa.',
   'O plano Individual passa a poder ser contratado por pessoa física, com o direito de desistir em 7 dias (CDC, art. 49).',
   'Deixamos claro que o FCapEx é um sistema: os dados e os resultados são de responsabilidade de quem os cadastra e usa.',
   'Novas cláusulas: capacidade e idade, suspensão e encerramento, suporte e disponibilidade, confidencialidade, licença de uso, incidentes de segurança e nota fiscal.',

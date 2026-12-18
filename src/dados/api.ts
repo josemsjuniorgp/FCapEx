@@ -1,6 +1,6 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, painelDaVersaoAntiga } from './painelCompat';
+import { funcaoAusente, MSG_SEM_CHAMADOS, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
@@ -795,10 +795,14 @@ export interface CardEmpresa {
   congelada_em?: string | null; congelada_motivo?: string | null;
   usuarios_admin?: number | null; usuarios_padrao?: number | null; usuarios_premium?: number | null;
   admin_usado?: number; padrao_usado?: number; premium_usado?: number;
+  /** pessoa física e chamados (migração 46; ausentes em banco sem ela) */
+  pessoa_fisica?: boolean; chamados_abertos?: number;
 }
 export interface PainelEmpresas {
   /** empresas ativas e empresas na seção Excluídas (os dois números não dependem da aba aberta) */
   total_empresas: number; total_excluidas: number; contas: number;
+  /** chamados de suporte em aberto (migração 46) */
+  chamados_abertos?: number;
   /** por plano, só da seção aberta */
   por_plano: Record<string, number>;
   /** quantas empresas atendem à busca e ao filtro (o total das páginas) */
@@ -880,3 +884,53 @@ export async function definirContratoEmpresa(id: string, c: ContratoEmpresa) {
 /** Congela a empresa: só consulta, sem alterar nem baixar. O motivo só o operador vê. */
 export async function congelarEmpresa(id: string, motivo: string) { await rpcContrato('congelar_empresa', { emp: id, p_motivo: motivo }); }
 export async function descongelarEmpresa(id: string) { await rpcContrato('descongelar_empresa', { emp: id }); }
+
+// ---- pessoa física e chamados (migração 46)
+/** Marca (ou desmarca) o contratante como pessoa física: o Excel só libera depois dos 7 dias de garantia. Só o operador. */
+export async function definirPessoaFisica(id: string, pessoaFisica: boolean) {
+  const r = await supabase.rpc('definir_pessoa_fisica', { emp: id, p_pf: pessoaFisica });
+  if (r.error && funcaoAusente(r.error.message, 'definir_pessoa_fisica')) throw new Error(MSG_SEM_PESSOA_FISICA);
+  ok(r);
+}
+
+export type SituacaoChamado = 'aberto' | 'resolvido';
+export interface Chamado {
+  id: string; numero: number; criado_em: string; empresa_id: string; email: string;
+  assunto: string; mensagem: string; status: SituacaoChamado; resolvido_em: string | null;
+}
+/** Chamados da pessoa (e, para o administrador, os da empresa toda), do mais novo para o mais antigo. */
+export async function listarChamados(empresaId: string): Promise<Chamado[]> {
+  const r = await supabase.from('chamados').select('id, numero, criado_em, empresa_id, email, assunto, mensagem, status, resolvido_em')
+    .eq('empresa_id', empresaId).order('criado_em', { ascending: false }).limit(100);
+  if (r.error && tabelaAusente(r.error.message, 'chamados')) throw new Error(MSG_SEM_CHAMADOS);
+  return ok(r) as Chamado[];
+}
+/** Abre um chamado: grava e avisa a equipe do FCapEx por e-mail (a resposta vem pelo e-mail da pessoa). Devolve o número. */
+export async function abrirChamado(empresaId: string, assunto: string, mensagem: string): Promise<number> {
+  const { data, error } = await supabase.functions.invoke('chamado', { body: { empresa_id: empresaId, assunto, mensagem } });
+  if (error) {
+    let msg = error.message;
+    const resp = (error as { context?: Response }).context;
+    try {
+      const corpo = await resp?.json();
+      if (corpo?.erro) msg = corpo.erro;
+      else if (resp?.status === 404 || corpo?.code === 'NOT_FOUND') throw new Error(MSG_SEM_CHAMADOS);
+    } catch (e) { if (e instanceof Error && e.message === MSG_SEM_CHAMADOS) throw e; /* sem corpo */ }
+    throw new Error(traduzErro(msg));
+  }
+  return (data as { numero: number }).numero;
+}
+
+export interface ChamadoPainel extends Chamado { empresa_nome: string; plano: string; email_enviado: boolean }
+export interface ListaChamadosPainel { abertos: number; resolvidos: number; itens: ChamadoPainel[] }
+/** Painel da plataforma: todos os chamados (só o operador). */
+export async function listarChamadosPainel(status: SituacaoChamado | 'todos' = 'aberto'): Promise<ListaChamadosPainel> {
+  const r = await supabase.rpc('listar_chamados', { p_status: status });
+  if (r.error && funcaoAusente(r.error.message, 'listar_chamados')) throw new Error(MSG_SEM_CHAMADOS);
+  return ok(r) as ListaChamadosPainel;
+}
+export async function resolverChamado(id: string, resolvido: boolean) {
+  const r = await supabase.rpc('resolver_chamado', { p_id: id, p_resolvido: resolvido });
+  if (r.error && funcaoAusente(r.error.message, 'resolver_chamado')) throw new Error(MSG_SEM_CHAMADOS);
+  ok(r);
+}

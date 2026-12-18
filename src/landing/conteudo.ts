@@ -100,7 +100,7 @@ export const PERGUNTAS: { p: string; r: string }[] = [
   { p: 'Tem material para aprender a usar?', r: 'Sim. O sistema traz um manual passo a passo e um curso teórico, com exercícios e gabarito, na área logada.' },
   { p: 'Posso testar antes de contratar?', r: 'Sim. O plano Grátis permite conhecer o sistema: 1 projeto, até 30 linhas por Mapa de Preços e 1 usuário. A conta Grátis sem nenhum acesso por 30 dias é excluída, com aviso por e-mail 7 dias antes.' },
   { p: 'Qual a diferença entre o plano Individual e o Empresa?', r: 'O Individual é a compra de um projeto por 12 meses e já inclui 4 pessoas, uma em cada papel. No Empresa você paga por usuário, cada usuário é uma pessoa, e a cobrança é mensal ou anual.' },
-  { p: 'Posso contratar como pessoa física? E se eu desistir?', r: 'Sim. O plano Individual pode ser comprado por pessoa física ou por empresa. Contratando pela internet como consumidor, você pode desistir em até 7 dias corridos da contratação e devolvemos o valor pago.' },
+  { p: 'Posso contratar como pessoa física? E se eu desistir?', r: 'Sim. O plano Individual pode ser comprado por pessoa física ou por empresa. Contratando pela internet como consumidor, você pode desistir em até 7 dias corridos da contratação e devolvemos o valor pago. Por isso, para pessoa física, a exportação em Excel é liberada depois desse prazo de 7 dias.' },
   { p: 'O que acontece quando o plano Individual termina?', r: 'O projeto fica 3 meses em somente leitura e depois os dados são apagados. Antes disso avisamos por e-mail 30, 7 e 1 dia antes, e você pode exportar em Excel seus Mapas e estudos a qualquer momento. A exclusão leva também os arquivos da Biblioteca e as contas de acesso.' },
 ];
 

@@ -8,6 +8,8 @@
 
 > Os arquivos do exemplo foram gerados pelo roteiro automático do manual, que **abre cada planilha e confere os nomes das abas**.
 >
+> **Quando o botão Exportar Excel fica desligado.** Em duas situações o sistema não deixa baixar: a empresa está **congelada** pela equipe do FCapEx, ou o plano foi contratado por **pessoa física** e ainda não passaram os **7 dias** de desistência. Em ambos os casos, o texto ao passar o mouse sobre o botão diz o motivo e, no segundo, a data de liberação (a página **Plano** também mostra).
+>
 > **⚠️ Relatório em PDF.** O sistema **ainda não** gera relatório em PDF do estudo (a tela **Relatório** mostra *"Relatório em PDF: próxima etapa"*). Por enquanto, a apresentação é montada a partir do Excel e das telas.
 
 ---

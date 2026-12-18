@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { funcaoAusente, MSG_SEM_EXCLUIDAS, painelDaVersaoAntiga } from './painelCompat';
+import { funcaoAusente, MSG_SEM_CHAMADOS, MSG_SEM_EXCLUIDAS, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 
 describe('painel sem a migração 44', () => {
   it('reconhece a mensagem do PostgREST de função inexistente (a do print real)', () => {
@@ -21,4 +21,11 @@ describe('painel sem a migração 44', () => {
     expect(r.total).toBe(1);
   });
   it('a mensagem para o usuário manda aplicar a migração 44', () => { expect(MSG_SEM_EXCLUIDAS).toMatch(/migração 44/); });
+  it('tabela ausente (migração 46): reconhece o erro do PostgREST e do Postgres', () => {
+    expect(tabelaAusente("Could not find the table 'public.chamados' in the schema cache", 'chamados')).toBe(true);
+    expect(tabelaAusente('relation "public.chamados" does not exist', 'chamados')).toBe(true);
+    expect(tabelaAusente("Could not find the table 'public.outra' in the schema cache", 'chamados')).toBe(false);
+    expect(tabelaAusente('JWT expired', 'chamados')).toBe(false);
+    expect(MSG_SEM_CHAMADOS).toMatch(/migração 46/);
+  });
 });

@@ -1600,3 +1600,74 @@ select pg_temp.confere((select licenca from public.membros where empresa_id = (s
 delete from public.empresas where id in ((select v from ids where k='EC'), (select v from ids where k='ED'));
 delete from storage.objects where name like '%/a.xlsx';
 delete from auth.users where email ~ '^u[0-9]+@c$';
+
+-- ---------------------------------------------------------------------------
+-- 49) Pessoa física (Excel só após 7 dias) e chamados (migração 20261218000046)
+-- ---------------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000201', 'pf@x'), ('00000000-0000-0000-0000-000000000202', 'adm2@x'), ('00000000-0000-0000-0000-000000000203', 'colega@x');
+with x as (insert into public.empresas (nome, plano, plano_inicio, plano_fim) values ('Pessoa Fisica', 'individual', now() - interval '2 days', now() + interval '363 days') returning id) insert into ids select 'PF', id from x;
+with x as (insert into public.empresas (nome, plano) values ('Outra Empresa', 'individual') returning id) insert into ids select 'OE', id from x;
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000201', 'admin' from ids where k='PF';
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000202', 'admin' from ids where k='OE';
+-- só o operador marca pessoa física
+select pg_temp.como('00000000-0000-0000-0000-000000000201');
+select pg_temp.deve_falhar(format($q$select public.definir_pessoa_fisica(%L, true)$q$, (select v from ids where k='PF')), 'cliente marcar a própria empresa como pessoa física');
+select pg_temp.deve_falhar(format($q$update public.empresas set pessoa_fisica = true where id = %L$q$, (select v from ids where k='PF')), 'cliente editar pessoa_fisica direto na tabela');
+select pg_temp.confere(public.situacao_plano((select v from ids where k='PF')) ->> 'excel_liberado_em' is null, 'sem marcar pessoa física o Excel está liberado');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.definir_pessoa_fisica((select v from ids where k='PF'), true);
+select pg_temp.confere((select (x ->> 'pessoa_fisica')::boolean from jsonb_array_elements(public.painel_empresas(busca => 'Pessoa Fisica') -> 'itens') x limit 1), 'painel: mostra pessoa física');
+-- o operador nunca é barrado
+select pg_temp.confere(public.situacao_plano((select v from ids where k='PF')) ->> 'excel_liberado_em' is null, 'operador: Excel sempre liberado');
+select pg_temp.como('00000000-0000-0000-0000-000000000201');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='PF')) ->> 'excel_liberado_em')::timestamptz > now() + interval '4 days 23 hours'
+  and (public.situacao_plano((select v from ids where k='PF')) ->> 'excel_liberado_em')::timestamptz < now() + interval '5 days 1 hour', 'pessoa física com 2 dias de plano: Excel libera em 5 dias (7 dias do início)');
+reset role;
+update public.empresas set plano_inicio = now() - interval '8 days' where id = (select v from ids where k='PF');
+select pg_temp.como('00000000-0000-0000-0000-000000000201');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='PF')) ->> 'excel_liberado_em')::timestamptz < now(), 'depois de 7 dias a data de liberação já passou');
+reset role;
+update public.empresas set plano_inicio = null, criado_em = now() - interval '1 day' where id = (select v from ids where k='PF');
+select pg_temp.como('00000000-0000-0000-0000-000000000201');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='PF')) ->> 'excel_liberado_em')::timestamptz > now() + interval '5 days', 'sem início do plano, conta 7 dias da criação');
+reset role;
+
+-- chamados: a função de servidor grava (aqui, direto); o cliente só lê; quem opera lista e resolve
+insert into public.chamados (empresa_id, usuario_id, email, assunto, mensagem)
+  select v, '00000000-0000-0000-0000-000000000201', 'pf@x.com', 'Dúvida sobre o Excel', 'Quando libera?' from ids where k='PF';
+insert into public.chamados (empresa_id, usuario_id, email, assunto, mensagem)
+  select v, '00000000-0000-0000-0000-000000000202', 'adm2@x.com', 'Outro assunto', 'Mensagem da outra empresa' from ids where k='OE';
+select pg_temp.confere((select count(*) from public.chamados) = 2 and (select min(numero) from public.chamados) < (select max(numero) from public.chamados), 'chamados ganham número sequencial');
+select pg_temp.como('00000000-0000-0000-0000-000000000201');
+select pg_temp.confere((select count(*) from public.chamados) = 1 and (select assunto from public.chamados) = 'Dúvida sobre o Excel', 'cliente lê só os chamados da própria empresa');
+select pg_temp.deve_falhar(format($q$insert into public.chamados (empresa_id, usuario_id, email, assunto, mensagem) values (%L, '00000000-0000-0000-0000-000000000201', 'pf@x.com', 'Forjado', 'não deveria gravar')$q$, (select v from ids where k='PF')), 'cliente gravar chamado direto na tabela');
+select pg_temp.deve_falhar($q$update public.chamados set status = 'resolvido'$q$, 'cliente resolver o próprio chamado');
+select pg_temp.deve_falhar($q$select public.listar_chamados()$q$, 'cliente listar todos os chamados');
+select pg_temp.deve_falhar(format($q$select public.resolver_chamado(%L)$q$, (select id from public.chamados limit 1)), 'cliente resolver chamado pela função');
+reset role;
+-- colega comum da empresa não vê o chamado de outro colega; administrador da empresa vê
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000203', 'leitura' from ids where k='PF';
+select pg_temp.como('00000000-0000-0000-0000-000000000203');
+select pg_temp.confere((select count(*) from public.chamados) = 0, 'colega sem ser administrador não lê chamado de outra pessoa');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((public.listar_chamados() ->> 'abertos')::int = 2 and jsonb_array_length(public.listar_chamados() -> 'itens') = 2, 'operador lista os 2 chamados abertos');
+select pg_temp.confere((select x ->> 'empresa_nome' from jsonb_array_elements(public.listar_chamados() -> 'itens') x where x ->> 'assunto' = 'Outro assunto') = 'Outra Empresa', 'a lista traz a empresa de cada chamado');
+select pg_temp.confere((select (x ->> 'chamados_abertos')::int from jsonb_array_elements(public.painel_empresas(busca => 'Pessoa Fisica') -> 'itens') x limit 1) = 1
+  and (public.painel_empresas() ->> 'chamados_abertos')::int = 2, 'painel conta os chamados abertos');
+select public.resolver_chamado((select id from public.chamados where assunto = 'Outro assunto'));
+select pg_temp.confere((public.listar_chamados() ->> 'abertos')::int = 1 and (public.listar_chamados() ->> 'resolvidos')::int = 1, 'chamado resolvido sai dos abertos');
+select pg_temp.confere((select status = 'resolvido' and resolvido_em is not null and resolvido_por = '00000000-0000-0000-0000-0000000000fa' from public.chamados where assunto = 'Outro assunto'), 'resolver grava quem e quando');
+select public.resolver_chamado((select id from public.chamados where assunto = 'Outro assunto'), false);
+select pg_temp.confere((select status = 'aberto' and resolvido_em is null and resolvido_por is null from public.chamados where assunto = 'Outro assunto'), 'reabrir limpa a resolução');
+select pg_temp.deve_falhar($q$select public.listar_chamados('qualquer')$q$, 'situação de chamado inválida');
+reset role;
+-- empresa congelada ou com plano encerrado ainda abre chamado (a função de servidor grava sem o gatilho de plano encerrado)
+update public.empresas set plano_fim = now() - interval '1 day', congelada_em = now() where id = (select v from ids where k='PF');
+insert into public.chamados (empresa_id, usuario_id, email, assunto, mensagem) select v, '00000000-0000-0000-0000-000000000201', 'pf@x.com', 'Preciso falar', 'Empresa congelada' from ids where k='PF';
+select pg_temp.confere((select count(*) from public.chamados where empresa_id = (select v from ids where k='PF')) = 2, 'empresa congelada com plano encerrado ainda registra chamado');
+-- apagar a empresa leva os chamados; apagar a conta preserva o chamado sem a pessoa
+delete from public.empresas where id = (select v from ids where k='PF');
+select pg_temp.confere((select count(*) from public.chamados where assunto in ('Dúvida sobre o Excel', 'Preciso falar')) = 0, 'apagar a empresa apaga os chamados');
+delete from public.empresas where id = (select v from ids where k='OE');
+delete from auth.users where id in ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000202', '00000000-0000-0000-0000-000000000203');

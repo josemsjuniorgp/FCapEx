@@ -30,6 +30,10 @@ export interface SituacaoPlano {
   congelada?: boolean;
   /** vagas do contrato do plano Empresa por tipo de usuário; ausente = sem contrato novo (valem só os limites antigos) */
   vagas?: Vagas | null;
+  /** contratante pessoa física (marcado pela plataforma): o Excel só libera depois dos 7 dias de garantia. Ausente em banco sem a atualização. */
+  pessoa_fisica?: boolean;
+  /** quando o Excel é liberado (ISO); nulo = já liberado. Vem nulo também para quem opera a plataforma. */
+  excel_liberado_em?: string | null;
 }
 
 export type Ciclo = 'mensal' | 'anual';
@@ -154,12 +158,12 @@ export function textoDaFaixa(e: EstadoDoPlano, s: SituacaoPlano): string | null 
   const individual = s.plano === 'individual';
   if (e.tipo === 'aviso') {
     return `Seu plano ${s.nome} termina em ${dataCurta(e.fim)} (${diasTexto(e.dias)}). Depois dessa data a empresa passa a somente leitura: você ainda consulta e baixa tudo em Excel, mas não edita.`
-      + (individual ? ' Os dados ficam 3 meses em somente leitura e depois são excluídos.' : '')
+      + (individual ? ' Os dados ficam 3 meses em somente leitura e depois são excluídos: baixe as suas informações em Excel enquanto há tempo.' : '')
       + ' Para renovar, escreva para contato@fcapex.com.br.';
   }
   if (e.tipo === 'leitura') {
     return `O plano ${s.nome} terminou em ${dataCurta(e.fim)}: a empresa está em somente leitura. Você pode consultar e exportar em Excel.`
-      + (e.exclusao ? ` Os dados serão excluídos em ${dataCurta(e.exclusao)}${e.diasParaExclusao !== null ? ` (${diasTexto(e.diasParaExclusao)})` : ''}.` : '')
+      + (e.exclusao ? ` Os dados serão excluídos em ${dataCurta(e.exclusao)}${e.diasParaExclusao !== null ? ` (${diasTexto(e.diasParaExclusao)})` : ''}: baixe as suas informações em Excel antes.` : '')
       + ' Para voltar a editar, renove o plano: contato@fcapex.com.br.';
   }
   return null;
@@ -167,3 +171,40 @@ export function textoDaFaixa(e: EstadoDoPlano, s: SituacaoPlano): string | null 
 
 /** Texto da faixa quando a empresa está congelada pela plataforma (vale antes de qualquer aviso de prazo). */
 export const TEXTO_CONGELADA = 'Esta empresa está congelada: você pode consultar os dados, mas não pode alterar nem baixar nada. Para liberar, escreva para contato@fcapex.com.br.';
+
+// ---------------------------------------------------------------
+// Download (Excel): congelamento e garantia de 7 dias da pessoa física
+// ---------------------------------------------------------------
+
+/** Dias de garantia (arrependimento) do plano contratado por pessoa física: o Excel só é liberado depois deles. */
+export const DIAS_DE_GARANTIA = 7;
+export const TEXTO_SEM_BAIXAR_CONGELADA = 'Empresa congelada: não é possível baixar.';
+
+/** Por que o Excel está bloqueado agora; nulo = liberado. O Excel é gerado no navegador, então o bloqueio é desta camada (o servidor só avisa a data). */
+export function motivoSemDownload(s: SituacaoPlano | null, agora: Date = new Date()): string | null {
+  if (!s) return null;
+  if (s.congelada) return TEXTO_SEM_BAIXAR_CONGELADA;
+  if (s.excel_liberado_em) {
+    const d = new Date(s.excel_liberado_em);
+    if (!Number.isNaN(d.getTime()) && d.getTime() > agora.getTime())
+      return `O Excel será liberado em ${dataCurta(d)}, depois dos ${DIAS_DE_GARANTIA} dias de garantia do plano.`;
+  }
+  return null;
+}
+
+/**
+ * Aviso diário para baixar as informações: vale do começo do período de aviso do fim do plano até a exclusão dos dados
+ * (só existe exclusão no Individual). Devolve o texto do aviso, ou nulo se não há o que avisar.
+ */
+export function avisoDeDownload(s: SituacaoPlano | null, agora: Date = new Date()): { titulo: string; texto: string } | null {
+  if (!s || !s.exclusao_prevista || s.congelada) return null;
+  const e = estadoDoPlano(s, agora);
+  if (e.tipo !== 'aviso' && e.tipo !== 'leitura') return null;
+  const exclusao = new Date(s.exclusao_prevista);
+  if (Number.isNaN(exclusao.getTime()) || exclusao.getTime() <= agora.getTime()) return null;
+  const dias = Math.max(1, diasAte(agora, exclusao));
+  return {
+    titulo: 'Baixe as suas informações',
+    texto: `Os dados desta empresa serão excluídos em ${dataCurta(exclusao)} (${diasTexto(dias)}). Baixe em Excel o que você quer guardar: os Mapas de Preços, os relatórios dos estudos e a Carteira de Investimentos.`,
+  };
+}

@@ -6,6 +6,7 @@ import {
   apagarEmpresaGratis, congelarEmpresa, descongelarEmpresa, excluirCliente, excluirEmpresa, excluirProjeto, listarClientes, listarProjetos, painelEmpresas, restaurarEmpresa,
   type CardEmpresa, type Cliente, type PainelEmpresas, type Projeto,
 } from '../dados/api';
+import { ChamadosPainel } from './ChamadosPainel';
 import { ContratoDialogo } from './ContratoEmpresa';
 
 const POR_PAGINA = 60;
@@ -31,6 +32,7 @@ export function Painel() {
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [plano, setPlano] = useState('');
   const [aba, setAba] = useState<'ativas' | 'excluidas'>('ativas');
+  const [verChamados, setVerChamados] = useState(false);          // aba Chamados aberta (no lugar da lista de empresas)
   const [aberta, setAberta] = useState<string | null>(null);        // card com "Clientes e projetos" aberto
   const [excluindo, setExcluindo] = useState<string | null>(null);  // card com a confirmação de exclusão da empresa aberta
   const [digitado, setDigitado] = useState('');
@@ -55,7 +57,7 @@ export function Painel() {
 
   async function abrir(empresaId: string, destino = '/') { ir(destino); await escolherEmpresa(empresaId); }
 
-  function trocarAba(a: 'ativas' | 'excluidas') { if (a === aba) return; setAba(a); setPlano(''); setCards([]); setDados(null); }
+  function trocarAba(a: 'ativas' | 'excluidas') { setVerChamados(false); if (a === aba) return; setAba(a); setPlano(''); setCards([]); setDados(null); }
 
   /** Plano Grátis: apaga de vez (pede o nome). Plano contratado: vai para Excluídas, sem apagar nada. */
   async function excluir(c: CardEmpresa) {
@@ -101,15 +103,19 @@ export function Painel() {
       )}
 
       <div className="row" role="tablist" aria-label="Situação das empresas" style={{ marginBottom: 12, gap: 8 }}>
-        <button role="tab" aria-selected={aba === 'ativas'} className={`btn small${aba === 'ativas' ? ' primary' : ''}`} onClick={() => trocarAba('ativas')}>
+        <button role="tab" aria-selected={!verChamados && aba === 'ativas'} className={`btn small${!verChamados && aba === 'ativas' ? ' primary' : ''}`} onClick={() => trocarAba('ativas')}>
           Ativas{dados ? ` (${dados.total_empresas})` : ''}
         </button>
-        <button role="tab" aria-selected={aba === 'excluidas'} className={`btn small${aba === 'excluidas' ? ' primary' : ''}`} onClick={() => trocarAba('excluidas')}>
+        <button role="tab" aria-selected={!verChamados && aba === 'excluidas'} className={`btn small${!verChamados && aba === 'excluidas' ? ' primary' : ''}`} onClick={() => trocarAba('excluidas')}>
           Excluídas{dados ? ` (${dados.total_excluidas})` : ''}
+        </button>
+        <button role="tab" aria-selected={verChamados} className={`btn small${verChamados ? ' primary' : ''}`} onClick={() => setVerChamados(true)}>
+          Chamados{dados?.chamados_abertos ? ` (${dados.chamados_abertos} em aberto)` : ''}
         </button>
       </div>
 
-      {dados && (
+      {verChamados && <ChamadosPainel aoMudar={() => carregar(0)} abrirEmpresa={id => abrir(id)} />}
+      {!verChamados && dados && (
         <div className="kpis" style={{ borderRadius: 10, border: '1px solid var(--line)', marginBottom: 14 }}>
           <div className="kpi"><small>{aba === 'ativas' ? 'Empresas' : 'Empresas excluídas'}</small><b>{aba === 'ativas' ? dados.total_empresas : dados.total_excluidas}</b></div>
           <div className="kpi"><small>Contas de usuário</small><b>{dados.contas}</b></div>
@@ -122,16 +128,16 @@ export function Painel() {
         </div>
       )}
 
-      <div className="tools row" style={{ marginBottom: 14 }}>
+      {!verChamados && <div className="tools row" style={{ marginBottom: 14 }}>
         <input className="in" type="search" placeholder="Buscar por empresa ou e-mail do responsável" aria-label="Buscar empresa" style={{ flex: '1 1 320px' }}
           value={busca} onChange={e => setBusca(e.target.value)} />
         {plano && <button className="btn small" onClick={() => setPlano('')}>Limpar filtro de plano</button>}
         {dados && <span className="note">{plural(dados.total, 'empresa', 'empresas')}{buscaAplicada || plano ? ' com este filtro' : ''}</span>}
-      </div>
+      </div>}
 
-      {dados && !cards.length && <Vazio>{buscaAplicada || plano ? 'Nenhuma empresa com esse filtro.' : aba === 'excluidas' ? 'Nenhuma empresa excluída.' : 'Ainda não há empresas cadastradas.'}</Vazio>}
+      {!verChamados && dados && !cards.length && <Vazio>{buscaAplicada || plano ? 'Nenhuma empresa com esse filtro.' : aba === 'excluidas' ? 'Nenhuma empresa excluída.' : 'Ainda não há empresas cadastradas.'}</Vazio>}
 
-      <div className="cards" aria-label="Empresas" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))' }}>
+      {!verChamados && <div className="cards" aria-label="Empresas" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))' }}>
         {cards.map(c => {
           const sit = situacao(c);
           return (
@@ -146,6 +152,8 @@ export function Painel() {
                 <span className="chip">{plural(c.projetos, 'projeto', 'projetos')}</span>
                 <span className="chip">{plural(c.clientes, 'cliente', 'clientes')}</span>
                 <span className="chip">{plural(c.membros, 'pessoa', 'pessoas')}</span>
+                {c.pessoa_fisica && <span className="chip" title="Contratante pessoa física: o Excel só libera depois dos 7 dias de garantia">Pessoa física</span>}
+                {!!c.chamados_abertos && <span className="chip">{plural(c.chamados_abertos, 'chamado aberto', 'chamados abertos')}</span>}
               </div>
               {c.usuarios_padrao != null && (
                 <div className="meta" aria-label="Contrato">
@@ -210,11 +218,11 @@ export function Painel() {
             </article>
           );
         })}
-      </div>
+      </div>}
 
       {contrato && <ContratoDialogo empresa={contrato === 'novo' ? undefined : contrato} onFechar={() => setContrato(null)} onFeito={() => carregar(0)} />}
 
-      {dados && cards.length < dados.total && (
+      {!verChamados && dados && cards.length < dados.total && (
         <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
           <button className="btn" onClick={() => carregar(cards.length)}>Mostrar mais empresas ({cards.length} de {dados.total})</button>
         </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ehMensagemDeLimite, estadoDoPlano, fracaoDeUso, textoDaFaixa, limpaMensagemDeLimite, motivoImportacaoNaoCabe, motivoSemLinha, motivoSemProjeto, motivoSemVaga,
-  usoDoPlano, diasDeAviso, motivoSemVagaDoTipo, temVagasPorTipo, tipoComVaga, type SituacaoPlano, type Vagas,
+  usoDoPlano, diasDeAviso, motivoSemVagaDoTipo, temVagasPorTipo, tipoComVaga, motivoSemDownload, avisoDeDownload, type SituacaoPlano, type Vagas,
 } from './planos';
 
 const gratis: SituacaoPlano = { plano: 'gratis', nome: 'Grátis', max_projetos: 1, max_linhas_mapa: 30, max_usuarios: 1, um_por_papel: false, projetos: 1, usuarios: 1, maior_mapa: 12 };
@@ -150,5 +150,33 @@ describe('ciclo do plano e empresa congelada', () => {
     const m = 'EMPRESA_CONGELADA: Esta empresa está congelada e só pode ser consultada.';
     expect(ehMensagemDeLimite(m)).toBe(true);
     expect(limpaMensagemDeLimite(m)).toBe('Esta empresa está congelada e só pode ser consultada.');
+  });
+
+  it('download: congelada bloqueia; pessoa física só depois dos 7 dias; sem marca, livre', () => {
+    const agora = new Date('2026-12-18T12:00:00Z');
+    expect(motivoSemDownload(null, agora)).toBeNull();
+    expect(motivoSemDownload(livre, agora)).toBeNull();
+    expect(motivoSemDownload({ ...livre, congelada: true }, agora)).toContain('congelada');
+    expect(motivoSemDownload({ ...livre, pessoa_fisica: true, excel_liberado_em: '2026-12-22T12:00:00Z' }, agora)).toBe('O Excel será liberado em 22/12/2026, depois dos 7 dias de garantia do plano.');
+    expect(motivoSemDownload({ ...livre, pessoa_fisica: true, excel_liberado_em: '2026-12-10T12:00:00Z' }, agora)).toBeNull();      // a data já passou
+    expect(motivoSemDownload({ ...livre, pessoa_fisica: true, excel_liberado_em: null }, agora)).toBeNull();                          // operador ou já liberado
+    expect(motivoSemDownload({ ...livre, congelada: true, pessoa_fisica: true, excel_liberado_em: '2026-12-22T12:00:00Z' }, agora)).toContain('congelada');
+  });
+  it('aviso diário de download: só no Individual, do início do aviso até a exclusão', () => {
+    const ind: SituacaoPlano = { ...livre, plano: 'individual', nome: 'Individual', plano_fim: '2027-01-10T12:00:00Z', exclusao_prevista: '2027-04-10T12:00:00Z', somente_leitura: false };
+    expect(avisoDeDownload(ind, new Date('2026-11-01T12:00:00Z'))).toBeNull();                                  // 70 dias antes do fim: ainda não é o período de aviso
+    const a = avisoDeDownload(ind, new Date('2026-12-20T12:00:00Z'));                                           // 21 dias antes do fim
+    expect(a?.titulo).toBe('Baixe as suas informações');
+    expect(a?.texto).toContain('10/04/2027');
+    const l = avisoDeDownload({ ...ind, somente_leitura: true }, new Date('2027-02-01T12:00:00Z'));            // em somente leitura
+    expect(l?.texto).toContain('(68 dias)');
+    expect(avisoDeDownload({ ...ind, somente_leitura: true }, new Date('2027-04-11T12:00:00Z'))).toBeNull();   // depois da exclusão prevista
+    expect(avisoDeDownload({ ...ind, plano: 'empresa', exclusao_prevista: null }, new Date('2026-12-20T12:00:00Z'))).toBeNull();   // só o Individual tem exclusão
+    expect(avisoDeDownload({ ...ind, congelada: true }, new Date('2026-12-20T12:00:00Z'))).toBeNull();
+  });
+  it('faixa do Individual pede para baixar as informações', () => {
+    const ind: SituacaoPlano = { ...livre, plano: 'individual', nome: 'Individual', plano_fim: '2027-01-10T12:00:00Z', exclusao_prevista: '2027-04-10T12:00:00Z' };
+    const e = estadoDoPlano(ind, new Date('2026-12-20T12:00:00Z'));
+    expect(textoDaFaixa(e, ind)).toContain('baixe as suas informações em Excel');
   });
 });

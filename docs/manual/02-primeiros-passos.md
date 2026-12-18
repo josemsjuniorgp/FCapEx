@@ -114,6 +114,7 @@ Depois de criar a empresa você chega à tela de **Projetos**, ainda vazia.
 | **Carteira de Investimentos** | Compara os estudos de todos os projetos e mostra o que cabe no orçamento de investimento. | 20 |
 | **Equipe** | Quem faz parte da empresa e o papel de cada um. | 3 |
 | **Plano** | O plano da empresa, o que já foi usado, as datas de vigência e o botão **Pedir contratação ou upgrade**. Nos planos Grátis e Individual aparece sempre; no Empresa, só quando o plano chegou ao fim (somente leitura). | 3 |
+| **Chamados** | Abre um chamado para a equipe do FCapEx (dúvida, problema ou pedido) e acompanha a resposta: a equipe responde por e-mail e marca o chamado como **resolvido**. Funciona também com a empresa congelada ou com o plano encerrado. | 23 |
 | **Ajuda e Curso** | Este manual e o curso teórico, dentro do sistema (veja a seção 5.1). | 2 |
 
 ### Cartão da conta (canto inferior esquerdo)
