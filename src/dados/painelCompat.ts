@@ -4,6 +4,9 @@
 /** O banco ainda não recebeu a migração 44: a seção Excluídas e a exclusão com restauração não existem. */
 export const MSG_SEM_EXCLUIDAS = 'A seção Excluídas ainda não está ativa no banco de dados (falta aplicar a migração 44 no Supabase).';
 
+/** O banco ainda não recebeu a migração 45: contrato por tipo de usuário e congelar empresa não existem. */
+export const MSG_SEM_CONTRATO = 'O contrato por tipo de usuário e o congelamento ainda não estão ativos no banco de dados (falta aplicar a migração 45 no Supabase).';
+
 /** A mensagem de erro diz que a função do banco não existe (PostgREST: "Could not find the function…"; Postgres: "function … does not exist"). */
 export function funcaoAusente(msg: string, nome: string): boolean {
   return msg.includes(nome) && (/could not find the function/i.test(msg) || /function .* does not exist/i.test(msg));

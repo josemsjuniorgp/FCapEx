@@ -61,6 +61,22 @@ O que acontece depende de a pessoa já ter conta no FCapEx:
 | **A pessoa ainda não tem conta** (ou nunca entrou) | Envia um e-mail de **convite**. A pessoa clica no link, **cria a senha** e já entra na sua empresa. | *"Convite enviado para …"* |
 | **A pessoa já tem conta e já entrou** | Entra **direto** na equipe, sem e-mail. Na próxima vez que ela abrir o FCapEx, a sua empresa estará na lista. | *"… já tinha conta e entrou na equipe."* |
 
+### Plano Empresa contratado: tipos de usuário e vagas
+
+Quando a empresa tem **contrato por tipo de usuário**, a tela da Equipe mostra a linha **Vagas do contrato** (por exemplo, *Administradores 1/1 · Usuários padrão 3/5 · Usuários premium 2/5*) e, ao convidar, aparece a lista **Tipo de usuário**:
+
+| Tipo | O que a pessoa acessa |
+|---|---|
+| **Administrador** | Controla a empresa, como descrito acima. Quem cria a empresa é o administrador. |
+| **Usuário premium** | Quantos projetos você liberar, inclusive **Todos os projetos**. |
+| **Usuário padrão** | **Um único projeto.** No quadro de projetos não existe "Todos os projetos", e marcar um projeto desmarca o anterior. |
+
+- As vagas de cada tipo vêm do contrato. Quando acabam, o botão **Convidar** fica desligado e o aviso diz qual vaga esgotou; para ter mais vagas, fale com a equipe do FCapEx.
+- O contrato do plano Empresa tem **no mínimo 10 usuários** (padrão + premium; o administrador não entra nessa conta).
+- Pessoas que já estavam na equipe antes do contrato passam a ser **usuário premium**.
+
+> **Empresa congelada.** Se a empresa for congelada pela equipe do FCapEx, os dados continuam visíveis, mas nada pode ser alterado, convidado ou baixado (inclusive Excel) até o descongelamento. Uma faixa no topo avisa.
+
 ### O convite pendente
 
 Enquanto a pessoa convidada **não entra pela primeira vez**, ela aparece na lista com a etiqueta **convite pendente**.

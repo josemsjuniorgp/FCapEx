@@ -22,14 +22,28 @@ export interface SituacaoPlano {
   somente_leitura?: boolean;
   /** só no Individual: quando os dados serão excluídos (3 meses depois do fim do prazo) */
   exclusao_prevista?: string | null;
+  /** mensal ou anual (o Individual e quem não tem contrato novo ficam sem ciclo: valem as regras do anual). Ausente em banco sem a atualização. */
+  ciclo?: Ciclo | null;
+  /** início do plano (informado ao criar o contrato) */
+  plano_inicio?: string | null;
+  /** empresa congelada pela plataforma: só consulta, sem alterar nem baixar. Ausente em banco sem a atualização. */
+  congelada?: boolean;
+  /** vagas do contrato do plano Empresa por tipo de usuário; ausente = sem contrato novo (valem só os limites antigos) */
+  vagas?: Vagas | null;
 }
+
+export type Ciclo = 'mensal' | 'anual';
+export type TipoUsuario = 'padrao' | 'premium';
+export interface Vaga { usado: number; total: number }
+export interface Vagas { admin: Vaga; padrao: Vaga; premium: Vaga }
+export const NOME_TIPO: Record<TipoUsuario, string> = { padrao: 'Padrão', premium: 'Premium' };
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** Tira o prefixo técnico das mensagens de limite do banco. */
-export const limpaMensagemDeLimite = (msg: string) => msg.replace(/^.*?(?:LIMITE_PLANO|PLANO_ENCERRADO):\s*/s, '');
-/** Mensagem escrita pelo banco para o usuário: limite do plano ou plano encerrado (somente leitura). */
-export const ehMensagemDeLimite = (msg: string) => /(?:LIMITE_PLANO|PLANO_ENCERRADO):/.test(msg);
+export const limpaMensagemDeLimite = (msg: string) => msg.replace(/^.*?(?:LIMITE_PLANO|PLANO_ENCERRADO|EMPRESA_CONGELADA):\s*/s, '');
+/** Mensagem escrita pelo banco para o usuário: limite do plano, plano encerrado (somente leitura) ou empresa congelada. */
+export const ehMensagemDeLimite = (msg: string) => /(?:LIMITE_PLANO|PLANO_ENCERRADO|EMPRESA_CONGELADA):/.test(msg);
 
 /** Pode criar mais um projeto? Devolve o motivo se não. */
 export function motivoSemProjeto(s: SituacaoPlano | null): string | null {
@@ -42,6 +56,21 @@ export function motivoSemVaga(s: SituacaoPlano | null): string | null {
   if (!s || s.max_usuarios === null || s.usuarios < s.max_usuarios) return null;
   return `O plano ${s.nome} permite ${plural(s.max_usuarios, 'usuário', 'usuários')} na empresa. Para incluir mais pessoas, contrate um plano maior.`;
 }
+
+/** A empresa tem contrato com vagas por tipo de usuário (plano Empresa)? */
+export const temVagasPorTipo = (s: SituacaoPlano | null): s is SituacaoPlano & { vagas: Vagas } => !!s?.vagas;
+
+/** Há vaga para convidar alguém deste tipo? Devolve o motivo se não. Sem contrato por tipo, vale a regra geral de motivoSemVaga. */
+export function motivoSemVagaDoTipo(s: SituacaoPlano | null, tipo: TipoUsuario | 'admin'): string | null {
+  if (!temVagasPorTipo(s)) return motivoSemVaga(s);
+  const v = s.vagas[tipo];
+  if (v.usado < v.total) return null;
+  if (tipo === 'admin') return `O contrato desta empresa inclui ${plural(v.total, 'administrador', 'administradores')}. Para ter mais, fale com o contato.`;
+  return `Todas as vagas de usuário ${tipo === 'padrao' ? 'padrão' : 'premium'} do contrato (${v.total}) estão em uso. Remova alguém desse tipo ou fale com o contato para ampliar o contrato.`;
+}
+
+/** Tipo de usuário sugerido ao convidar: o primeiro que tem vaga (premium primeiro). */
+export const tipoComVaga = (s: SituacaoPlano | null): TipoUsuario => (temVagasPorTipo(s) && s.vagas.premium.usado >= s.vagas.premium.total && s.vagas.padrao.usado < s.vagas.padrao.total ? 'padrao' : 'premium');
 
 /**
  * Uma importação de linhas cabe no Mapa? `existentes` = linhas hoje no Mapa; `substitui` = a importação apaga as atuais.
@@ -68,9 +97,16 @@ export function usoDoPlano(s: SituacaoPlano): { rotulo: string; usado: number; l
   const linha = (rotulo: string, usado: number, limite: number | null, un: string, uns: string) => ({
     rotulo, usado, limite, texto: limite === null ? `${usado} (sem limite)` : `${usado} de ${plural(limite, un, uns)}`,
   });
+  const pessoas = temVagasPorTipo(s)
+    ? [
+        linha('Administradores', s.vagas.admin.usado, s.vagas.admin.total, 'administrador', 'administradores'),
+        linha('Usuários padrão (1 projeto cada)', s.vagas.padrao.usado, s.vagas.padrao.total, 'usuário', 'usuários'),
+        linha('Usuários premium', s.vagas.premium.usado, s.vagas.premium.total, 'usuário', 'usuários'),
+      ]
+    : [linha('Pessoas na empresa', s.usuarios, s.max_usuarios, 'pessoa', 'pessoas')];
   return [
     linha('Projetos', s.projetos, s.max_projetos, 'projeto', 'projetos'),
-    linha('Pessoas na empresa', s.usuarios, s.max_usuarios, 'pessoa', 'pessoas'),
+    ...pessoas,
     linha('Maior Mapa de Preços (linhas)', s.maior_mapa, s.max_linhas_mapa, 'linha', 'linhas'),
   ];
 }
@@ -82,8 +118,10 @@ export const fracaoDeUso = (usado: number, limite: number | null) => (limite ===
 // Fim do plano: faixa de aviso (30 dias antes) e somente leitura
 // ---------------------------------------------------------------
 
-/** Dias de antecedência a partir dos quais a faixa avisa que o plano vai terminar. */
+/** Dias de antecedência a partir dos quais a faixa avisa que o plano vai terminar: 30 no anual (e Individual), 7 no mensal. */
 export const DIAS_DE_AVISO = 30;
+export const DIAS_DE_AVISO_MENSAL = 7;
+export const diasDeAviso = (ciclo: Ciclo | null | undefined) => (ciclo === 'mensal' ? DIAS_DE_AVISO_MENSAL : DIAS_DE_AVISO);
 
 export type EstadoDoPlano =
   | { tipo: 'sem_prazo' }
@@ -105,7 +143,7 @@ export function estadoDoPlano(s: SituacaoPlano | null, agora: Date = new Date())
     return { tipo: 'leitura', fim, exclusao, diasParaExclusao: exclusao ? Math.max(0, diasAte(agora, exclusao)) : null };
   }
   const dias = diasAte(agora, fim);
-  return dias <= DIAS_DE_AVISO ? { tipo: 'aviso', fim, dias } : { tipo: 'ativo', fim, dias };
+  return dias <= diasDeAviso(s.ciclo) ? { tipo: 'aviso', fim, dias } : { tipo: 'ativo', fim, dias };
 }
 
 export const dataCurta = (d: Date) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -126,3 +164,6 @@ export function textoDaFaixa(e: EstadoDoPlano, s: SituacaoPlano): string | null 
   }
   return null;
 }
+
+/** Texto da faixa quando a empresa está congelada pela plataforma (vale antes de qualquer aviso de prazo). */
+export const TEXTO_CONGELADA = 'Esta empresa está congelada: você pode consultar os dados, mas não pode alterar nem baixar nada. Para liberar, escreva para contato@fcapex.com.br.';

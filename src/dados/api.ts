@@ -1,6 +1,6 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_EXCLUIDAS, painelDaVersaoAntiga } from './painelCompat';
+import { funcaoAusente, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, painelDaVersaoAntiga } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
@@ -9,7 +9,7 @@ import { gastoPorArea, type DepCrono, type ItemCrono } from '../dominio/cronogra
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
 import type { CapexEstudo, LinhaEstudo, OpexEstudo, Premissas, Secao, TipoEstudo } from '../dominio/viabilidade';
 import { normalizarMontadorOpex, type MontadorOpex } from '../dominio/montadores';
-import { ehMensagemDeLimite, limpaMensagemDeLimite, type SituacaoPlano } from '../dominio/planos';
+import { ehMensagemDeLimite, limpaMensagemDeLimite, type Ciclo, type SituacaoPlano, type TipoUsuario } from '../dominio/planos';
 import { traduzErroAuth } from '../dominio/confirmacaoEmail';
 
 export type Papel = 'admin' | 'orcamentista' | 'gerencia' | 'leitura';
@@ -111,7 +111,11 @@ export const minhasEmpresas = async (): Promise<Empresa[]> => (await carregarEmp
 export const lerPlano = async (emp: string) => ok(await supabase.rpc('situacao_plano', { emp })) as SituacaoPlano;
 export const criarEmpresa = async (nome: string) => ok(await supabase.rpc('criar_empresa', { nome })) as string;
 
-export interface Membro { usuario_id: string; email: string; papel: Papel; pendente: boolean; acesso_total: boolean }
+export interface Membro {
+  usuario_id: string; email: string; papel: Papel; pendente: boolean; acesso_total: boolean;
+  /** tipo de usuário no contrato do plano Empresa (administrador e empresas sem contrato por tipo ficam sem tipo); ausente em banco sem a atualização */
+  licenca?: TipoUsuario | null;
+}
 /** Projetos liberados por pessoa (só o administrador enxerga a lista toda). */
 export interface AcessoProjeto { usuario_id: string; projeto_id: string; papel: Papel }
 export const listarAcessos = async (emp: string) =>
@@ -123,9 +127,9 @@ export const listarMembros = async (emp: string) => ok(await supabase.rpc('lista
 export const adicionarMembro = async (emp: string, email: string, papel: Papel) =>
   ok(await supabase.rpc('adicionar_membro', { emp, email_usuario: email, novo_papel: papel }));
 /** Convida por e-mail (função de servidor). Conta ativa entra direto; nova recebe o e-mail de convite. */
-export async function convidarMembro(emp: string, email: string, papel: Papel): Promise<{ situacao: 'adicionado' | 'convidado'; usuario_id: string }> {
+export async function convidarMembro(emp: string, email: string, papel: Papel, licenca?: TipoUsuario): Promise<{ situacao: 'adicionado' | 'convidado'; usuario_id: string }> {
   const { data, error } = await supabase.functions.invoke('convidar', {
-    body: { empresa_id: emp, email, papel, redirect: window.location.origin },
+    body: { empresa_id: emp, email, papel, ...(licenca ? { licenca } : {}), redirect: window.location.origin },
   });
   if (error) {
     let msg = error.message;
@@ -786,6 +790,11 @@ export interface CardEmpresa {
   projetos: number; clientes: number; membros: number; responsavel: string | null; ultimo_acesso: string | null;
   /** preenchida = a empresa está na seção "Excluídas" (a equipe perdeu o acesso, nada foi apagado) */
   excluida_em: string | null;
+  /** contrato e congelamento (migração 45; ausentes em banco sem ela) */
+  ciclo?: Ciclo | null; plano_inicio?: string | null;
+  congelada_em?: string | null; congelada_motivo?: string | null;
+  usuarios_admin?: number | null; usuarios_padrao?: number | null; usuarios_premium?: number | null;
+  admin_usado?: number; padrao_usado?: number; premium_usado?: number;
 }
 export interface PainelEmpresas {
   /** empresas ativas e empresas na seção Excluídas (os dois números não dependem da aba aberta) */
@@ -842,3 +851,32 @@ export async function restaurarEmpresa(id: string) {
   if (r.error && funcaoAusente(r.error.message, 'restaurar_empresa')) throw new Error(MSG_SEM_EXCLUIDAS);
   ok(r);
 }
+
+// ---- contrato e congelamento (migração 45; só o operador, o servidor barra os demais)
+export interface ContratoEmpresa {
+  plano: 'individual' | 'empresa' | 'gratis' | 'ilimitado';
+  ciclo: Ciclo | null;
+  /** ISO ou nulo */
+  inicio: string | null; fim: string | null;
+  /** cotas do plano Empresa (ignoradas nos outros planos) */
+  admin: number; padrao: number; premium: number;
+}
+const rpcContrato = async (nome: string, args: Record<string, unknown>) => {
+  const r = await supabase.rpc(nome, args);
+  if (r.error && funcaoAusente(r.error.message, nome)) throw new Error(MSG_SEM_CONTRATO);
+  return ok(r);
+};
+const argsContrato = (c: ContratoEmpresa) => ({
+  p_plano: c.plano, p_ciclo: c.ciclo, p_inicio: c.inicio, p_fim: c.fim, p_admin: c.admin, p_padrao: c.padrao, p_premium: c.premium,
+});
+/** Cria a empresa de um cliente que contratou já com o contrato; devolve o id. O administrador é convidado em seguida (convidarMembro). */
+export async function criarEmpresaContratada(nome: string, c: ContratoEmpresa): Promise<string> {
+  return (await rpcContrato('criar_empresa_contratada', { p_nome: nome, ...argsContrato(c) })) as string;
+}
+/** Altera plano, ciclo, datas e vagas de uma empresa. */
+export async function definirContratoEmpresa(id: string, c: ContratoEmpresa) {
+  await rpcContrato('definir_contrato_empresa', { emp: id, ...argsContrato(c) });
+}
+/** Congela a empresa: só consulta, sem alterar nem baixar. O motivo só o operador vê. */
+export async function congelarEmpresa(id: string, motivo: string) { await rpcContrato('congelar_empresa', { emp: id, p_motivo: motivo }); }
+export async function descongelarEmpresa(id: string) { await rpcContrato('descongelar_empresa', { emp: id }); }

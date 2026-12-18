@@ -151,6 +151,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('button', { name: 'Dados do Mapa' }).click();
     await p.locator('.side-panel .row', { hasText: /^Rev 0|Rev 1/ }).first().getByRole('button', { name: 'Abrir' }).click();
     await p.getByText(/Você está vendo a Rev/).waitFor();
+    await p.waitForLoadState('networkidle');   // a revisão termina de carregar antes de abrir a ficha (senão a grade se refaz e fecha a ficha)
     await linha().getByRole('button', { name: 'Abrir a ficha da linha 1' }).click();
     await ficha().waitFor();
     await ficha().getByText(/Somente leitura/).waitFor();

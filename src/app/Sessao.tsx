@@ -30,6 +30,8 @@ interface Ctx {
   ehAdmin: boolean;
   /** a empresa passou do fim do plano: nada se grava (o banco barra); consulta e Excel continuam */
   somenteLeitura: boolean;
+  /** pode exportar em Excel? Falso só quando a empresa está congelada pela plataforma (consulta sim, baixar não) */
+  podeBaixar: boolean;
   /** administrador que pode ALTERAR dados (padrões, parâmetros, clientes, carteira); em somente leitura vira falso. Para equipe e plano use ehAdmin. */
   adminEdita: boolean;
   /** tem acesso só a alguns projetos (plano Empresa)? */
@@ -150,6 +152,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       podeEditar: !somenteLeitura && (empresa?.papel === 'admin' || empresa?.papel === 'orcamentista'),
       ehAdmin: empresa?.papel === 'admin',
       somenteLeitura,
+      podeBaixar: !plano?.congelada,
       adminEdita: !somenteLeitura && empresa?.papel === 'admin',
       restrito: !!acesso && ehRestrito(acesso),
       papelNoProjeto, podeEditarProjeto,

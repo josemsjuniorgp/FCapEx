@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ehMensagemDeLimite, estadoDoPlano, fracaoDeUso, textoDaFaixa, limpaMensagemDeLimite, motivoImportacaoNaoCabe, motivoSemLinha, motivoSemProjeto, motivoSemVaga,
-  usoDoPlano, type SituacaoPlano,
+  usoDoPlano, diasDeAviso, motivoSemVagaDoTipo, temVagasPorTipo, tipoComVaga, type SituacaoPlano, type Vagas,
 } from './planos';
 
 const gratis: SituacaoPlano = { plano: 'gratis', nome: 'Grátis', max_projetos: 1, max_linhas_mapa: 30, max_usuarios: 1, um_por_papel: false, projetos: 1, usuarios: 1, maior_mapa: 12 };
@@ -102,5 +102,53 @@ describe('mensagens do banco', () => {
     const m = 'PLANO_ENCERRADO: O plano desta empresa terminou e o acesso está somente leitura.';
     expect(ehMensagemDeLimite(m)).toBe(true);
     expect(limpaMensagemDeLimite(m)).toBe('O plano desta empresa terminou e o acesso está somente leitura.');
+  });
+});
+
+describe('plano Empresa: vagas por tipo de usuário', () => {
+  const vagas = (a: [number, number], p: [number, number], m: [number, number]): Vagas => ({
+    admin: { usado: a[0], total: a[1] }, padrao: { usado: p[0], total: p[1] }, premium: { usado: m[0], total: m[1] },
+  });
+  const emp = (v: Vagas | null): SituacaoPlano => ({ ...gratis, plano: 'empresa', nome: 'Empresa', max_usuarios: 12, usuarios: 5, vagas: v });
+
+  it('sem contrato por tipo vale a regra geral; com contrato, cada tipo tem a sua cota', () => {
+    expect(temVagasPorTipo(emp(null))).toBe(false);
+    expect(motivoSemVagaDoTipo(emp(null), 'padrao')).toBeNull();                                  // 5 de 12: cabe
+    const cheio = emp(vagas([1, 1], [5, 5], [3, 6]));
+    expect(temVagasPorTipo(cheio)).toBe(true);
+    expect(motivoSemVagaDoTipo(cheio, 'padrao')).toContain('usuário padrão do contrato (5)');
+    expect(motivoSemVagaDoTipo(cheio, 'premium')).toBeNull();
+    expect(motivoSemVagaDoTipo(cheio, 'admin')).toContain('1 administrador');
+    expect(motivoSemVagaDoTipo(emp(vagas([1, 2], [0, 5], [0, 5])), 'admin')).toBeNull();
+  });
+  it('o tipo sugerido é premium, ou padrão quando as vagas premium acabaram', () => {
+    expect(tipoComVaga(emp(vagas([1, 1], [0, 5], [0, 5])))).toBe('premium');
+    expect(tipoComVaga(emp(vagas([1, 1], [0, 5], [5, 5])))).toBe('padrao');
+    expect(tipoComVaga(null)).toBe('premium');
+  });
+  it('a tela Plano mostra administradores, padrão e premium no lugar de "pessoas na empresa"', () => {
+    const rotulos = usoDoPlano(emp(vagas([1, 1], [2, 5], [3, 6]))).map(l => l.rotulo);
+    expect(rotulos).toEqual(['Projetos', 'Administradores', 'Usuários padrão (1 projeto cada)', 'Usuários premium', 'Maior Mapa de Preços (linhas)']);
+    expect(usoDoPlano(emp(null)).map(l => l.rotulo)).toContain('Pessoas na empresa');
+  });
+});
+
+describe('ciclo do plano e empresa congelada', () => {
+  const agora = new Date('2026-12-18T12:00:00Z');
+  const em = (dias: number) => new Date(agora.getTime() + dias * 86_400_000).toISOString();
+  const emp: SituacaoPlano = { ...gratis, plano: 'empresa', nome: 'Empresa', max_usuarios: 12, usuarios: 5 };
+  it('a faixa avisa 30 dias antes no anual e só 7 dias antes no mensal', () => {
+    expect(diasDeAviso('anual')).toBe(30);
+    expect(diasDeAviso('mensal')).toBe(7);
+    expect(diasDeAviso(null)).toBe(30);
+    expect(estadoDoPlano({ ...emp, ciclo: 'anual', plano_fim: em(20) }, agora).tipo).toBe('aviso');
+    expect(estadoDoPlano({ ...emp, ciclo: 'mensal', plano_fim: em(20) }, agora).tipo).toBe('ativo');
+    expect(estadoDoPlano({ ...emp, ciclo: 'mensal', plano_fim: em(7) }, agora)).toMatchObject({ tipo: 'aviso', dias: 7 });
+    expect(estadoDoPlano({ ...emp, plano_fim: em(20) }, agora).tipo).toBe('aviso');           // sem ciclo (Individual, contrato antigo): regra do anual
+  });
+  it('mensagem de empresa congelada sai sem o prefixo técnico', () => {
+    const m = 'EMPRESA_CONGELADA: Esta empresa está congelada e só pode ser consultada.';
+    expect(ehMensagemDeLimite(m)).toBe(true);
+    expect(limpaMensagemDeLimite(m)).toBe('Esta empresa está congelada e só pode ser consultada.');
   });
 });

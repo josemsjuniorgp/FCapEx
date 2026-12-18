@@ -318,7 +318,7 @@ function AbaCapex({ projeto, cliente, pxs, revs, resumo, podeEditar, onMudou }: 
 
 /** Revisões de um Mapa: as emitidas ficam guardadas e podem ser abertas (somente leitura) ou baixadas em Excel. */
 function RevisoesDoMapa({ px, projeto, cliente, podeEditar, onFechar }: { px: Px; projeto: Projeto; cliente: Cliente | null; podeEditar: boolean; onFechar: () => void }) {
-  const { empresa, parametrosDe } = useSessao();
+  const { empresa, parametrosDe, podeBaixar } = useSessao();
   const acao = useAcao();
   const ir = useNavigate();
   const [lista, setLista] = useState<Revisao[] | null>(null);
@@ -327,7 +327,7 @@ function RevisoesDoMapa({ px, projeto, cliente, podeEditar, onFechar }: { px: Px
 
   async function baixar(r: Revisao) {
     const par = parametrosDe(projeto.id);
-    if (!par || !empresa) return;
+    if (!par || !empresa || !podeBaixar) return;
     setBaixando(r.numero);
     await acao(async () => {
       const itens = await listarItens(r.id);
@@ -353,7 +353,7 @@ function RevisoesDoMapa({ px, projeto, cliente, podeEditar, onFechar }: { px: Px
               : <span className="pill p-info">em edição</span>}
             <span className="spacer" />
             <button className="btn small" onClick={() => ir(r.emitida_em ? `/px/${px.id}?rev=${r.numero}` : `/px/${px.id}`)}>{!r.emitida_em && podeEditar ? 'Editar' : 'Abrir'}</button>
-            <button className="btn small" disabled={baixando !== null} onClick={() => baixar(r)}>{baixando === r.numero ? 'Gerando…' : 'Baixar Excel'}</button>
+            <button className="btn small" disabled={baixando !== null || !podeBaixar} title={podeBaixar ? undefined : 'Empresa congelada: não é possível baixar'} onClick={() => baixar(r)}>{baixando === r.numero ? 'Gerando…' : 'Baixar Excel'}</button>
           </div>
         ))}
         <span className="note">As revisões emitidas ficam guardadas e podem ser abertas (somente leitura) ou baixadas a qualquer momento. Câmbio, tributos e fretes usados no cálculo são os de hoje: se mudaram desde a emissão, o total pode diferir do total emitido.</span>

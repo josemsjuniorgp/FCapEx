@@ -31,7 +31,7 @@ const ROT_CHECK = { OK: 'OK', INCOMPLETO: 'Incompleto', ERRO: 'Erro de classific
 
 export function EditorPx() {
   const { id = '' } = useParams();
-  const { empresa, parametrosDe, podeEditarProjeto, plano } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, plano, podeBaixar } = useSessao();
   const acao = useAcao();
   const avisar = useAviso();
   const ir = useNavigate();
@@ -331,7 +331,7 @@ export function EditorPx() {
   }
 
   async function exportar() {
-    if (!px || !parametros || !empresa) return;
+    if (!px || !parametros || !empresa || !podeBaixar) return;
     setExportando(true);
     await acao(async () => {
       const projeto = projetos.find(p => p.id === px.projeto_id);
@@ -518,7 +518,7 @@ export function EditorPx() {
         )}
         <span className="spacer" />
         <button className="btn" aria-pressed={painel === 'colunas'} onClick={() => setPainel(painel === 'colunas' ? null : 'colunas')}>Gerenciar colunas</button>
-        <button className="btn" onClick={exportar} disabled={exportando} title="Baixar o Mapa em Excel (.xlsx) com resumo e parâmetros">
+        <button className="btn" onClick={exportar} disabled={exportando || !podeBaixar} title={podeBaixar ? 'Baixar o Mapa em Excel (.xlsx) com resumo e parâmetros' : 'Empresa congelada: não é possível baixar'}>
           {exportando ? 'Gerando…' : 'Exportar Excel'}</button>
         {editavel && <button className="btn primary" onClick={() => setPerguntar('emitir')}>Emitir nova revisão</button>}
         <button className="btn" aria-pressed={painel === 'dados'} onClick={() => setPainel(painel === 'dados' ? null : 'dados')}>Dados do Mapa</button>

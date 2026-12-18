@@ -24,7 +24,7 @@ interface Linha { ec: EstudoCarteira; r: ResultadoEstudo; il: number | null; tax
  * por ano-calendário e o que cabe nele. Uma carteira por empresa; as decisões "forçar"/"excluir" e o orçamento ficam salvos.
  */
 export function Carteira() {
-  const { empresa, parametrosDe, adminEdita: podeEditar } = useSessao();  // só o Administrador altera a Carteira; a Gerência consulta
+  const { empresa, parametrosDe, adminEdita: podeEditar, podeBaixar } = useSessao();  // só o Administrador altera a Carteira; a Gerência consulta
   const acao = useAcao();
   const ir = useNavigate();
   const [dados, setDados] = useState<DadosCarteira | null>(null);
@@ -110,6 +110,7 @@ export function Carteira() {
     if (v !== unica) salvar({ taxaUnica: v });
   };
   async function exportar() {
+    if (!podeBaixar) return;
     await acao(async () => {
       const { gerarExcelCarteira, nomeArquivoCarteira } = await import('../dominio/exportarCarteira');
       const buf = await gerarExcelCarteira({
@@ -134,7 +135,7 @@ export function Carteira() {
       <div className="row"><h1>Carteira de Investimentos</h1><AjudaLink de="carteira" /><span className="spacer" />
         {podeEditar && <button className="btn primary" onClick={() => setNovo(true)} disabled={!dados.projetos.length}
           title={dados.projetos.length ? '' : 'Crie um projeto em Projetos primeiro'}>Novo estudo</button>}
-        <button className="btn" onClick={exportar} disabled={!linhas.length}>Exportar Excel</button></div>
+        <button className="btn" onClick={exportar} disabled={!linhas.length || !podeBaixar} title={podeBaixar ? undefined : 'Empresa congelada: não é possível baixar'}>Exportar Excel</button></div>
       <p className="note" style={{ margin: 0 }}>
         Compare os estudos de todos os projetos, ordene por <b>índice de lucratividade</b> (VPL por real investido) e veja o que cabe no <b>orçamento disponível</b>,
         ano a ano, usando as datas dos cronogramas. Cada projeto entra com uma só alternativa.

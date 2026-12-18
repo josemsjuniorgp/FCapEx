@@ -1465,3 +1465,138 @@ select pg_temp.confere((select count(*) from auth.users where email = 'equipeq@q
 -- limpeza da empresa Q (feita pelo dono do banco; o painel nunca apaga empresa paga)
 delete from public.empresas where id = (select v from ids where k='EQ');
 select pg_temp.confere((select count(*) from public.empresas where id in ((select v from ids where k='A'))) = 1, 'outras empresas continuam existindo');
+
+-- 48) Contrato da empresa, usuários padrão e premium, congelar e avisos por ciclo (migração 20261218000045)
+reset role;
+insert into auth.users (id, email) select ('00000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, 'u' || i || '@c' from generate_series(1, 20) i;
+-- só o operador cria empresa contratada, congela e define contrato
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.deve_falhar($q$select public.criar_empresa_contratada('Invasora', 'empresa', 'anual', now(), now() + interval '1 year', 1, 5, 5)$q$, 'cliente criar empresa contratada');
+select pg_temp.deve_falhar(format($q$select public.congelar_empresa(%L, 'x')$q$, (select v from ids where k='A')), 'cliente congelar a própria empresa');
+select pg_temp.deve_falhar($q$select * from public.empresas_congelamento$q$, 'cliente ler os motivos de congelamento');
+-- o plano Empresa exige no mínimo 10 usuários (padrão + premium); precisa de ciclo e de ao menos 1 administrador
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(pg_temp.erro_de($q$select public.criar_empresa_contratada('X', 'empresa', 'anual', now(), now() + interval '1 year', 1, 4, 5)$q$) like '%no mínimo 10%', 'contrato com 9 usuários é recusado');
+select pg_temp.deve_falhar($q$select public.criar_empresa_contratada('X', 'empresa', null, now(), now() + interval '1 year', 1, 5, 5)$q$, 'contrato sem ciclo');
+select pg_temp.deve_falhar($q$select public.criar_empresa_contratada('X', 'empresa', 'anual', now(), now() + interval '1 year', 0, 5, 5)$q$, 'contrato sem administrador');
+select pg_temp.deve_falhar($q$select public.criar_empresa_contratada('X', 'gratis', 'anual', now(), now() + interval '1 year', 1, 5, 5)$q$, 'plano Grátis não se cria por contrato');
+select pg_temp.deve_falhar($q$select public.criar_empresa_contratada('X', 'empresa', 'anual', now(), now() - interval '1 day', 1, 5, 5)$q$, 'fim antes do início');
+select pg_temp.confere((select count(*) from public.empresas where nome = 'X') = 0, 'contratos recusados não deixam empresa pela metade');
+insert into ids values ('EC', public.criar_empresa_contratada('Contratada Ltda', 'empresa', 'anual', now(), now() + interval '1 year', 1, 5, 5));
+reset role;
+select pg_temp.confere((select plano = 'empresa' and ciclo = 'anual' and usuarios_admin = 1 and usuarios_padrao = 5 and usuarios_premium = 5 and usuarios_contratados = 11
+  and criada_por is null and plano_inicio is not null and plano_fim is not null from public.empresas where id = (select v from ids where k='EC')), 'empresa contratada: contrato gravado');
+select pg_temp.confere((select count(*) from public.moedas where empresa_id = (select v from ids where k='EC')) = 3, 'empresa contratada nasce com as 3 moedas');
+-- cotas por tipo (o convite é feito pelo servidor; aqui entra direto, como a função de convite faz)
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000101', 'admin' from ids where k='EC';
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros (empresa_id, usuario_id, papel) values (%L, '00000000-0000-0000-0000-000000000112', 'orcamentista')$q$, (select v from ids where k='EC'))) like '%Escolha o tipo%', 'convidar sem escolher padrão ou premium é recusado');
+insert into public.membros (empresa_id, usuario_id, papel, licenca) select (select v from ids where k='EC'), ('00000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, 'orcamentista', 'premium' from generate_series(2, 6) i;
+insert into public.membros (empresa_id, usuario_id, papel, licenca) select (select v from ids where k='EC'), ('00000000-0000-0000-0000-0000000001' || lpad(i::text, 2, '0'))::uuid, 'leitura', 'padrao' from generate_series(7, 11) i;
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros (empresa_id, usuario_id, papel, licenca) values (%L, '00000000-0000-0000-0000-000000000112', 'leitura', 'padrao')$q$, (select v from ids where k='EC'))) like '%usuário padrão do contrato (5)%', '6º usuário padrão é recusado');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros (empresa_id, usuario_id, papel, licenca) values (%L, '00000000-0000-0000-0000-000000000112', 'orcamentista', 'premium')$q$, (select v from ids where k='EC'))) like '%usuário premium do contrato (5)%', '6º usuário premium é recusado');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.membros (empresa_id, usuario_id, papel) values (%L, '00000000-0000-0000-0000-000000000113', 'admin')$q$, (select v from ids where k='EC'))) like '%1 administrador%', '2º administrador é recusado');
+select pg_temp.confere((select count(*) from public.membros where empresa_id = (select v from ids where k='EC')) = 11, 'a equipe ficou com 1 administrador, 5 premium e 5 padrão');
+-- verificação antes de convidar (a função de servidor usa esta)
+select pg_temp.confere(public.verifica_vaga_equipe((select v from ids where k='EC'), 'novo@x', 'leitura', 'padrao') like '%usuário padrão%', 'verifica: sem vaga de padrão');
+select pg_temp.confere(public.verifica_vaga_equipe((select v from ids where k='EC'), 'novo@x', 'leitura', null) like '%Escolha o tipo%', 'verifica: convite sem tipo');
+select pg_temp.confere(public.verifica_vaga_equipe((select v from ids where k='EC'), 'u7@c', 'leitura', null) is null, 'verifica: reenviar convite a quem já está na equipe mantém o tipo e passa');
+-- usuário padrão acessa um único projeto; premium, quantos quiser
+insert into public.clientes (empresa_id, nome) select v, 'Cli EC' from ids where k='EC';
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='EC'), (select id from public.clientes where nome = 'Cli EC'), 'P1' returning id) insert into ids select 'pEC1', id from x;
+with x as (insert into public.projetos (empresa_id, cliente_id, nome) select (select v from ids where k='EC'), (select id from public.clientes where nome = 'Cli EC'), 'P2' returning id) insert into ids select 'pEC2', id from x;
+select pg_temp.como('00000000-0000-0000-0000-000000000101');
+select pg_temp.confere(pg_temp.erro_de(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000107', false, %L::jsonb)$q$, (select v from ids where k='EC'),
+  jsonb_build_array(jsonb_build_object('projeto_id', (select v from ids where k='pEC1'), 'papel', 'leitura'), jsonb_build_object('projeto_id', (select v from ids where k='pEC2'), 'papel', 'leitura')))) like '%único projeto%', 'usuário padrão com 2 projetos é recusado');
+select pg_temp.deve_falhar(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000107', true)$q$, (select v from ids where k='EC')), 'usuário padrão com todos os projetos');
+select public.definir_acesso_equipe((select v from ids where k='EC'), '00000000-0000-0000-0000-000000000107', false,
+  jsonb_build_array(jsonb_build_object('projeto_id', (select v from ids where k='pEC1'), 'papel', 'leitura')));
+select pg_temp.confere((select count(*) from public.membros_projetos where usuario_id = '00000000-0000-0000-0000-000000000107') = 1, 'usuário padrão com 1 projeto: aceito');
+select public.definir_acesso_equipe((select v from ids where k='EC'), '00000000-0000-0000-0000-000000000102', false,
+  jsonb_build_array(jsonb_build_object('projeto_id', (select v from ids where k='pEC1'), 'papel', 'leitura'), jsonb_build_object('projeto_id', (select v from ids where k='pEC2'), 'papel', 'orcamentista')));
+select public.definir_acesso_equipe((select v from ids where k='EC'), '00000000-0000-0000-0000-000000000103', true);
+select pg_temp.confere((select count(*) from public.membros_projetos where usuario_id = '00000000-0000-0000-0000-000000000102') = 2, 'usuário premium com 2 projetos: aceito');
+select pg_temp.confere((select acesso_total from public.membros where usuario_id = '00000000-0000-0000-0000-000000000103'), 'usuário premium com todos os projetos: aceito');
+-- tela da equipe e do plano: tipo de cada pessoa e vagas em uso
+select pg_temp.confere((select licenca from public.listar_membros((select v from ids where k='EC')) where email = 'u7@c') = 'padrao', 'a lista da equipe traz o tipo');
+select pg_temp.confere((public.situacao_plano((select v from ids where k='EC')) -> 'vagas' -> 'padrao' ->> 'usado')::int = 5
+  and (public.situacao_plano((select v from ids where k='EC')) -> 'vagas' -> 'premium' ->> 'total')::int = 5
+  and (public.situacao_plano((select v from ids where k='EC')) -> 'vagas' -> 'admin' ->> 'usado')::int = 1
+  and public.situacao_plano((select v from ids where k='EC')) ->> 'ciclo' = 'anual', 'situacao_plano traz ciclo e vagas por tipo');
+reset role;
+-- alterar o contrato: não pode ficar abaixo do que está em uso; precisa manter o mínimo de 10
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(pg_temp.erro_de(format($q$select public.definir_contrato_empresa(%L, 'empresa', 'anual', null, null, 1, 6, 4)$q$, (select v from ids where k='EC'))) like '%premium em uso%', 'contrato abaixo do uso é recusado');
+select public.definir_contrato_empresa((select v from ids where k='EC'), 'empresa', 'anual', now(), now() + interval '1 year', 1, 5, 6);
+reset role;
+select pg_temp.confere((select usuarios_premium = 6 and usuarios_contratados = 12 from public.empresas where id = (select v from ids where k='EC')), 'contrato ampliado');
+insert into public.membros (empresa_id, usuario_id, papel, licenca) select v, '00000000-0000-0000-0000-000000000112', 'orcamentista', 'premium' from ids where k='EC';
+-- empresa que já tinha equipe sem tipo: ao definir o contrato, a equipe vira premium (ou o contrato é recusado inteiro)
+with x as (insert into public.empresas (nome, plano) values ('Antiga Ltda', 'ilimitado') returning id) insert into ids select 'ED', id from x;
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000114', 'admin' from ids where k='ED';
+insert into public.membros (empresa_id, usuario_id, papel, acesso_total) select v, '00000000-0000-0000-0000-000000000115', 'orcamentista', true from ids where k='ED';
+insert into public.membros (empresa_id, usuario_id, papel, acesso_total) select v, '00000000-0000-0000-0000-000000000116', 'leitura', false from ids where k='ED';
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.definir_contrato_empresa(%L, 'empresa', 'mensal', null, null, 1, 10, 0)$q$, (select v from ids where k='ED')), 'quem vê todos os projetos precisa de vaga premium');
+select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='ED')) = 'ilimitado', 'contrato recusado não muda a empresa');
+select public.definir_contrato_empresa((select v from ids where k='ED'), 'empresa', 'mensal', null, null, 1, 0, 10);
+reset role;
+select pg_temp.confere((select count(*) from public.membros where empresa_id = (select v from ids where k='ED') and papel <> 'admin' and licenca = 'premium') = 2, 'a equipe antiga virou premium ao receber o contrato');
+-- congelar: somente leitura, sem alterar nada (nem equipe) e sem baixar arquivo; o operador segue editando; o motivo é só do operador
+insert into storage.objects (bucket_id, name) select 'biblioteca', v || '/a.xlsx' from ids where k='EC';
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.congelar_empresa((select v from ids where k='EC'), 'pendência de teste');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000101');
+select pg_temp.confere(public.empresa_congelada((select v from ids where k='EC')) and (public.situacao_plano((select v from ids where k='EC')) ->> 'congelada')::boolean
+  and (public.situacao_plano((select v from ids where k='EC')) ->> 'somente_leitura')::boolean, 'congelada: a empresa se vê congelada e em somente leitura');
+select pg_temp.confere(pg_temp.erro_de(format($q$insert into public.clientes (empresa_id, nome) values (%L, 'não pode')$q$, (select v from ids where k='EC'))) like 'EMPRESA_CONGELADA:%', 'congelada: gravar dado é recusado com a mensagem certa');
+select pg_temp.confere(pg_temp.erro_de(format($q$update public.projetos set nome = 'x' where id = %L$q$, (select v from ids where k='pEC1'))) like 'EMPRESA_CONGELADA:%', 'congelada: editar projeto é recusado');
+select pg_temp.confere((select nome from public.projetos where id = (select v from ids where k='pEC1')) = 'P1', 'congelada: o projeto não mudou');
+select pg_temp.confere(pg_temp.erro_de(format($q$update public.empresas set nome = 'Renomeada' where id = %L$q$, (select v from ids where k='EC'))) like 'EMPRESA_CONGELADA:%', 'congelada: renomear a empresa é recusado');
+select pg_temp.deve_falhar(format($q$select public.definir_acesso_equipe(%L, '00000000-0000-0000-0000-000000000103', true)$q$, (select v from ids where k='EC')), 'congelada: mexer no acesso da equipe');
+select pg_temp.deve_falhar(format($q$delete from public.membros where empresa_id = %L and usuario_id = '00000000-0000-0000-0000-000000000111'$q$, (select v from ids where k='EC')), 'congelada: remover pessoa da equipe');
+select pg_temp.confere((select count(*) from public.clientes where empresa_id = (select v from ids where k='EC')) = 1 and (select count(*) from public.projetos where empresa_id = (select v from ids where k='EC')) = 2, 'congelada: continua consultando os dados');
+select pg_temp.confere((select count(*) from storage.objects where name like (select v::text from ids where k='EC') || '/%') = 0, 'congelada: não baixa arquivo da biblioteca');
+select pg_temp.deve_falhar($q$select * from public.empresas_congelamento$q$, 'congelada: a equipe lê o motivo') ;
+reset role;
+select pg_temp.confere((select nome from public.empresas where id = (select v from ids where k='EC')) = 'Contratada Ltda', 'congelada: o nome da empresa não mudou');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(not public.empresa_congelada((select v from ids where k='EC')) and not (public.situacao_plano((select v from ids where k='EC')) ->> 'somente_leitura')::boolean, 'congelada: o operador não fica congelado');
+insert into public.clientes (empresa_id, nome) select v, 'Cli do operador' from ids where k='EC';
+select pg_temp.confere((select count(*) from storage.objects where name like (select v::text from ids where k='EC') || '/%') = 1, 'congelada: o operador baixa o arquivo');
+select pg_temp.confere((select x ->> 'congelada_motivo' from jsonb_array_elements(public.painel_empresas(busca => 'Contratada') -> 'itens') x limit 1) = 'pendência de teste'
+  and (select x ->> 'congelada_em' from jsonb_array_elements(public.painel_empresas(busca => 'Contratada') -> 'itens') x limit 1) is not null, 'painel: mostra o motivo e a data do congelamento');
+select pg_temp.confere((select (x ->> 'padrao_usado')::int from jsonb_array_elements(public.painel_empresas(busca => 'Contratada') -> 'itens') x limit 1) = 5, 'painel: mostra as vagas em uso');
+-- descongelar devolve tudo
+select public.descongelar_empresa((select v from ids where k='EC'));
+reset role;
+select pg_temp.confere((select count(*) from public.empresas_congelamento) = 0, 'descongelada: o motivo é apagado');
+select pg_temp.como('00000000-0000-0000-0000-000000000101');
+select pg_temp.confere(not public.empresa_congelada((select v from ids where k='EC')) and not (public.situacao_plano((select v from ids where k='EC')) ->> 'somente_leitura')::boolean, 'descongelada: a empresa volta ao normal');
+insert into public.clientes (empresa_id, nome) select v, 'Cli depois' from ids where k='EC';
+select pg_temp.confere((select count(*) from storage.objects where name like (select v::text from ids where k='EC') || '/%') = 1, 'descongelada: baixa o arquivo de novo');
+reset role;
+-- avisos de fim de plano por ciclo: anual 30/7/1; mensal só 7/1
+update public.empresas set ciclo = 'mensal', plano_fim = now() + interval '20 days' where id = (select v from ids where k='EC');
+select pg_temp.confere((select count(*) from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='EC')) = 0, 'mensal a 20 dias: sem aviso');
+update public.empresas set ciclo = 'anual' where id = (select v from ids where k='EC');
+select pg_temp.confere((select dias from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='EC')) = 30, 'anual a 20 dias: aviso de 30 dias');
+update public.empresas set ciclo = 'mensal', plano_fim = now() + interval '6 days' where id = (select v from ids where k='EC');
+select pg_temp.confere((select dias from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='EC')) = 7, 'mensal a 6 dias: aviso de 7 dias');
+update public.empresas set plano_fim = now() + interval '1 day' where id = (select v from ids where k='EC');
+select pg_temp.confere((select dias from public.avisos_plano_pendentes() where empresa_id = (select v from ids where k='EC')) = 1, 'mensal a 1 dia: aviso de 1 dia');
+update public.empresas set plano_fim = null where id = (select v from ids where k='EC');
+-- administrador acima da cota e rebaixamento sem vaga
+select pg_temp.confere(pg_temp.erro_de(format($q$update public.membros set papel = 'admin' where empresa_id = %L and usuario_id = '00000000-0000-0000-0000-000000000102'$q$, (select v from ids where k='EC'))) like '%1 administrador%', 'promover a 2º administrador é recusado');
+-- com 2 administradores no contrato, a promoção passa e o administrador rebaixado ocupa uma vaga de usuário
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.definir_contrato_empresa((select v from ids where k='EC'), 'empresa', 'anual', null, null, 2, 5, 6);
+reset role;
+update public.membros set papel = 'admin' where empresa_id = (select v from ids where k='EC') and usuario_id = '00000000-0000-0000-0000-000000000102';
+select pg_temp.confere((select licenca is null from public.membros where empresa_id = (select v from ids where k='EC') and usuario_id = '00000000-0000-0000-0000-000000000102'), 'quem vira administrador deixa de ter tipo de usuário');
+update public.membros set papel = 'leitura' where empresa_id = (select v from ids where k='EC') and usuario_id = '00000000-0000-0000-0000-000000000101';
+select pg_temp.confere((select licenca from public.membros where empresa_id = (select v from ids where k='EC') and usuario_id = '00000000-0000-0000-0000-000000000101') = 'premium', 'administrador rebaixado vira premium quando há vaga');
+-- limpeza
+delete from public.empresas where id in ((select v from ids where k='EC'), (select v from ids where k='ED'));
+delete from storage.objects where name like '%/a.xlsx';
+delete from auth.users where email ~ '^u[0-9]+@c$';

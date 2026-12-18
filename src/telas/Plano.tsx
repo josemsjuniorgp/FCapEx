@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { Dialogo, useAviso } from '../app/ui';
 import { enviarContato } from '../dados/api';
-import { dataCurta, estadoDoPlano, fracaoDeUso, textoDaFaixa, usoDoPlano } from '../dominio/planos';
+import { dataCurta, estadoDoPlano, fracaoDeUso, TEXTO_CONGELADA, textoDaFaixa, usoDoPlano } from '../dominio/planos';
 import { PLANOS, textoDoItem } from '../landing/planos';
 
 const ASSUNTOS: [string, string][] = [['individual', 'Plano Individual'], ['empresa', 'Plano Empresa'], ['outro', 'Outro assunto']];
@@ -34,6 +34,13 @@ export function Plano() {
               <span className="spacer" />
               {ehAdmin && !semLimites && <button className="btn primary" onClick={() => setPedindo(true)}>Pedir contratação ou upgrade</button>}
             </div>
+            {plano.congelada && <span className="note" role="status">{TEXTO_CONGELADA}</span>}
+            {(plano.ciclo || plano.plano_inicio) && (
+              <div className="stack" style={{ gap: 4 }}>
+                {plano.ciclo && <div className="row"><span>Cobrança</span><span className="spacer" /><b>{plano.ciclo === 'mensal' ? 'Mensal' : 'Anual'}</b></div>}
+                {plano.plano_inicio && <div className="row"><span>Início do plano</span><span className="spacer" /><b>{dataCurta(new Date(plano.plano_inicio))}</b></div>}
+              </div>
+            )}
             {prazo && (
               <div className="stack" style={{ gap: 4 }}>
                 <div className="row"><span>{prazo.tipo === 'leitura' ? 'O plano terminou em' : 'O plano termina em'}</span><span className="spacer" /><b>{dataCurta(prazo.fim)}</b></div>

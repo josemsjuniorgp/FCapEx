@@ -136,6 +136,7 @@ const S = process.argv[2];
     await p.screenshot({ path: `${S}/shots/17b-filtro-ativo.png` });
     // guardado ao recarregar
     await p.reload(); await p.locator('.filtro-chip', { hasText: '(F) Fornecimento' }).waitFor();
+    for (let i = 0; i < 40 && await linhas() !== 2; i++) await p.waitForTimeout(250);   // a grade termina de carregar depois do filtro
     if (await linhas() !== 2) throw new Error('filtro não ficou guardado');
     // condição que não atende nada
     await p.getByRole('button', { name: 'Filtrar Descrição' }).click();

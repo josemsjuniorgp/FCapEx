@@ -10,6 +10,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const PAPEIS = ['admin', 'orcamentista', 'gerencia', 'leitura'];
+const LICENCAS = ['padrao', 'premium'];   // tipo de usuário no contrato do plano Empresa (administrador não tem tipo)
 const resposta = (status: number, corpo: Record<string, unknown>) =>
   new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
@@ -37,11 +38,13 @@ Deno.serve(async req => {
   if (!eu.ok) return resposta(401, { erro: 'É preciso estar logado.' });
   const meuId = (await eu.json()).id as string;
 
-  let corpo: { empresa_id?: string; email?: string; papel?: string; redirect?: string };
+  let corpo: { empresa_id?: string; email?: string; papel?: string; licenca?: string; redirect?: string };
   try { corpo = await req.json(); } catch { return resposta(400, { erro: 'Pedido inválido.' }); }
   const email = String(corpo.email ?? '').trim().toLowerCase();
   const papel = String(corpo.papel ?? '');
   const empresa = String(corpo.empresa_id ?? '');
+  const licenca = corpo.licenca ? String(corpo.licenca) : null;
+  if (licenca !== null && !LICENCAS.includes(licenca)) return resposta(400, { erro: 'Tipo de usuário inválido.' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return resposta(400, { erro: 'E-mail inválido.' });
   if (!PAPEIS.includes(papel)) return resposta(400, { erro: 'Papel inválido.' });
   if (!/^[0-9a-f-]{36}$/i.test(empresa)) return resposta(400, { erro: 'Empresa inválida.' });
@@ -56,9 +59,13 @@ Deno.serve(async req => {
   const ehMestre = Array.isArray(mestre.corpo) && mestre.corpo.length > 0;
   if (!ehAdminDaEmpresa && !ehMestre)
     return resposta(403, { erro: 'Só o administrador da empresa convida pessoas.' });
+  // empresa congelada (migração 45): nada muda na equipe, nem convite; quem opera a plataforma segue. Sem a coluna, nenhuma é congelada.
+  const cong = await api(`/rest/v1/empresas?select=congelada_em&id=eq.${empresa}`);
+  if (!ehMestre && Array.isArray(cong.corpo) && (cong.corpo as { congelada_em: string | null }[])[0]?.congelada_em)
+    return resposta(403, { erro: 'Esta empresa está congelada e só pode ser consultada. Para liberar, escreva para contato@fcapex.com.br.' });
 
   // limite do plano: confere ANTES de convidar, para a pessoa não receber um convite que não poderia ser aceito
-  const vaga = await api('/rest/v1/rpc/verifica_vaga_equipe', { method: 'POST', body: JSON.stringify({ emp: empresa, email_convidado: email, papel_convidado: papel }) });
+  const vaga = await api('/rest/v1/rpc/verifica_vaga_equipe', { method: 'POST', body: JSON.stringify({ emp: empresa, email_convidado: email, papel_convidado: papel, ...(licenca ? { licenca_convidada: licenca } : {}) }) });
   if (!vaga.ok) return resposta(500, { erro: 'Falha ao conferir o plano da empresa.' });
   if (typeof vaga.corpo === 'string' && vaga.corpo) return resposta(403, { erro: vaga.corpo });
 
@@ -85,7 +92,7 @@ Deno.serve(async req => {
   const ins = await api('/rest/v1/membros?on_conflict=empresa_id,usuario_id', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates' },
-    body: JSON.stringify({ empresa_id: empresa, usuario_id: usuarioId, papel }),
+    body: JSON.stringify({ empresa_id: empresa, usuario_id: usuarioId, papel, ...(licenca && papel !== 'admin' ? { licenca } : {}) }),
   });
   if (!ins.ok) {
     const msg = String((ins.corpo as { message?: string } | null)?.message ?? '');

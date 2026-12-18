@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { Confirmar, dataHora, plural, useAcao, Vazio } from '../app/ui';
 import {
-  apagarEmpresaGratis, excluirCliente, excluirEmpresa, excluirProjeto, listarClientes, listarProjetos, painelEmpresas, restaurarEmpresa,
+  apagarEmpresaGratis, congelarEmpresa, descongelarEmpresa, excluirCliente, excluirEmpresa, excluirProjeto, listarClientes, listarProjetos, painelEmpresas, restaurarEmpresa,
   type CardEmpresa, type Cliente, type PainelEmpresas, type Projeto,
 } from '../dados/api';
+import { ContratoDialogo } from './ContratoEmpresa';
 
 const POR_PAGINA = 60;
 const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
@@ -33,6 +34,9 @@ export function Painel() {
   const [aberta, setAberta] = useState<string | null>(null);        // card com "Clientes e projetos" aberto
   const [excluindo, setExcluindo] = useState<string | null>(null);  // card com a confirmação de exclusão da empresa aberta
   const [digitado, setDigitado] = useState('');
+  const [contrato, setContrato] = useState<CardEmpresa | 'novo' | null>(null);   // diálogo de contrato aberto (nova empresa ou edição)
+  const [congelando, setCongelando] = useState<string | null>(null);            // card com a confirmação de congelar aberta
+  const [motivo, setMotivo] = useState('');
   const seq = useRef(0);
 
   // a busca espera a pessoa parar de digitar
@@ -47,7 +51,7 @@ export function Painel() {
       setCards(c => (de === 0 ? r.itens : [...c, ...r.itens]));
     } catch (e) { if (minha === seq.current) setErro(e instanceof Error ? e.message : String(e)); }
   }, [buscaAplicada, plano, aba]);
-  useEffect(() => { setAberta(null); setExcluindo(null); carregar(0); }, [carregar]);
+  useEffect(() => { setAberta(null); setExcluindo(null); setCongelando(null); carregar(0); }, [carregar]);
 
   async function abrir(empresaId: string, destino = '/') { ir(destino); await escolherEmpresa(empresaId); }
 
@@ -61,6 +65,12 @@ export function Painel() {
       ? await acao(() => apagarEmpresaGratis(c.id), `Empresa "${c.nome}" apagada.`)
       : await acao(() => excluirEmpresa(c.id), `Empresa "${c.nome}" movida para Excluídas.`);
     if (feito) { setExcluindo(null); setDigitado(''); setAberta(null); await carregar(0); }
+  }
+  async function congelar(c: CardEmpresa) {
+    if (await acao(() => congelarEmpresa(c.id, motivo), `Empresa "${c.nome}" congelada.`)) { setCongelando(null); setMotivo(''); await carregar(0); }
+  }
+  async function descongelar(c: CardEmpresa) {
+    if (await acao(() => descongelarEmpresa(c.id), `Empresa "${c.nome}" descongelada.`)) await carregar(0);
   }
   async function restaurar(c: CardEmpresa) {
     if (await acao(() => restaurarEmpresa(c.id), `Empresa "${c.nome}" restaurada.`)) { setAberta(null); await carregar(0); }
@@ -77,7 +87,10 @@ export function Painel() {
         <span className="note">Conectado como {sessao?.user.email}</span>
         <button className="btn small" onClick={sair}>Sair</button>
       </div>
-      <h1 style={{ margin: '8px 0 4px' }}>Painel de empresas</h1>
+      <div className="row" style={{ margin: '8px 0 4px' }}>
+        <h1 style={{ margin: 0, flex: 1 }}>Painel de empresas</h1>
+        <button className="btn primary" onClick={() => setContrato('novo')}>Nova empresa contratada</button>
+      </div>
       <p className="note" style={{ marginBottom: 14 }}>Empresas que contrataram algum plano. Abra qualquer uma para ver e editar tudo, ou exclua projetos, clientes e a empresa. Empresa com plano contratado não é apagada: vai para a aba Excluídas e pode ser restaurada.</p>
 
       {erro && <p className="note" role="alert" style={{ color: 'var(--err)' }}>{erro}</p>}
@@ -134,6 +147,18 @@ export function Painel() {
                 <span className="chip">{plural(c.clientes, 'cliente', 'clientes')}</span>
                 <span className="chip">{plural(c.membros, 'pessoa', 'pessoas')}</span>
               </div>
+              {c.usuarios_padrao != null && (
+                <div className="meta" aria-label="Contrato">
+                  {c.ciclo && <span className="chip">{c.ciclo === 'mensal' ? 'Mensal' : 'Anual'}</span>}
+                  <span className="chip">Administradores {c.admin_usado ?? 0}/{c.usuarios_admin}</span>
+                  <span className="chip">Padrão {c.padrao_usado ?? 0}/{c.usuarios_padrao}</span>
+                  <span className="chip">Premium {c.premium_usado ?? 0}/{c.usuarios_premium}</span>
+                </div>
+              )}
+              {c.congelada_em && (
+                <div className="note" role="status"><span className="pill p-warn"><i />Congelada em {dia(c.congelada_em)}</span>
+                  {c.congelada_motivo ? <> Motivo: {c.congelada_motivo}</> : null} Só consulta: ninguém da equipe altera nem baixa nada.</div>
+              )}
               <div className="note">Criada em {dia(c.criado_em)} · {c.ultimo_acesso ? `último acesso da equipe ${dataHora(c.ultimo_acesso)}` : 'a equipe ainda não acessou'}</div>
               {excluindo === c.id ? (
                 c.plano === 'gratis' ? (
@@ -161,8 +186,12 @@ export function Painel() {
                   <button className="btn small" onClick={() => abrir(c.id)}>Abrir empresa</button>
                 </div>
               ) : (
-                <div className="row">
+                <div className="row" style={{ flexWrap: 'wrap' }}>
                   <button className="btn small danger" onClick={() => { setExcluindo(c.id); setDigitado(''); }}>Excluir empresa</button>
+                  {c.congelada_em
+                    ? <button className="btn small" onClick={() => descongelar(c)}>Descongelar</button>
+                    : <button className="btn small" onClick={() => { setCongelando(congelando === c.id ? null : c.id); setMotivo(''); }}>Congelar</button>}
+                  <button className="btn small" onClick={() => setContrato(c)}>Contrato</button>
                   <span className="spacer" style={{ flex: 1 }} />
                   <button className="btn small" aria-expanded={aberta === c.id} onClick={() => setAberta(aberta === c.id ? null : c.id)}>
                     {aberta === c.id ? 'Fechar clientes e projetos' : 'Clientes e projetos'}
@@ -170,11 +199,20 @@ export function Painel() {
                   <button className="btn small primary" onClick={() => abrir(c.id)}>Abrir empresa</button>
                 </div>
               )}
+              {congelando === c.id && (
+                <Confirmar msg={<>Congelar a empresa <b>{c.nome}</b>? A equipe continua <b>vendo</b> tudo, mas não altera nem baixa nada (nem a equipe, nem arquivos) até você descongelar. Nada é apagado.</>}
+                  sim="Congelar empresa" onNao={() => setCongelando(null)} onSim={() => congelar(c)}>
+                  <input className="in" aria-label="Motivo do congelamento (só você vê)" placeholder="Motivo (só você vê; opcional)" maxLength={500} value={motivo}
+                    onChange={e => setMotivo(e.target.value)} onKeyDown={e => e.key === 'Enter' && congelar(c)} />
+                </Confirmar>
+              )}
               {aberta === c.id && <ClientesEProjetos card={c} guardada={!!c.excluida_em} abrir={abrir} aoMudar={() => carregar(0)} />}
             </article>
           );
         })}
       </div>
+
+      {contrato && <ContratoDialogo empresa={contrato === 'novo' ? undefined : contrato} onFechar={() => setContrato(null)} onFeito={() => carregar(0)} />}
 
       {dados && cards.length < dados.total && (
         <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>

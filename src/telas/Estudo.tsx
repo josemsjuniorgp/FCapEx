@@ -30,7 +30,7 @@ const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefi
 /** Tela de um Estudo de Viabilidade: premissas, CapEx, OpEx, Receitas/Economias, Resultados, Risco e Relatório. */
 export function Estudo() {
   const { id = '' } = useParams();
-  const { empresa, parametrosDe, podeEditarProjeto, veCarteira } = useSessao();
+  const { empresa, parametrosDe, podeEditarProjeto, veCarteira, podeBaixar } = useSessao();
   const acao = useAcao();
   const ir = useNavigate();
   const [estudo, setEstudo] = useState<EstudoDb | null>(null);
@@ -263,7 +263,7 @@ export function Estudo() {
             onCenarios={c => salvarPremissas({ cenarios: c })} />
         )}
         {aba === 'relatorio' && (
-          <AbaRelatorio onExportar={() => acao(async () => {
+          <AbaRelatorio podeBaixar={podeBaixar} onExportar={() => podeBaixar && acao(async () => {
             const { gerarExcelEstudo, nomeArquivoEstudo } = await import('../dominio/exportarEstudo');
             const buf = await gerarExcelEstudo({
               empresa: empresa?.nome ?? '', cliente: cliente?.nome ?? '', projeto: projeto?.nome ?? '', nome: estudo.nome, tipo: estudo.tipo,
@@ -591,12 +591,12 @@ function Pct({ valor, editavel, rot, onSalvar }: { valor: number; editavel: bool
     onKeyDown={e => e.key === 'Enter' && (e.target as HTMLElement).blur()} />;
 }
 
-function AbaRelatorio({ onExportar }: { onExportar: () => void }) {
+function AbaRelatorio({ onExportar, podeBaixar }: { onExportar: () => void; podeBaixar: boolean }) {
   return (
     <section className="card estudo-bloco">
       <h2>Relatório de viabilidade</h2>
       <p className="note">Planilha Excel com resumo e indicadores, premissas, CapEx, OpEx, receitas ou economias, fluxo de caixa ano a ano, sensibilidade e cenários — pronta para o comitê de investimento.</p>
-      <div><button className="btn primary" onClick={onExportar}>Exportar Excel</button></div>
+      <div><button className="btn primary" onClick={onExportar} disabled={!podeBaixar} title={podeBaixar ? undefined : 'Empresa congelada: não é possível baixar'}>Exportar Excel</button></div>
       <p className="note">Relatório em PDF: próxima etapa.</p>
     </section>
   );
