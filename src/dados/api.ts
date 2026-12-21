@@ -1,9 +1,10 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_CHAMADOS, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
+import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
+import type { RegistroAuditoria } from '../dominio/auditoria';
 import type { FotoParametros } from '../dominio/revisoes';
 import { gastoPorArea, type DepCrono, type ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
@@ -933,4 +934,30 @@ export async function resolverChamado(id: string, resolvido: boolean) {
   const r = await supabase.rpc('resolver_chamado', { p_id: id, p_resolvido: resolvido });
   if (r.error && funcaoAusente(r.error.message, 'resolver_chamado')) throw new Error(MSG_SEM_CHAMADOS);
   ok(r);
+}
+
+// ---- visão geral e auditoria do operador (migração 47; só quem opera a plataforma, o servidor barra os demais)
+export interface VisaoGeral {
+  contas: { total: number; novas_30d: number };
+  empresas: { ativas: number; excluidas: number; congeladas: number; pessoa_fisica: number; novas_30d: number; por_plano: Record<string, number> };
+  vagas: { empresas: number; contratadas: number; em_uso: number } | null;
+  chamados_abertos: number;
+  a_vencer: { total: number; itens: { id: string; nome: string; plano: string; ciclo: string | null; plano_fim: string }[] };
+  encerradas: { total: number; itens: { id: string; nome: string; plano: string; plano_fim: string; exclusao_prevista: string | null }[] };
+  por_mes: { mes: string; empresas: number; contas: number }[];
+}
+export async function visaoGeral(): Promise<VisaoGeral> {
+  const r = await supabase.rpc('painel_visao_geral');
+  if (r.error && funcaoAusente(r.error.message, 'painel_visao_geral')) throw new Error(MSG_SEM_AUDITORIA);
+  return ok(r) as VisaoGeral;
+}
+export interface ListaAuditoria { total: number; itens: RegistroAuditoria[] }
+export async function listarAuditoria(o: { empresaId?: string; acao?: string; limite?: number; deslocamento?: number } = {}): Promise<ListaAuditoria> {
+  const r = await supabase.rpc('listar_auditoria', { p_empresa: o.empresaId ?? null, p_acao: o.acao ?? '', limite: o.limite ?? 50, deslocamento: o.deslocamento ?? 0 });
+  if (r.error && funcaoAusente(r.error.message, 'listar_auditoria')) throw new Error(MSG_SEM_AUDITORIA);
+  return ok(r) as ListaAuditoria;
+}
+/** Registra que o operador abriu a empresa de um cliente. Nunca atrapalha a abertura: sem a migração 47 ou com erro, segue sem registrar. */
+export async function registrarAcessoOperador(empresaId: string): Promise<void> {
+  try { await supabase.rpc('registrar_acesso_operador', { emp: empresaId }); } catch { /* o registro não pode impedir o acesso */ }
 }

@@ -1671,3 +1671,99 @@ delete from public.empresas where id = (select v from ids where k='PF');
 select pg_temp.confere((select count(*) from public.chamados where assunto in ('Dúvida sobre o Excel', 'Preciso falar')) = 0, 'apagar a empresa apaga os chamados');
 delete from public.empresas where id = (select v from ids where k='OE');
 delete from auth.users where id in ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000202', '00000000-0000-0000-0000-000000000203');
+
+-- ---------------------------------------------------------------------------
+-- 50) Auditoria de quem opera a plataforma e visão geral (migração 20261221000047)
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);   -- o servidor age sem usuário logado
+delete from public.auditoria_operador;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000211', 'cli@x.com'), ('00000000-0000-0000-0000-000000000212', 'outro@x.com');
+-- cliente cria e altera a própria empresa: nada entra no registro do operador
+with x as (insert into public.empresas (nome, plano) values ('Cliente Auditado', 'gratis') returning id) insert into ids select 'AU', id from x;
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000211', 'admin' from ids where k='AU';
+update public.empresas set plano = 'individual', plano_fim = now() + interval '20 days' where id = (select v from ids where k='AU');
+select pg_temp.confere((select count(*) from public.auditoria_operador) = 0, 'ações do cliente e do servidor não entram no registro do operador');
+-- o cliente não vê nem chama nada da auditoria
+select pg_temp.como('00000000-0000-0000-0000-000000000211');
+select pg_temp.deve_falhar($q$select count(*) from public.auditoria_operador$q$, 'cliente ler a tabela de auditoria');
+select pg_temp.deve_falhar($q$insert into public.auditoria_operador (acao) values ('contrato')$q$, 'cliente gravar na auditoria');
+select pg_temp.deve_falhar($q$select public.listar_auditoria()$q$, 'cliente listar a auditoria');
+select pg_temp.deve_falhar($q$select public.painel_visao_geral()$q$, 'cliente abrir a visão geral');
+select pg_temp.deve_falhar(format($q$select public.registrar_acesso_operador(%L)$q$, (select v from ids where k='AU')), 'cliente registrar acesso de operador');
+select pg_temp.deve_falhar($q$select public.registrar_auditoria('contrato', null, 'x')$q$, 'cliente chamar a função interna de registro');
+reset role;
+-- operador: cada ação deixa um registro
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.congelar_empresa((select v from ids where k='AU'), 'Pendência de pagamento');
+select public.descongelar_empresa((select v from ids where k='AU'));
+select public.definir_pessoa_fisica((select v from ids where k='AU'), true);
+select public.definir_contrato_empresa((select v from ids where k='AU'), 'individual', 'anual', now(), now() + interval '365 days', 1, 0, 0);
+select public.excluir_empresa((select v from ids where k='AU'));
+select public.restaurar_empresa((select v from ids where k='AU'));
+select pg_temp.confere((select string_agg(x ->> 'acao', ',' order by (x ->> 'id')::bigint) from jsonb_array_elements(public.listar_auditoria() -> 'itens') x)
+  = 'congelar,descongelar,pessoa_fisica,contrato,excluir_empresa,restaurar_empresa', 'cada ação do operador gera um registro');
+select pg_temp.confere((public.listar_auditoria() -> 'itens' -> 0 ->> 'acao') = 'restaurar_empresa', 'a lista vem da mais recente para a mais antiga');
+select pg_temp.confere((select x -> 'detalhes' ->> 'motivo' from jsonb_array_elements(public.listar_auditoria(p_acao => 'congelar') -> 'itens') x) = 'Pendência de pagamento', 'congelar guarda o motivo');
+select pg_temp.confere((select x ->> 'operador_email' from jsonb_array_elements(public.listar_auditoria(p_acao => 'congelar') -> 'itens') x) = 'mestre@x', 'o registro guarda quem agiu');
+select pg_temp.confere((select (x -> 'detalhes') ? 'plano_fim' from jsonb_array_elements(public.listar_auditoria(p_acao => 'contrato') -> 'itens') x), 'contrato guarda antes e depois do que mudou (fim do plano)');
+select pg_temp.confere((select x -> 'detalhes' -> 'ciclo' ->> 'para' from jsonb_array_elements(public.listar_auditoria(p_acao => 'contrato') -> 'itens') x) = 'anual'
+  and not ((select x -> 'detalhes' from jsonb_array_elements(public.listar_auditoria(p_acao => 'contrato') -> 'itens') x) ? 'plano'), 'contrato: plano não mudou, então não aparece');
+select pg_temp.confere((select (x -> 'detalhes' ->> 'pessoa_fisica')::boolean from jsonb_array_elements(public.listar_auditoria(p_acao => 'pessoa_fisica') -> 'itens') x), 'pessoa física guarda o valor novo');
+-- abrir empresa de cliente: registra uma vez dentro de 10 minutos
+select public.registrar_acesso_operador((select v from ids where k='AU'));
+select public.registrar_acesso_operador((select v from ids where k='AU'));
+select pg_temp.confere((public.listar_auditoria(p_acao => 'abrir_empresa') ->> 'total')::int = 1, 'abrir a mesma empresa duas vezes em seguida registra uma vez');
+select pg_temp.deve_falhar($q$select public.registrar_acesso_operador('00000000-0000-0000-0000-00000000dead')$q$, 'acesso a empresa que não existe');
+-- filtro por empresa e por ação; ação inválida simplesmente não acha nada
+select pg_temp.confere((public.listar_auditoria(p_empresa => (select v from ids where k='AU')) ->> 'total')::int = 7, 'filtro por empresa traz as 7 ações dela');
+select pg_temp.confere((public.listar_auditoria(p_empresa => '00000000-0000-0000-0000-00000000dead') ->> 'total')::int = 0, 'filtro por empresa sem registro volta vazio');
+select pg_temp.confere((public.listar_auditoria(limite => 3) -> 'itens') is not null and jsonb_array_length(public.listar_auditoria(limite => 3) -> 'itens') = 3, 'limite respeitado');
+-- operador cria empresa contratada: um registro de criação, sem repetir o contrato
+select public.criar_empresa_contratada('Contratada Auditada', 'individual', null, now(), now() + interval '365 days', 1, 0, 0) as id \gset novo_
+reset role;
+select pg_temp.confere((select count(*) from public.auditoria_operador where empresa_nome = 'Contratada Auditada' and acao = 'criar_empresa') = 1
+  and (select count(*) from public.auditoria_operador where empresa_nome = 'Contratada Auditada' and acao = 'contrato') = 0, 'nova empresa contratada: 1 registro de criação e nenhum de contrato repetido');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+-- chamado resolvido e reaberto
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into public.chamados (empresa_id, usuario_id, email, assunto, mensagem) select v, '00000000-0000-0000-0000-000000000211', 'cli@x.com', 'Assunto auditado', 'Mensagem' from ids where k='AU';
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.resolver_chamado((select id from public.chamados where assunto = 'Assunto auditado'));
+select public.resolver_chamado((select id from public.chamados where assunto = 'Assunto auditado'), false);
+select pg_temp.confere((public.listar_auditoria(p_acao => 'resolver_chamado') ->> 'total')::int = 1 and (public.listar_auditoria(p_acao => 'reabrir_chamado') ->> 'total')::int = 1, 'resolver e reabrir chamado ficam registrados');
+select pg_temp.confere((select x -> 'detalhes' ->> 'assunto' from jsonb_array_elements(public.listar_auditoria(p_acao => 'resolver_chamado') -> 'itens') x) = 'Assunto auditado', 'o registro do chamado diz o assunto');
+-- ninguém altera nem apaga o registro (nem o operador, pela API)
+select pg_temp.deve_falhar($q$update public.auditoria_operador set acao = 'contrato'$q$, 'operador alterar registro de auditoria');
+select pg_temp.deve_falhar($q$delete from public.auditoria_operador$q$, 'operador apagar registro de auditoria');
+-- apagar de vez (plano Grátis): o registro sobrevive à empresa
+reset role;
+with x as (insert into public.empresas (nome, plano) values ('Gratis Auditada', 'gratis') returning id) insert into ids select 'GA', id from x;
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.excluir_empresa((select v from ids where k='GA'), true);
+reset role;
+select pg_temp.confere((select count(*) from public.auditoria_operador where empresa_nome = 'Gratis Auditada' and acao = 'apagar_empresa') = 1
+  and (select x ->> 'empresa_existe' from jsonb_array_elements(public.listar_auditoria(p_acao => 'apagar_empresa') -> 'itens') x where x ->> 'empresa_nome' = 'Gratis Auditada') = 'false', 'apagar a empresa deixa o registro, marcado como empresa que não existe mais');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+-- visão geral
+select pg_temp.confere((public.painel_visao_geral() -> 'empresas' ->> 'ativas')::int = (select count(*) from public.empresas where excluida_em is null), 'visão geral: empresas ativas batem com a tabela');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+create temp table vg_contas as select count(*)::int as n from auth.users;
+grant select on vg_contas to authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((public.painel_visao_geral() -> 'contas' ->> 'total')::int = (select n from vg_contas), 'visão geral: total de contas');
+select pg_temp.confere(jsonb_array_length(public.painel_visao_geral() -> 'por_mes') = 6 and (public.painel_visao_geral() -> 'por_mes' -> 5 ->> 'mes') = to_char(now(), 'YYYY-MM'), 'visão geral: seis meses, o último é o atual');
+select pg_temp.confere((public.painel_visao_geral() -> 'por_mes' -> 5 ->> 'empresas')::int >= 2, 'visão geral: cadastros do mês atual');
+reset role;
+update public.empresas set plano_fim = now() + interval '10 days' where id = (select v from ids where k='AU');
+update public.empresas set plano_fim = now() - interval '5 days', criado_em = now() - interval '400 days' where nome = 'Contratada Auditada';
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_visao_geral() -> 'a_vencer' -> 'itens') x where x ->> 'nome' = 'Cliente Auditado') = 1, 'visão geral: contrato que vence em 10 dias aparece em "a vencer"');
+select pg_temp.confere((select x ->> 'exclusao_prevista' is not null from jsonb_array_elements(public.painel_visao_geral() -> 'encerradas' -> 'itens') x where x ->> 'nome' = 'Contratada Auditada'), 'visão geral: plano Individual encerrado mostra a exclusão prevista');
+select pg_temp.confere((public.painel_visao_geral() ->> 'chamados_abertos')::int = (select count(*) from public.chamados where status = 'aberto'), 'visão geral: chamados em aberto');
+reset role;
+-- limpeza
+delete from public.empresas where id in (select v from ids where k in ('AU')) or nome = 'Contratada Auditada';
+delete from auth.users where id in ('00000000-0000-0000-0000-000000000211', '00000000-0000-0000-0000-000000000212');

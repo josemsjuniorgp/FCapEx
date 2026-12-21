@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { Confirmar, dataHora, plural, useAcao, Vazio } from '../app/ui';
 import {
-  apagarEmpresaGratis, congelarEmpresa, descongelarEmpresa, excluirCliente, excluirEmpresa, excluirProjeto, listarClientes, listarProjetos, painelEmpresas, restaurarEmpresa,
+  apagarEmpresaGratis, congelarEmpresa, registrarAcessoOperador, descongelarEmpresa, excluirCliente, excluirEmpresa, excluirProjeto, listarClientes, listarProjetos, painelEmpresas, restaurarEmpresa,
   type CardEmpresa, type Cliente, type PainelEmpresas, type Projeto,
 } from '../dados/api';
+import { AuditoriaPainel } from './AuditoriaPainel';
 import { ChamadosPainel } from './ChamadosPainel';
 import { ContratoDialogo } from './ContratoEmpresa';
+import { VisaoGeral } from './VisaoGeral';
 
 const POR_PAGINA = 60;
 const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
@@ -32,7 +34,8 @@ export function Painel() {
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [plano, setPlano] = useState('');
   const [aba, setAba] = useState<'ativas' | 'excluidas'>('ativas');
-  const [verChamados, setVerChamados] = useState(false);          // aba Chamados aberta (no lugar da lista de empresas)
+  const [vista, setVista] = useState<'empresas' | 'chamados' | 'visao' | 'auditoria'>('empresas');   // aba aberta: a lista de empresas ou uma das outras visões
+  const naLista = vista === 'empresas';
   const [aberta, setAberta] = useState<string | null>(null);        // card com "Clientes e projetos" aberto
   const [excluindo, setExcluindo] = useState<string | null>(null);  // card com a confirmação de exclusão da empresa aberta
   const [digitado, setDigitado] = useState('');
@@ -55,9 +58,9 @@ export function Painel() {
   }, [buscaAplicada, plano, aba]);
   useEffect(() => { setAberta(null); setExcluindo(null); setCongelando(null); carregar(0); }, [carregar]);
 
-  async function abrir(empresaId: string, destino = '/') { ir(destino); await escolherEmpresa(empresaId); }
+  async function abrir(empresaId: string, destino = '/') { registrarAcessoOperador(empresaId); ir(destino); await escolherEmpresa(empresaId); }
 
-  function trocarAba(a: 'ativas' | 'excluidas') { setVerChamados(false); if (a === aba) return; setAba(a); setPlano(''); setCards([]); setDados(null); }
+  function trocarAba(a: 'ativas' | 'excluidas') { setVista('empresas'); if (a === aba) return; setAba(a); setPlano(''); setCards([]); setDados(null); }
 
   /** Plano Grátis: apaga de vez (pede o nome). Plano contratado: vai para Excluídas, sem apagar nada. */
   async function excluir(c: CardEmpresa) {
@@ -103,19 +106,23 @@ export function Painel() {
       )}
 
       <div className="row" role="tablist" aria-label="Situação das empresas" style={{ marginBottom: 12, gap: 8 }}>
-        <button role="tab" aria-selected={!verChamados && aba === 'ativas'} className={`btn small${!verChamados && aba === 'ativas' ? ' primary' : ''}`} onClick={() => trocarAba('ativas')}>
+        <button role="tab" aria-selected={naLista && aba === 'ativas'} className={`btn small${naLista && aba === 'ativas' ? ' primary' : ''}`} onClick={() => trocarAba('ativas')}>
           Ativas{dados ? ` (${dados.total_empresas})` : ''}
         </button>
-        <button role="tab" aria-selected={!verChamados && aba === 'excluidas'} className={`btn small${!verChamados && aba === 'excluidas' ? ' primary' : ''}`} onClick={() => trocarAba('excluidas')}>
+        <button role="tab" aria-selected={naLista && aba === 'excluidas'} className={`btn small${naLista && aba === 'excluidas' ? ' primary' : ''}`} onClick={() => trocarAba('excluidas')}>
           Excluídas{dados ? ` (${dados.total_excluidas})` : ''}
         </button>
-        <button role="tab" aria-selected={verChamados} className={`btn small${verChamados ? ' primary' : ''}`} onClick={() => setVerChamados(true)}>
+        <button role="tab" aria-selected={vista === 'chamados'} className={`btn small${vista === 'chamados' ? ' primary' : ''}`} onClick={() => setVista('chamados')}>
           Chamados{dados?.chamados_abertos ? ` (${dados.chamados_abertos} em aberto)` : ''}
         </button>
+        <button role="tab" aria-selected={vista === 'visao'} className={`btn small${vista === 'visao' ? ' primary' : ''}`} onClick={() => setVista('visao')}>Visão geral</button>
+        <button role="tab" aria-selected={vista === 'auditoria'} className={`btn small${vista === 'auditoria' ? ' primary' : ''}`} onClick={() => setVista('auditoria')}>Auditoria</button>
       </div>
 
-      {verChamados && <ChamadosPainel aoMudar={() => carregar(0)} abrirEmpresa={id => abrir(id)} />}
-      {!verChamados && dados && (
+      {vista === 'chamados' && <ChamadosPainel aoMudar={() => carregar(0)} abrirEmpresa={id => abrir(id)} />}
+      {vista === 'visao' && <VisaoGeral abrirEmpresa={id => abrir(id)} />}
+      {vista === 'auditoria' && <AuditoriaPainel abrirEmpresa={id => abrir(id)} />}
+      {naLista && dados && (
         <div className="kpis" style={{ borderRadius: 10, border: '1px solid var(--line)', marginBottom: 14 }}>
           <div className="kpi"><small>{aba === 'ativas' ? 'Empresas' : 'Empresas excluídas'}</small><b>{aba === 'ativas' ? dados.total_empresas : dados.total_excluidas}</b></div>
           <div className="kpi"><small>Contas de usuário</small><b>{dados.contas}</b></div>
@@ -128,16 +135,16 @@ export function Painel() {
         </div>
       )}
 
-      {!verChamados && <div className="tools row" style={{ marginBottom: 14 }}>
+      {naLista && <div className="tools row" style={{ marginBottom: 14 }}>
         <input className="in" type="search" placeholder="Buscar por empresa ou e-mail do responsável" aria-label="Buscar empresa" style={{ flex: '1 1 320px' }}
           value={busca} onChange={e => setBusca(e.target.value)} />
         {plano && <button className="btn small" onClick={() => setPlano('')}>Limpar filtro de plano</button>}
         {dados && <span className="note">{plural(dados.total, 'empresa', 'empresas')}{buscaAplicada || plano ? ' com este filtro' : ''}</span>}
       </div>}
 
-      {!verChamados && dados && !cards.length && <Vazio>{buscaAplicada || plano ? 'Nenhuma empresa com esse filtro.' : aba === 'excluidas' ? 'Nenhuma empresa excluída.' : 'Ainda não há empresas cadastradas.'}</Vazio>}
+      {naLista && dados && !cards.length && <Vazio>{buscaAplicada || plano ? 'Nenhuma empresa com esse filtro.' : aba === 'excluidas' ? 'Nenhuma empresa excluída.' : 'Ainda não há empresas cadastradas.'}</Vazio>}
 
-      {!verChamados && <div className="cards" aria-label="Empresas" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))' }}>
+      {naLista && <div className="cards" aria-label="Empresas" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))' }}>
         {cards.map(c => {
           const sit = situacao(c);
           return (
@@ -222,7 +229,7 @@ export function Painel() {
 
       {contrato && <ContratoDialogo empresa={contrato === 'novo' ? undefined : contrato} onFechar={() => setContrato(null)} onFeito={() => carregar(0)} />}
 
-      {!verChamados && dados && cards.length < dados.total && (
+      {naLista && dados && cards.length < dados.total && (
         <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
           <button className="btn" onClick={() => carregar(cards.length)}>Mostrar mais empresas ({cards.length} de {dados.total})</button>
         </div>
