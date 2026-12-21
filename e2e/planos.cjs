@@ -33,7 +33,7 @@ const sql = q => execSync(`docker exec supabase_db_FCapEx psql -U postgres -tA -
     await p.getByRole('heading', { name: `Plano · ${nomeEmpresa}` }).waitFor();
     await p.locator('.pill', { hasText: 'Grátis' }).first().waitFor();
     for (const t of ['0 de 1 projeto', '1 de 1 pessoa', '0 de 30 linhas']) await p.getByText(t, { exact: true }).waitFor();
-    await p.getByText('R$ 1.490').waitFor(); await p.getByText('R$ 400').waitFor();
+    await p.getByText('R$ 1.490').waitFor(); await p.getByText('R$ 350').first().waitFor();
     await p.getByText('Nada é apagado quando você chega ao limite').waitFor();
     await p.screenshot({ path: `${S}/shots/planos-1-pagina.png` });
   });

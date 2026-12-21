@@ -15,7 +15,7 @@ export const PLANOS: Plano[] = [
   { id: 'individual', nome: 'Individual', resumo: 'Para o consultor ou o projeto avulso: compra por projeto.', preco: 'R$ 1.490', periodo: 'por projeto · 12 meses',
     detalhe: 'Equivale a cerca de R$ 124 por mês.', destaque: '1 usuário = 4 pessoas',
     itens: [{ negrito: 'Uma pessoa em cada papel: Administrador, Orçamentista, Gerência e Somente leitura' }, 'Uso ilimitado dentro do projeto', 'Sem renovação automática', 'Depois dos 12 meses, 3 meses em somente leitura; antes de apagar, avisamos por e-mail 30, 7 e 1 dia antes e você baixa tudo em Excel'] },
-  { id: 'empresa', nome: 'Empresa', resumo: 'Para a equipe: preço por usuário.', preco: 'R$ 400', periodo: 'por usuário/mês (de 1 a 5 usuários)',
-    detalhe: 'De 6 a 10 usuários: R$ 350 por usuário/mês. Acima de 10: sob consulta.',
-    itens: [{ negrito: 'Projetos e acessos ilimitados' }, 'Cada usuário é uma pessoa', 'Mensal ou anual: no anual você paga 10 meses pelo preço de 12 (cerca de 17% de desconto)', 'Cancelamento quando quiser, com acesso até o fim do período pago', 'Nenhum dado é apagado sem aviso e sem chance de baixar'] },
+  { id: 'empresa', nome: 'Empresa', resumo: 'Para a equipe: preço por usuário.', preco: 'R$ 350', periodo: 'por usuário padrão/mês',
+    detalhe: 'Usuário premium: R$ 650 por usuário/mês. Contrato a partir de 10 usuários.',
+    itens: [{ negrito: 'Projetos ilimitados' }, 'Usuário padrão: acessa 1 projeto. Usuário premium: acessa todos os projetos que o administrador liberar', 'Cada usuário é uma pessoa', 'Mensal ou anual: no anual você paga 10 meses pelo preço de 12 (cerca de 17% de desconto)', 'Pagamento por cartão, Pix ou boleto; o plano anual pode ser parcelado no cartão em até 12 vezes', 'Cancelamento quando quiser, com acesso até o fim do período pago', 'Nenhum dado é apagado sem aviso e sem chance de baixar'] },
 ];
