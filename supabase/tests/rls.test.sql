@@ -1818,3 +1818,168 @@ select pg_temp.confere((select count(*) from public.empresas where nome like 'Co
 reset role;
 delete from public.empresas where nome like 'Conta5 Emp %' or nome like 'Conta6 Emp %' or nome like 'Contratada %';
 delete from auth.users where id in ('00000000-0000-0000-0000-000000000221', '00000000-0000-0000-0000-000000000222');
+
+-- ---------------------------------------------------------------------------
+-- 52) Cobrança: pedidos, pagamentos do Mercado Pago e liberação do plano (migração 20261222000049)
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000231', 'cobranca@x.com');
+select pg_temp.como('00000000-0000-0000-0000-000000000231');
+insert into ids values ('CB', public.criar_empresa('Cliente Cobranca'));
+-- cliente comum não gera, não cancela, não lista e não registra pagamento; as tabelas são fechadas
+select pg_temp.deve_falhar(format($q$select public.criar_pedido(%L, 'empresa', 'anual', 1, 5, 5, 100000, 1, 'tentativa')$q$, (select v from ids where k='CB')), 'cliente gerar cobrança');
+select pg_temp.deve_falhar($q$select public.listar_pedidos(gen_random_uuid())$q$, 'cliente listar cobranças');
+select pg_temp.deve_falhar($q$select public.cancelar_pedido(gen_random_uuid())$q$, 'cliente cancelar cobrança');
+select pg_temp.deve_falhar($q$select public.resolver_pendencia_pedido(gen_random_uuid())$q$, 'cliente resolver pendência');
+select pg_temp.deve_falhar($q$select public.registrar_pagamento_mp(gen_random_uuid(), 'x', 'approved', 100, null, 1)$q$, 'cliente registrar pagamento');
+select pg_temp.deve_falhar($q$select public.aplicar_pedido(gen_random_uuid())$q$, 'cliente aplicar pedido');
+select pg_temp.deve_falhar($q$select public.aplicar_contrato(gen_random_uuid(), 'empresa', 'anual', now(), now() + interval '1 year', 1, 5, 5)$q$, 'cliente aplicar contrato direto');
+select pg_temp.deve_falhar($q$select * from public.pedidos$q$, 'cliente ler pedidos');
+select pg_temp.deve_falhar($q$select * from public.pagamentos$q$, 'cliente ler pagamentos');
+select pg_temp.deve_falhar($q$insert into public.pedidos (empresa_id, empresa_nome, plano, ciclo, meses, usuarios_admin, usuarios_padrao, usuarios_premium, valor_centavos, descricao) values (gen_random_uuid(), 'x', 'empresa', 'anual', 12, 1, 5, 5, 100, 'abc')$q$, 'cliente inserir pedido');
+reset role;
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.registrar_pagamento_mp(uuid,text,text,bigint,text,integer)', 'execute')
+  and has_function_privilege('service_role', 'public.registrar_pagamento_mp(uuid,text,text,bigint,text,integer)', 'execute')
+  and not has_function_privilege('anon', 'public.criar_pedido(uuid,text,text,integer,integer,integer,bigint,integer,text,boolean)', 'execute'), 'privilégios das funções de cobrança');
+select pg_temp.confere(to_regclass('public.pedidos') is not null and (select relrowsecurity from pg_class where oid = 'public.pedidos'::regclass)
+  and (select relrowsecurity from pg_class where oid = 'public.pagamentos'::regclass), 'tabelas de cobrança com RLS');
+
+-- o operador gera cobranças; as regras do contrato valem também para o pedido
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido(%L, 'empresa', 'anual', 1, 4, 5, 100000, 1, 'poucos usuários')$q$, (select v from ids where k='CB')), 'pedido Empresa com menos de 10 usuários');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido(%L, 'empresa', 'anual', 0, 5, 5, 100000, 1, 'sem administrador')$q$, (select v from ids where k='CB')), 'pedido sem administrador');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido(%L, 'empresa', null, 1, 5, 5, 100000, 1, 'sem ciclo')$q$, (select v from ids where k='CB')), 'pedido Empresa sem ciclo');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido(%L, 'empresa', 'anual', 1, 5, 5, 0, 1, 'valor zero')$q$, (select v from ids where k='CB')), 'pedido de valor zero');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido(%L, 'gratis', null, null, null, null, 100000, 1, 'plano gratis')$q$, (select v from ids where k='CB')), 'pedido de plano Grátis');
+select pg_temp.deve_falhar($q$select public.criar_pedido(gen_random_uuid(), 'individual', null, null, null, null, 149000, 1, 'empresa inexistente')$q$, 'pedido para empresa inexistente');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido(%L, 'individual', null, null, null, null, 149000, 1, '  ')$q$, (select v from ids where k='CB')), 'pedido sem descrição');
+insert into ids select 'P1', public.criar_pedido((select v from ids where k='CB'), 'empresa', 'anual', 1, 6, 5, 4200000, 12, 'Plano Empresa anual');
+insert into ids select 'P2', public.criar_pedido((select v from ids where k='CB'), 'empresa', 'mensal', 1, 6, 5, 420000, 12, 'Plano Empresa mensal');
+reset role;
+select pg_temp.confere((select parcelas_max from public.pedidos where id = (select v from ids where k='P1')) = 12 and (select meses from public.pedidos where id = (select v from ids where k='P1')) = 12, 'anual: 12 meses e até 12 parcelas');
+select pg_temp.confere((select parcelas_max from public.pedidos where id = (select v from ids where k='P2')) = 1 and (select meses from public.pedidos where id = (select v from ids where k='P2')) = 1, 'mensal: 1 mês e parcela única');
+select pg_temp.confere((select status from public.pedidos where id = (select v from ids where k='P1')) = 'aberto' and (select plano from public.empresas where id = (select v from ids where k='CB')) = 'gratis', 'gerar a cobrança não muda o contrato');
+select pg_temp.confere((select count(*) from public.auditoria_operador where acao = 'gerar_cobranca' and empresa_id = (select v from ids where k='CB')) = 2, 'gerar cobrança fica na auditoria do operador');
+
+-- pagamento: só a chave de serviço registra
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P1'), 'mp-1', 'pending', 4200000, 'pix', 1) ->> 'resultado' = 'registrado', 'pagamento pendente é registrado');
+select pg_temp.confere((select status from public.pedidos where id = (select v from ids where k='P1')) = 'aberto', 'pendente não libera o plano');
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P1'), 'mp-2', 'approved', 4199999, 'credit_card', 3) ->> 'resultado' = 'valor_divergente', 'valor diferente do pedido não libera');
+select pg_temp.confere((select status from public.pedidos where id = (select v from ids where k='P1')) = 'aberto' and (select pendencia from public.pedidos where id = (select v from ids where k='P1')) like '%valor diferente%', 'valor diferente deixa pendência e o pedido aberto');
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P1'), 'mp-1', 'approved', 4200000, 'pix', 1) ->> 'resultado' = 'aplicado', 'pagamento aprovado aplica o contrato');
+reset role;
+select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='CB')) = 'empresa'
+  and (select ciclo from public.empresas where id = (select v from ids where k='CB')) = 'anual'
+  and (select usuarios_padrao from public.empresas where id = (select v from ids where k='CB')) = 6
+  and (select usuarios_premium from public.empresas where id = (select v from ids where k='CB')) = 5, 'contrato aplicado: plano, ciclo e vagas');
+select pg_temp.confere(((select plano_fim from public.empresas where id = (select v from ids where k='CB')) at time zone 'America/Sao_Paulo')::date
+  = ((now() at time zone 'America/Sao_Paulo')::date + interval '12 months')::date
+  and ((select plano_fim from public.empresas where id = (select v from ids where k='CB')) at time zone 'America/Sao_Paulo')::time = '23:59:59', 'o plano vale 12 meses, até o fim do dia');
+select pg_temp.confere((select status from public.pedidos where id = (select v from ids where k='P1')) = 'pago' and (select pendencia from public.pedidos where id = (select v from ids where k='P1')) is null
+  and (select aplicado_em from public.pedidos where id = (select v from ids where k='P1')) is not null, 'pedido pago, sem pendência');
+create temp table cb_fim as select plano_fim as f from public.empresas where id = (select v from ids where k='CB');
+-- o mesmo aviso repetido não duplica nem estende de novo
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P1'), 'mp-1', 'approved', 4200000, 'pix', 1) ->> 'resultado' = 'ja_aplicado', 'aviso repetido: já aplicado');
+reset role;
+select pg_temp.confere((select count(*) from public.pagamentos where pedido_id = (select v from ids where k='P1')) = 2, 'o mesmo identificador do Mercado Pago não duplica linha');
+select pg_temp.confere((select plano_fim from public.empresas where id = (select v from ids where k='CB')) = (select f from cb_fim), 'aviso repetido não estende o plano outra vez');
+-- um segundo pagamento aprovado para o mesmo pedido é sinalizado
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P1'), 'mp-9', 'approved', 4200000, 'credit_card', 1) ->> 'resultado' = 'duplicado', 'segundo pagamento do mesmo pedido: duplicado');
+reset role;
+select pg_temp.confere((select pendencia from public.pedidos where id = (select v from ids where k='P1')) like '%duplicado%' and (select plano_fim from public.empresas where id = (select v from ids where k='CB')) = (select f from cb_fim), 'duplicado deixa pendência e não estende');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.resolver_pendencia_pedido((select v from ids where k='P1'));
+reset role;
+select pg_temp.confere((select pendencia from public.pedidos where id = (select v from ids where k='P1')) is null, 'o operador resolve a pendência');
+
+-- renovação antecipada: soma ao fim atual
+insert into ids select 'P3', public.criar_pedido((select v from ids where k='CB'), 'empresa', 'anual', 1, 6, 5, 4200000, 1, 'Renovação');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='P3'), 'mp-3', 'approved', 4200000, 'boleto', 1);
+reset role;
+select pg_temp.confere(((select plano_fim from public.empresas where id = (select v from ids where k='CB')) at time zone 'America/Sao_Paulo')
+  = ((select f from cb_fim) at time zone 'America/Sao_Paulo') + interval '12 months', 'renovação antecipada soma 12 meses ao fim atual');
+
+-- pedido que não é renovação (primeira contratação): conta a partir do pagamento, sem somar ao que já estava contratado
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'PR', public.criar_pedido((select v from ids where k='CB'), 'empresa', 'anual', 1, 6, 5, 4200000, 1, 'Primeira contratação', false);
+reset role;
+select pg_temp.confere((select not renovacao from public.pedidos where id = (select v from ids where k='PR')), 'pedido marcado como primeira contratação');
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='PR'), 'mp-7', 'approved', 4200000, 'pix', 1);
+reset role;
+select pg_temp.confere(((select plano_fim from public.empresas where id = (select v from ids where k='CB')) at time zone 'America/Sao_Paulo')::date
+  = ((now() at time zone 'America/Sao_Paulo')::date + interval '12 months')::date, 'sem renovação: 12 meses a partir de hoje, não soma ao plano vigente');
+
+-- cobrança cancelada: paga depois, vira pendência e não mexe no contrato
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.cancelar_pedido((select v from ids where k='P2'));
+select pg_temp.deve_falhar(format($q$select public.cancelar_pedido(%L)$q$, (select v from ids where k='P2')), 'cancelar de novo');
+select pg_temp.deve_falhar(format($q$select public.cancelar_pedido(%L)$q$, (select v from ids where k='P1')), 'cancelar cobrança já paga');
+reset role;
+create temp table cb_fim2 as select plano_fim as f from public.empresas where id = (select v from ids where k='CB');
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P2'), 'mp-4', 'approved', 420000, 'credit_card', 1) ->> 'resultado' = 'pago_apos_cancelar', 'pagamento depois de cancelar');
+reset role;
+select pg_temp.confere((select plano_fim from public.empresas where id = (select v from ids where k='CB')) = (select f from cb_fim2)
+  and (select pendencia from public.pedidos where id = (select v from ids where k='P2')) like '%cancelada%', 'pago depois de cancelar: contrato intacto e pendência para o operador');
+
+-- estorno
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P3'), 'mp-3', 'refunded', 4200000, 'boleto', 1) ->> 'resultado' = 'estornado', 'pagamento devolvido');
+reset role;
+select pg_temp.confere((select status from public.pedidos where id = (select v from ids where k='P3')) = 'estornado' and (select pendencia from public.pedidos where id = (select v from ids where k='P3')) is not null, 'estorno marca o pedido e avisa o operador');
+
+-- um pagamento já ligado a um pedido não passa para outro
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='P2'), 'mp-3', 'approved', 420000, 'pix', 1) ->> 'resultado' = 'pagamento_de_outro_pedido', 'o mesmo pagamento do Mercado Pago não vale para dois pedidos');
+reset role;
+select pg_temp.confere((select pedido_id from public.pagamentos where mp_pagamento_id = 'mp-3') = (select v from ids where k='P3'), 'o pagamento continua ligado ao pedido original');
+
+-- pedido de pagamento para pedido desconhecido não quebra
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp(gen_random_uuid(), 'mp-x', 'approved', 100, null, 1) ->> 'resultado' = 'pedido_desconhecido', 'pagamento de pedido desconhecido é ignorado');
+reset role;
+
+-- Individual: contrato de 12 meses sem ciclo nem vagas
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'PI', public.criar_pedido((select v from ids where k='CB'), 'individual', 'anual', 9, 9, 9, 149000, 3, 'Individual');
+reset role;
+select pg_temp.confere((select ciclo is null and usuarios_padrao is null and parcelas_max = 3 and meses = 12 from public.pedidos where id = (select v from ids where k='PI')), 'pedido Individual: sem ciclo nem vagas');
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='PI'), 'mp-5', 'approved', 149000, 'pix', 1);
+reset role;
+select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='CB')) = 'individual' and (select ciclo is null and usuarios_padrao is null from public.empresas where id = (select v from ids where k='CB')), 'Individual aplicado');
+select pg_temp.confere(((select plano_fim from public.empresas where id = (select v from ids where k='CB')) at time zone 'America/Sao_Paulo')::date = ((now() at time zone 'America/Sao_Paulo')::date + interval '12 months')::date,
+  'mudar de plano conta 12 meses a partir de hoje (não soma ao plano anterior)');
+
+-- pago, mas o contrato não pode ser aplicado (empresa apagada): o pedido fica pago com a pendência escrita
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'PX', public.criar_pedido((select v from ids where k='CB'), 'individual', null, null, null, null, 149000, 1, 'Empresa que some');
+reset role;
+create temp table cb_empresa_id as select v from ids where k = 'CB';
+grant select on cb_empresa_id to authenticated;
+delete from public.empresas where id = (select v from ids where k='CB');
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='PX'), 'mp-6', 'approved', 149000, 'pix', 1) ->> 'resultado' = 'pago_sem_contrato', 'contrato impossível: pagamento mesmo assim registrado');
+reset role;
+select pg_temp.confere((select status from public.pedidos where id = (select v from ids where k='PX')) = 'pago' and (select pendencia from public.pedidos where id = (select v from ids where k='PX')) like '%não foi aplicado%', 'o pedido fica pago e com pendência');
+-- a lista do operador traz os pagamentos e o registro de auditoria sobrevive
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(jsonb_array_length(public.listar_pedidos((select v from cb_empresa_id))) = 6, 'o operador lista as 6 cobranças da empresa');
+select pg_temp.confere((select jsonb_array_length(x -> 'pagamentos') from jsonb_array_elements(public.listar_pedidos((select v from cb_empresa_id))) x where x ->> 'descricao' = 'Plano Empresa anual') = 3, 'a lista traz os pagamentos de cada cobrança');
+select pg_temp.confere((public.listar_auditoria(p_acao => 'cancelar_cobranca') ->> 'total')::int = 1, 'cancelar cobrança fica na auditoria');
+reset role;
+delete from public.pagamentos; delete from public.pedidos;
+delete from auth.users where id = '00000000-0000-0000-0000-000000000231';

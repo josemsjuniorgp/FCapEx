@@ -45,9 +45,17 @@ if ! curl -s -o /dev/null http://127.0.0.1:5173/; then
   for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:5173/ && break; sleep 1; done
 fi
 
+# Mercado Pago de mentira (porta 54399) para o roteiro "cobranca"; as funções locais falam com ele pelo segredo MP_API_BASE do config.toml
+MP_PID=""
+if ! curl -s -o /dev/null http://127.0.0.1:54399/_teste/preferencias; then
+  node e2e/mercadopago-falso.cjs > "$TRAB/mercadopago-falso.log" 2>&1 &
+  MP_PID=$!
+  for i in $(seq 1 10); do curl -s -o /dev/null http://127.0.0.1:54399/_teste/preferencias && break; sleep 1; done
+fi
+
 # 3) Planilhas de teste e roteiros
 node e2e/fixtures.mjs "$TRAB" >/dev/null
-ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing planos confirmacao acesso ficha fichaopex cpu escalation congelar fimplano gastocrono curvas escinsumo cambioano estudonominal descontodata aceite mestre contrato chamados auditoria"}
+ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing planos confirmacao acesso ficha fichaopex cpu escalation congelar fimplano gastocrono curvas escinsumo cambioano estudonominal descontodata aceite mestre contrato chamados auditoria cobranca"}
 FALHAS=0
 for r in $ROTEIROS; do
   [ "$r" = convite ] && curl -sS -X DELETE http://127.0.0.1:54324/api/v1/messages -o /dev/null
@@ -61,6 +69,7 @@ for r in $ROTEIROS; do
   fi
 done
 [ -n "$VITE_PID" ] && kill "$VITE_PID" 2>/dev/null
+[ -n "$MP_PID" ] && kill "$MP_PID" 2>/dev/null
 echo
 if [ "$FALHAS" = 0 ]; then echo "Todos os roteiros passaram."; else echo "$FALHAS roteiro(s) com falha. Capturas em $TRAB/shots"; fi
 exit $FALHAS

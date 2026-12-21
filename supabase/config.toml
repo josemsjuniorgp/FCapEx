@@ -399,6 +399,12 @@ deno_version = 2
 
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
+# Só para o ambiente local de testes: valores falsos que fazem as funções de cobrança falarem com o Mercado Pago de mentira (e2e/mercadopago-falso.cjs).
+# Em produção os segredos reais ficam no Supabase (Edge Functions > Secrets) e nunca neste arquivo.
+[edge_runtime.secrets]
+MP_ACCESS_TOKEN = "TOKEN-DE-TESTE"
+MP_WEBHOOK_SECRET = "segredo-de-teste-do-webhook"
+MP_API_BASE = "http://host.docker.internal:54399"
 
 [analytics]
 enabled = false
@@ -448,3 +454,7 @@ content_path = "./supabase/templates/link_acesso.html"
 [auth.email.template.email_change]
 subject = "Confirme a troca de e-mail no FCapEx"
 content_path = "./supabase/templates/troca_email.html"
+
+# O Mercado Pago não manda token do Supabase: o aviso de pagamento é protegido pela assinatura (x-signature), conferida dentro da função
+[functions.cobranca-webhook]
+verify_jwt = false

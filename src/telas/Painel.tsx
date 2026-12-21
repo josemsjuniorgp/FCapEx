@@ -8,6 +8,7 @@ import {
 } from '../dados/api';
 import { AuditoriaPainel } from './AuditoriaPainel';
 import { ChamadosPainel } from './ChamadosPainel';
+import { CobrancaDialogo } from './CobrancaDialogo';
 import { ContratoDialogo } from './ContratoEmpresa';
 import { VisaoGeral } from './VisaoGeral';
 
@@ -40,6 +41,7 @@ export function Painel() {
   const [excluindo, setExcluindo] = useState<string | null>(null);  // card com a confirmação de exclusão da empresa aberta
   const [digitado, setDigitado] = useState('');
   const [contrato, setContrato] = useState<CardEmpresa | 'novo' | null>(null);   // diálogo de contrato aberto (nova empresa ou edição)
+  const [cobranca, setCobranca] = useState<CardEmpresa | null>(null);       // diálogo de cobrança aberto
   const [congelando, setCongelando] = useState<string | null>(null);            // card com a confirmação de congelar aberta
   const [motivo, setMotivo] = useState('');
   const seq = useRef(0);
@@ -207,6 +209,7 @@ export function Painel() {
                     ? <button className="btn small" onClick={() => descongelar(c)}>Descongelar</button>
                     : <button className="btn small" onClick={() => { setCongelando(congelando === c.id ? null : c.id); setMotivo(''); }}>Congelar</button>}
                   <button className="btn small" onClick={() => setContrato(c)}>Contrato</button>
+                  <button className="btn small" onClick={() => setCobranca(c)}>Cobrança</button>
                   <span className="spacer" style={{ flex: 1 }} />
                   <button className="btn small" aria-expanded={aberta === c.id} onClick={() => setAberta(aberta === c.id ? null : c.id)}>
                     {aberta === c.id ? 'Fechar clientes e projetos' : 'Clientes e projetos'}
@@ -227,6 +230,7 @@ export function Painel() {
         })}
       </div>}
 
+      {cobranca && <CobrancaDialogo empresa={cobranca} onFechar={() => setCobranca(null)} onFeito={() => carregar(0)} />}
       {contrato && <ContratoDialogo empresa={contrato === 'novo' ? undefined : contrato} onFechar={() => setContrato(null)} onFeito={() => carregar(0)} />}
 
       {naLista && dados && cards.length < dados.total && (

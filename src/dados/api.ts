@@ -1,6 +1,6 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
+import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
@@ -959,3 +959,52 @@ export async function listarAuditoria(o: { empresaId?: string; acao?: string; li
 export async function registrarAcessoOperador(empresaId: string): Promise<void> {
   try { await supabase.rpc('registrar_acesso_operador', { emp: empresaId }); } catch { /* o registro não pode impedir o acesso */ }
 }
+
+// ---- cobrança pelo Mercado Pago (migração 49; só quem opera a plataforma, o servidor barra os demais)
+export interface PagamentoDoPedido { mp_pagamento_id: string; status: string; valor_centavos: number; metodo: string | null; parcelas: number | null; atualizado_em: string }
+export type SituacaoPedido = 'aberto' | 'pago' | 'cancelado' | 'estornado';
+export interface PedidoCobranca {
+  id: string; criado_em: string; expira_em: string; plano: 'individual' | 'empresa'; ciclo: Ciclo | null; meses: number;
+  usuarios_admin: number | null; usuarios_padrao: number | null; usuarios_premium: number | null;
+  valor_centavos: number; parcelas_max: number; renovacao: boolean; descricao: string; status: SituacaoPedido; link_pagamento: string | null;
+  pago_em: string | null; aplicado_em: string | null; pendencia: string | null; expirado: boolean; pagamentos: PagamentoDoPedido[];
+}
+export interface NovaCobranca {
+  plano: 'individual' | 'empresa'; ciclo: Ciclo | null; admin: number; padrao: number; premium: number;
+  valorCentavos: number; parcelas: number; descricao: string;
+  /** true = soma ao fim do plano vigente; false = o plano conta a partir do pagamento */
+  renovacao: boolean;
+}
+const rpcCobranca = async (nome: string, args: Record<string, unknown>) => {
+  const r = await supabase.rpc(nome, args);
+  if (r.error && funcaoAusente(r.error.message, nome)) throw new Error(MSG_SEM_COBRANCA);
+  return ok(r);
+};
+export async function listarPedidos(empresaId: string): Promise<PedidoCobranca[]> {
+  return (await rpcCobranca('listar_pedidos', { p_empresa: empresaId })) as PedidoCobranca[];
+}
+/** Cria a cobrança (ainda sem link de pagamento) e devolve o id. */
+export async function criarPedido(empresaId: string, c: NovaCobranca): Promise<string> {
+  return (await rpcCobranca('criar_pedido', {
+    emp: empresaId, p_plano: c.plano, p_ciclo: c.ciclo, p_admin: c.plano === 'empresa' ? c.admin : null, p_padrao: c.plano === 'empresa' ? c.padrao : null,
+    p_premium: c.plano === 'empresa' ? c.premium : null, p_valor_centavos: c.valorCentavos, p_parcelas: c.parcelas, p_descricao: c.descricao, p_renovacao: c.renovacao,
+  })) as string;
+}
+export const cancelarPedido = async (id: string) => { await rpcCobranca('cancelar_pedido', { p_pedido: id }); };
+export const resolverPendenciaPedido = async (id: string) => { await rpcCobranca('resolver_pendencia_pedido', { p_pedido: id }); };
+/** Pede ao servidor o link de pagamento do Mercado Pago de uma cobrança em aberto (repetir devolve o mesmo link). */
+export async function gerarLinkDoPedido(pedidoId: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('cobranca-link', { body: { pedido_id: pedidoId } });
+  if (error) {
+    let msg = error.message;
+    const resp = (error as { context?: Response }).context;
+    try {
+      const corpo = await resp?.json();
+      if (corpo?.erro) msg = corpo.erro;
+      else if (resp?.status === 404 || corpo?.code === 'NOT_FOUND') throw new Error(MSG_SEM_COBRANCA);
+    } catch (e) { if (e instanceof Error && e.message === MSG_SEM_COBRANCA) throw e; /* sem corpo */ }
+    throw new Error(traduzErro(msg));
+  }
+  return (data as { link: string }).link;
+}
+

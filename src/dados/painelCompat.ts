@@ -11,6 +11,8 @@ export const MSG_SEM_CONTRATO = 'O contrato por tipo de usuário e o congelament
 export const MSG_SEM_CHAMADOS = 'Os chamados ainda não estão ativos (falta aplicar a migração 46 no Supabase e publicar a função "chamado").';
 /** O banco ainda não recebeu a migração 47: auditoria do operador e visão geral não existem. */
 export const MSG_SEM_AUDITORIA = 'A auditoria e a visão geral ainda não estão ativas (falta aplicar a migração 47 no Supabase).';
+/** O banco ainda não recebeu a migração 49 (ou a função de link não foi publicada): a cobrança pelo Mercado Pago não existe. */
+export const MSG_SEM_COBRANCA = 'A cobrança ainda não está ativa (falta aplicar a migração 49 no Supabase e publicar as funções "cobranca-link" e "cobranca-webhook").';
 export const MSG_SEM_PESSOA_FISICA = 'O marcador de pessoa física ainda não está ativo no banco de dados (falta aplicar a migração 46 no Supabase).';
 
 /** A mensagem de erro diz que a tabela não existe (PostgREST: "Could not find the table…"; Postgres: "relation … does not exist"). */
