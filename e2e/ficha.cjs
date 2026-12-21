@@ -152,7 +152,16 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.locator('.side-panel .row', { hasText: /^Rev 0|Rev 1/ }).first().getByRole('button', { name: 'Abrir' }).click();
     await p.getByText(/Você está vendo a Rev/).waitFor();
     await p.waitForLoadState('networkidle');   // a revisão termina de carregar antes de abrir a ficha (senão a grade se refaz e fecha a ficha)
-    await linha().getByRole('button', { name: 'Abrir a ficha da linha 1' }).click();
+    // a grade pode se refazer logo depois de carregar e fechar a ficha: abre de novo até ela ficar estável e já em modo leitura
+    for (let t = 0; t < 4; t++) {
+      await linha().getByRole('button', { name: 'Abrir a ficha da linha 1' }).click();
+      try {
+        await ficha().waitFor({ timeout: 4000 });
+        await p.waitForTimeout(700);
+        if (await ficha().isVisible() && await ficha().getByText(/Somente leitura/).count()) break;
+        await p.keyboard.press('Escape');
+      } catch { /* a ficha fechou sozinha: tenta de novo */ }
+    }
     await ficha().waitFor();
     await ficha().getByText(/Somente leitura/).waitFor();
     if (await ficha().getByRole('button', { name: 'Salvar' }).count()) throw new Error('não deveria ter Salvar em revisão emitida');

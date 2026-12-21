@@ -140,17 +140,19 @@ reset role;
 
 -- 13) Equipe: admin adiciona por e-mail; orçamentista não; empresa não fica sem admin
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
-select public.adicionar_membro((select v from ids where k='A'), 'EVE@X', 'gerencia');
-select pg_temp.confere((select papel::text from public.listar_membros((select v from ids where k='A')) where email = 'eve@x') = 'gerencia', 'admin adiciona membro por e-mail');
+reset role;
+insert into public.membros (empresa_id, usuario_id, papel) select (select v from ids where k='A'), id, 'gerencia' from auth.users where lower(email) = 'eve@x';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.confere((select papel::text from public.listar_membros((select v from ids where k='A')) where email = 'eve@x') = 'gerencia', 'o membro adicionado aparece na lista da equipe');
 select pg_temp.confere((select count(*) from public.listar_membros((select v from ids where k='B'))) = 0, 'não lista membros de outra empresa');
-select pg_temp.deve_falhar(format($q$select public.adicionar_membro(%L, 'ninguem@x', 'leitura')$q$, (select v from ids where k='A')), 'e-mail inexistente');
+select pg_temp.confere(to_regprocedure('public.adicionar_membro(uuid,text,public.papel)') is null, 'adicionar_membro não existe mais: nada revela se um e-mail tem conta');
 select pg_temp.deve_falhar(format($q$delete from public.membros where empresa_id = %L and usuario_id = '00000000-0000-0000-0000-00000000000a'$q$, (select v from ids where k='A')), 'remover o único admin');
 reset role;
 -- (migração 25) convidado em empresa 'ilimitado' começa SEM projetos; os blocos antigos assumem acesso total
 select pg_temp.confere((select not acesso_total from public.membros where usuario_id = '00000000-0000-0000-0000-0000000000ee'), 'convidado novo começa sem acesso total');
 update public.membros set acesso_total = true where usuario_id = '00000000-0000-0000-0000-0000000000ee';
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
-select pg_temp.deve_falhar(format($q$select public.adicionar_membro(%L, 'eve@x', 'admin')$q$, (select v from ids where k='A')), 'orçamentista adicionar membro');
+select pg_temp.deve_falhar(format($q$insert into public.membros (empresa_id, usuario_id, papel) select %L, id, 'admin' from auth.users where lower(email) = 'eve@x' on conflict (empresa_id, usuario_id) do update set papel = 'admin'$q$, (select v from ids where k='A')), 'orçamentista tornar alguém administrador direto na tabela');
 reset role;
 -- excluir a empresa inteira continua possível (cascata)
 delete from public.empresas where id = (select v from ids where k='B');
@@ -1253,11 +1255,11 @@ select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.
    where n.nspname = 'public' and p.prokind = 'f' and p.prorettype = 'trigger'::regtype
      and has_function_privilege('authenticated', p.oid, 'execute')) = 0, 'usuário logado não executa funções de gatilho');
 select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname = 'public' and p.proname in ('criar_empresa', 'adicionar_membro', 'copiar_parametros', 'criar_px', 'definir_acesso_equipe',
+   where n.nspname = 'public' and p.proname in ('criar_empresa', 'copiar_parametros', 'criar_px', 'definir_acesso_equipe',
          'emitir_revisao', 'listar_membros', 'situacao_plano', 'eh_membro', 'eh_admin', 'pode_editar', 'pode_ver_projeto', 'pode_editar_projeto',
          'pode_ver_carteira', 'pode_ver_cliente', 'pode_ver_cpu', 'pode_editar_cpu', 'papel_no_projeto', 'tem_papel', 'proximo_px_seq',
          'proximo_px_previsto', 'projeto_do_px', 'projeto_da_revisao', 'empresa_somente_leitura')
-     and has_function_privilege('authenticated', p.oid, 'execute')) = 24, 'usuário logado continua executando as 24 funções que o app e as políticas usam');
+     and has_function_privilege('authenticated', p.oid, 'execute')) = 23, 'usuário logado continua executando as 23 funções que o app e as políticas usam');
 select pg_temp.confere(not has_function_privilege('authenticated', 'public.conta_por_email(text)', 'execute')
   and not has_function_privilege('authenticated', 'public.excluir_empresa_vencida(uuid, integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.avisos_plano_pendentes()', 'execute')
@@ -1767,3 +1769,52 @@ reset role;
 -- limpeza
 delete from public.empresas where id in (select v from ids where k in ('AU')) or nome = 'Contratada Auditada';
 delete from auth.users where id in ('00000000-0000-0000-0000-000000000211', '00000000-0000-0000-0000-000000000212');
+
+-- ---------------------------------------------------------------------------
+-- 51) Teto de empresas por conta e fim do adicionar_membro (migração 20261221000048)
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000221', 'conta5@x.com'), ('00000000-0000-0000-0000-000000000222', 'conta6@x.com');
+select pg_temp.confere(to_regprocedure('public.adicionar_membro(uuid,text,public.papel)') is null, 'adicionar_membro foi removida');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.max_empresas_por_conta()', 'execute') and public.max_empresas_por_conta() = 5, 'o teto é 5 e a função auxiliar não é executável por usuário logado');
+select pg_temp.como('00000000-0000-0000-0000-000000000221');
+select public.criar_empresa('Conta5 Emp 1');
+select pg_temp.deve_falhar($q$select public.criar_empresa('Conta5 Gratis 2')$q$, 'segunda empresa no plano Grátis (regra que já existia)');
+reset role;
+update public.empresas set plano = 'individual' where nome = 'Conta5 Emp 1';
+select pg_temp.como('00000000-0000-0000-0000-000000000221');
+select public.criar_empresa('Conta5 Emp 2');
+reset role; update public.empresas set plano = 'individual' where nome = 'Conta5 Emp 2';
+select pg_temp.como('00000000-0000-0000-0000-000000000221');
+select public.criar_empresa('Conta5 Emp 3');
+reset role; update public.empresas set plano = 'individual' where nome = 'Conta5 Emp 3';
+select pg_temp.como('00000000-0000-0000-0000-000000000221');
+select public.criar_empresa('Conta5 Emp 4');
+reset role; update public.empresas set plano = 'individual' where nome = 'Conta5 Emp 4';
+select pg_temp.como('00000000-0000-0000-0000-000000000221');
+select public.criar_empresa('Conta5 Emp 5');
+reset role; update public.empresas set plano = 'individual' where nome = 'Conta5 Emp 5';
+select pg_temp.como('00000000-0000-0000-0000-000000000221');
+select pg_temp.deve_falhar($q$select public.criar_empresa('Conta5 Emp 6')$q$, 'sexta empresa da mesma conta');
+select pg_temp.confere(position('máximo permitido' in pg_temp.erro_de($q$select public.criar_empresa('Conta5 Emp 6')$q$)) > 0
+  and position('LIMITE_PLANO:' in pg_temp.erro_de($q$select public.criar_empresa('Conta5 Emp 6')$q$)) > 0, 'a recusa usa a mensagem de limite que a tela já mostra');
+-- outra conta não é afetada
+select pg_temp.como('00000000-0000-0000-0000-000000000222');
+select public.criar_empresa('Conta6 Emp 1');
+select pg_temp.confere((select count(*) from public.empresas where nome like 'Conta6%') = 1, 'outra conta cria a sua empresa normalmente');
+-- empresa excluída (seção Excluídas) deixa de contar
+reset role;
+update public.empresas set excluida_em = now() where nome = 'Conta5 Emp 5';
+select pg_temp.como('00000000-0000-0000-0000-000000000221');
+select public.criar_empresa('Conta5 Emp 6');
+select pg_temp.confere((select count(*) from public.empresas where nome like 'Conta5 Emp %' and excluida_em is null) = 5, 'depois de excluir uma, a conta volta ao teto de 5 ativas');
+reset role;
+update public.empresas set plano = 'individual' where nome = 'Conta5 Emp 6';
+-- quem opera a plataforma cria empresas contratadas sem ser barrado
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.criar_empresa_contratada('Contratada ' || g, 'individual', null, now(), now() + interval '365 days', 1, 0, 0) from generate_series(1, 7) g;
+select pg_temp.confere((select count(*) from public.empresas where nome like 'Contratada %') = 7, 'o operador cria 7 empresas contratadas seguidas');
+reset role;
+delete from public.empresas where nome like 'Conta5 Emp %' or nome like 'Conta6 Emp %' or nome like 'Contratada %';
+delete from auth.users where id in ('00000000-0000-0000-0000-000000000221', '00000000-0000-0000-0000-000000000222');

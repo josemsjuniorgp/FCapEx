@@ -125,8 +125,6 @@ export const listarAcessos = async (emp: string) =>
 export const definirAcessoEquipe = async (emp: string, usuario: string, total: boolean, projetos: { projeto_id: string; papel: Papel }[]) =>
   ok(await supabase.rpc('definir_acesso_equipe', { emp, usuario, total, projetos }));
 export const listarMembros = async (emp: string) => ok(await supabase.rpc('listar_membros', { emp })) as Membro[];
-export const adicionarMembro = async (emp: string, email: string, papel: Papel) =>
-  ok(await supabase.rpc('adicionar_membro', { emp, email_usuario: email, novo_papel: papel }));
 /** Convida por e-mail (função de servidor). Conta ativa entra direto; nova recebe o e-mail de convite. */
 export async function convidarMembro(emp: string, email: string, papel: Papel, licenca?: TipoUsuario): Promise<{ situacao: 'adicionado' | 'convidado'; usuario_id: string }> {
   const { data, error } = await supabase.functions.invoke('convidar', {

@@ -165,6 +165,9 @@ A empresa passa a **somente leitura**: dá para consultar tudo e exportar em Exc
 **O que acontece com a minha conta Grátis se eu ficar um tempo sem entrar?**
 Se ficar **30 dias sem nenhum acesso**, a conta é **excluída** (projetos, Mapas, estudos, arquivos e o acesso). Com **7 dias** de antecedência você recebe um e-mail com o último dia para entrar; **entrar antes disso cancela a exclusão** e a contagem recomeça. A exclusão não tem volta: exporte em Excel o que quiser guardar. Nos planos Individual e Empresa vale a regra de fim de plano (capítulo 3).
 
+**Quantas empresas posso criar na minha conta?**
+No plano **Grátis**, **uma** por pessoa. No total, uma conta pode ter até **5 empresas ativas** que ela mesma criou, somando todos os planos; empresas excluídas não contam. Empresas em que você só foi convidado não entram nessa conta. Para criar mais, escreva para o contato do FCapEx.
+
 **Por que só três ações no Desfazer?**
 É o limite do histórico (as últimas 3 ações). Para um ponto de volta seguro, **emita uma revisão** antes de grandes mudanças.
 

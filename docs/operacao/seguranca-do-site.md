@@ -57,13 +57,13 @@ Ao criar uma função nova numa migração:
 - Função de gatilho: não precisa de nenhum `grant`.
 
 Revisão de 16/12/2026 das funções `SECURITY DEFINER` que o usuário logado executa (todas com `search_path` fixo; a maioria confere `auth.uid()` ou `eh_admin`):
-- Escrevem dados e conferem permissão antes: `adicionar_membro`, `definir_acesso_equipe`, `copiar_parametros`, `proximo_px_seq`, `criar_empresa`.
+- Escrevem dados e conferem permissão antes: `definir_acesso_equipe`, `copiar_parametros`, `proximo_px_seq`, `criar_empresa`.
 - Ajudantes das políticas de acesso, relativos ao próprio usuário (`auth.uid()`): `eh_membro`, `eh_membro_total`, `tem_papel`, `papel_no_projeto`, `pode_editar_algum_projeto`, `pode_ver_cliente`, `pode_ver_cpu`, `pode_editar_cpu`, `pode_ver_projeto_da_empresa`, `situacao_plano`, `listar_membros`, `proximo_px_previsto`.
 - Sem checagem de quem chama, devolvem só um identificador interno quando se conhece o UUID de outro registro: `projeto_do_px`, `projeto_da_revisao`, `projeto_do_estudo`, `projeto_do_orcamento`, `empresa_somente_leitura`. Precisam ser `SECURITY DEFINER` para as políticas não entrarem em recursão. UUIDs não são adivinháveis, então o risco é baixo; **não** devolva dados novos por essas funções.
 
 Pontos de atenção do produto (não são falhas de permissão, decisões a tomar):
-1. `adicionar_membro` responde "Não existe conta com o e-mail X" quando a pessoa não tem cadastro. Qualquer usuário logado cria a própria empresa (`criar_empresa`) e vira administrador dela, então consegue **descobrir se um e-mail tem conta** no FCapEx. Se isso virar preocupação, trocar a resposta por uma mensagem única ("convite enviado") ou limitar a frequência.
-2. `criar_empresa` não limita quantas empresas uma mesma conta cria.
+1. **Resolvido em 21/12/2026 (migração 48):** `adicionar_membro` foi removida. Ela respondia "Não existe conta com o e-mail X" e deixava qualquer usuário logado (que cria a própria empresa e vira administrador) descobrir quais e-mails têm cadastro. O app nunca a usou: o convite passa pela função de servidor `convidar`. **Resto por decisão de produto:** o `convidar` e a lista da equipe ainda distinguem, para o administrador que convida, conta que já entrou (entra direto) de conta nova ou que nunca entrou (recebe o e-mail e aparece como "convite pendente"). É assim por desenho e está no manual (capítulo 3). Se um dia for preocupação, o caminho é convite com aceite (a pessoa aceita antes de entrar na equipe) e mensagem única para o administrador.
+2. **Resolvido em 21/12/2026 (migração 48):** `criar_empresa` passou a ter teto: a mesma conta não cria mais de 5 empresas ativas (`max_empresas_por_conta()`; empresas excluídas não contam, o operador não é limitado), além da regra antiga de uma empresa Grátis por pessoa. Para mudar o teto, edite o número nessa função numa nova migração.
 
 Os objetos do projeto (30 tabelas, 1 sequência e 67 funções) pertencem todos ao papel `postgres`, então o padrão seguro das seções 3 e 4 vale para eles. O papel `supabase_admin` só é dono de objetos internos do Supabase, e seu padrão (acesso aberto) não nos alcança enquanto nada do projeto for criado por ele.
 
