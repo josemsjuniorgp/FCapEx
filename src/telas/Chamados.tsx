@@ -43,12 +43,12 @@ export function Chamados() {
       <div className="row"><h1>Chamados · {empresa.nome}</h1></div>
       <p className="note">Dúvida, problema ou pedido? Abra um chamado: a equipe do FCapEx recebe na hora e responde por e-mail para <b>{email}</b>. Quando o assunto terminar, o chamado aparece aqui como <b>resolvido</b>.</p>
 
-      <form className="card stack" style={{ padding: 16 }} onSubmit={enviar}>
+      <form className="card stack form-chamado" style={{ padding: 16 }} onSubmit={enviar}>
         <label className="fld">Assunto
           <input className="in" required minLength={3} maxLength={120} value={assunto} onChange={e => setAssunto(e.target.value)} placeholder="Resuma em uma frase" />
         </label>
         <label className="fld">Mensagem
-          <textarea className="in" required minLength={3} maxLength={4000} rows={5} value={mensagem} onChange={e => setMensagem(e.target.value)} placeholder="Conte o que aconteceu ou o que você precisa. Não envie senhas." />
+          <textarea className="in" required minLength={3} maxLength={4000} rows={9} value={mensagem} onChange={e => setMensagem(e.target.value)} placeholder="Conte o que aconteceu ou o que você precisa. Não envie senhas." />
         </label>
         {erro && <div className="banner" role="alert">{erro}</div>}
         <div className="row"><span className="spacer" />

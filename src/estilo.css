@@ -188,6 +188,9 @@ table.grid tr{cursor:default}
 .side-panel label.fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
 .side-panel label.fld .in,.side-panel label.fld select{width:100%;color:var(--ink)}
 textarea.in{min-height:72px;resize:vertical;font:inherit}
+.form-chamado label.fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.form-chamado label.fld .in{width:100%;color:var(--ink)}
+.form-chamado textarea.in{min-height:200px}
 table.grid td.rowdel{padding:0 6px;text-align:center}
 .libwrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
 .folders{padding:10px 8px;display:flex;flex-direction:column;gap:2px}
