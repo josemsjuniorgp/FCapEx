@@ -992,6 +992,29 @@ export async function criarPedido(empresaId: string, c: NovaCobranca): Promise<s
 }
 export const cancelarPedido = async (id: string) => { await rpcCobranca('cancelar_pedido', { p_pedido: id }); };
 export const resolverPendenciaPedido = async (id: string) => { await rpcCobranca('resolver_pendencia_pedido', { p_pedido: id }); };
+// ---- cobrança pelo administrador da empresa (migração 50): contratar ou renovar pela página Plano
+export interface PedidoDoCliente {
+  id: string; criado_em: string; expira_em: string; plano: 'individual' | 'empresa'; ciclo: Ciclo | null; descricao: string; valor_centavos: number;
+  parcelas_max: number; renovacao: boolean; status: SituacaoPedido; link_pagamento: string | null; pago_em: string | null; expirado: boolean; em_analise: boolean;
+  pagamentos: { status: string; valor_centavos: number; metodo: string | null; parcelas: number | null }[];
+}
+export interface ContratacaoDoCliente { plano: 'individual' | 'empresa'; ciclo: Ciclo | null; padrao: number; premium: number; parcelas: number; pessoaFisica: boolean }
+/** O pagamento pelo sistema está liberado para esta pessoa? Sem a migração 50, ou com a chave desligada, não (só quem opera a plataforma vê). */
+export async function cobrancaDisponivel(): Promise<boolean> {
+  const r = await supabase.rpc('cobranca_disponivel');
+  return !r.error && r.data === true;
+}
+export async function listarPedidosDoCliente(empresaId: string): Promise<PedidoDoCliente[]> {
+  return (await rpcCobranca('listar_pedidos_cliente', { emp: empresaId })) as PedidoDoCliente[];
+}
+/** Cria a cobrança; o valor é calculado no banco (o navegador não manda valor). Devolve o id. */
+export async function criarPedidoDoCliente(empresaId: string, c: ContratacaoDoCliente): Promise<string> {
+  return (await rpcCobranca('criar_pedido_cliente', {
+    emp: empresaId, p_plano: c.plano, p_ciclo: c.plano === 'empresa' ? c.ciclo : null, p_padrao: c.plano === 'empresa' ? c.padrao : null,
+    p_premium: c.plano === 'empresa' ? c.premium : null, p_parcelas: c.parcelas, p_pessoa_fisica: c.pessoaFisica ? true : null,
+  })) as string;
+}
+export const cancelarPedidoDoCliente = async (id: string) => { await rpcCobranca('cancelar_pedido_cliente', { p_pedido: id }); };
 /** Pede ao servidor o link de pagamento do Mercado Pago de uma cobrança em aberto (repetir devolve o mesmo link). */
 export async function gerarLinkDoPedido(pedidoId: string): Promise<string> {
   const { data, error } = await supabase.functions.invoke('cobranca-link', { body: { pedido_id: pedidoId } });

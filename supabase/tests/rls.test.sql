@@ -1983,3 +1983,131 @@ select pg_temp.confere((public.listar_auditoria(p_acao => 'cancelar_cobranca') -
 reset role;
 delete from public.pagamentos; delete from public.pedidos;
 delete from auth.users where id = '00000000-0000-0000-0000-000000000231';
+
+-- ---------------------------------------------------------------------------
+-- 53) Cobrança pelo administrador da empresa (migração 20261222000050): contratar e renovar pela página Plano
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000232', 'dono-cobranca@x.com'), ('00000000-0000-0000-0000-000000000233', 'membro-cobranca@x.com'), ('00000000-0000-0000-0000-000000000234', 'estranho-cobranca@x.com');
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+insert into ids values ('CC', public.criar_empresa('Empresa Autoatendimento'));
+reset role;
+update public.empresas set plano = 'ilimitado' where id = (select v from ids where k = 'CC');   -- só para caber o 2º membro; volta ao Grátis logo abaixo
+insert into public.membros (empresa_id, usuario_id, papel) select v, '00000000-0000-0000-0000-000000000233', 'orcamentista' from ids where k = 'CC';
+update public.empresas set plano = 'gratis' where id = (select v from ids where k = 'CC');
+-- tabelas e funções fechadas
+select pg_temp.confere(not has_table_privilege('authenticated', 'public.plataforma_config', 'select')
+  and not has_function_privilege('authenticated', 'public.preco_cobranca(text,text,integer,integer)', 'execute')
+  and not has_function_privilege('anon', 'public.cobranca_disponivel()', 'execute')
+  and not has_function_privilege('anon', 'public.criar_pedido_cliente(uuid,text,text,integer,integer,integer,boolean)', 'execute')
+  and has_function_privilege('authenticated', 'public.pode_gerar_link(uuid)', 'execute'), 'privilégios do autoatendimento de cobrança');
+select pg_temp.confere((select valor from public.plataforma_config where chave = 'autoatendimento_cobranca') = 'desligado', 'o autoatendimento nasce desligado');
+select pg_temp.confere(public.preco_cobranca('empresa', 'anual', 6, 5) = 5350000 and public.preco_cobranca('empresa', 'mensal', 6, 5) = 535000
+  and public.preco_cobranca('individual', null, null, null) = 149000 and public.preco_cobranca('empresa', 'anual', 10, 0) = 3500000, 'preço calculado no banco: R$ 350 padrão, R$ 650 premium, ano = 10 meses');
+
+-- desligado: o administrador não contrata; quem opera a plataforma sim
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+select pg_temp.confere(not public.cobranca_disponivel(), 'administrador: autoatendimento desligado');
+select pg_temp.confere(pg_temp.erro_de(format($q$select public.criar_pedido_cliente(%L, 'empresa', 'anual', 6, 5, 12)$q$, (select v from ids where k='CC'))) like '%ainda não está disponível%', 'desligado: administrador não cria cobrança');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(public.cobranca_disponivel(), 'operador: sempre disponível');
+insert into ids select 'CO', public.criar_pedido_cliente((select v from ids where k='CC'), 'individual', null, null, null, 1);
+reset role;
+select pg_temp.confere((select valor_centavos = 149000 and status = 'aberto' from public.pedidos where id = (select v from ids where k='CO')), 'operador cria pela mesma função');
+update public.pedidos set status = 'cancelado' where id = (select v from ids where k='CO');
+
+-- ligado
+update public.plataforma_config set valor = 'ligado' where chave = 'autoatendimento_cobranca';
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+select pg_temp.confere(public.cobranca_disponivel(), 'ligado: administrador vê');
+select pg_temp.como('00000000-0000-0000-0000-000000000233');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'empresa', 'anual', 6, 5, 12)$q$, (select v from ids where k='CC')), 'membro que não é administrador contratar');
+select pg_temp.deve_falhar(format($q$select public.listar_pedidos_cliente(%L)$q$, (select v from ids where k='CC')), 'membro que não é administrador listar cobranças');
+select pg_temp.como('00000000-0000-0000-0000-000000000234');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'empresa', 'anual', 6, 5, 12)$q$, (select v from ids where k='CC')), 'estranho contratar para empresa alheia');
+select pg_temp.deve_falhar(format($q$select public.listar_pedidos_cliente(%L)$q$, (select v from ids where k='CC')), 'estranho listar cobranças alheias');
+
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'empresa', 'anual', 4, 5, 12)$q$, (select v from ids where k='CC')), 'Empresa com 9 usuários');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'empresa', null, 6, 5, 12)$q$, (select v from ids where k='CC')), 'Empresa sem ciclo');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'empresa', 'anual', -1, 15, 12)$q$, (select v from ids where k='CC')), 'vagas negativas');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'ilimitado', 'anual', 6, 5, 12)$q$, (select v from ids where k='CC')), 'plano ilimitado não se compra');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'gratis', null, null, null, 1)$q$, (select v from ids where k='CC')), 'plano grátis não se compra');
+select pg_temp.deve_falhar($q$select public.criar_pedido_cliente(gen_random_uuid(), 'individual', null, null, null, 1)$q$, 'empresa inexistente');
+insert into ids select 'C1', public.criar_pedido_cliente((select v from ids where k='CC'), 'empresa', 'anual', 6, 5, 12, true);
+insert into ids select 'C2', public.criar_pedido_cliente((select v from ids where k='CC'), 'empresa', 'mensal', 6, 5, 12);
+insert into ids select 'C3', public.criar_pedido_cliente((select v from ids where k='CC'), 'individual', 'mensal', 9, 9, 3);
+reset role;
+select pg_temp.confere((select valor_centavos = 5350000 and parcelas_max = 12 and meses = 12 and usuarios_admin = 1 and usuarios_padrao = 6 and usuarios_premium = 5 and not renovacao
+  and criado_por = '00000000-0000-0000-0000-000000000232' from public.pedidos where id = (select v from ids where k='C1')), 'anual: valor do banco (R$ 53.500), 12x, vagas e quem criou');
+select pg_temp.confere((select valor_centavos = 535000 and parcelas_max = 1 and meses = 1 from public.pedidos where id = (select v from ids where k='C2')), 'mensal: valor do banco e parcela única mesmo pedindo 12x');
+select pg_temp.confere((select valor_centavos = 149000 and parcelas_max = 3 and ciclo is null and usuarios_padrao is null from public.pedidos where id = (select v from ids where k='C3')), 'Individual: R$ 1.490, ignora ciclo e vagas enviados');
+select pg_temp.confere((select pessoa_fisica from public.empresas where id = (select v from ids where k='CC')), 'pessoa física declarada pelo contratante liga a marca');
+select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='CC')) = 'gratis', 'criar a cobrança não muda o plano');
+select pg_temp.confere((select count(*) from public.auditoria_operador where empresa_id = (select v from ids where k='CC') and acao = 'gerar_cobranca') = 0, 'cobrança do cliente não entra na auditoria do operador');
+
+-- limite de cobranças em aberto (5)
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+insert into ids select 'C4', public.criar_pedido_cliente((select v from ids where k='CC'), 'individual', null, null, null, 1);
+insert into ids select 'C5', public.criar_pedido_cliente((select v from ids where k='CC'), 'individual', null, null, null, 1);
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'individual', null, null, null, 1)$q$, (select v from ids where k='CC')), 'a sexta cobrança em aberto');
+
+-- lista do cliente: sem campos internos
+select pg_temp.confere(jsonb_array_length(public.listar_pedidos_cliente((select v from ids where k='CC'))) = 6, 'o administrador lista as cobranças da empresa');
+select pg_temp.confere(not exists (select 1 from jsonb_array_elements(public.listar_pedidos_cliente((select v from ids where k='CC'))) x
+  where x ? 'pendencia' or x ? 'criado_por' or x ? 'mp_preferencia_id' or x ? 'empresa_id'), 'a lista do cliente não traz campos internos');
+
+-- cancelar
+select pg_temp.confere(public.pode_gerar_link((select v from ids where k='C4')), 'administrador pode gerar o link do pedido da própria empresa');
+select public.cancelar_pedido_cliente((select v from ids where k='C4'));
+select pg_temp.deve_falhar(format($q$select public.cancelar_pedido_cliente(%L)$q$, (select v from ids where k='C4')), 'cancelar de novo');
+select pg_temp.como('00000000-0000-0000-0000-000000000234');
+select pg_temp.deve_falhar(format($q$select public.cancelar_pedido_cliente(%L)$q$, (select v from ids where k='C5')), 'estranho cancelar cobrança alheia');
+select pg_temp.confere(not public.pode_gerar_link((select v from ids where k='C5')), 'estranho não gera link de cobrança alheia');
+select pg_temp.como('00000000-0000-0000-0000-000000000233');
+select pg_temp.confere(not public.pode_gerar_link((select v from ids where k='C5')), 'membro comum não gera link');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(public.pode_gerar_link((select v from ids where k='C5')), 'operador gera link de qualquer cobrança');
+
+-- desligar de novo bloqueia o administrador (e o link) mas não o operador
+reset role;
+update public.plataforma_config set valor = 'desligado' where chave = 'autoatendimento_cobranca';
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+select pg_temp.confere(not public.pode_gerar_link((select v from ids where k='C5')), 'desligado: administrador não gera link');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere(public.pode_gerar_link((select v from ids where k='C5')), 'desligado: operador ainda gera link');
+reset role;
+update public.plataforma_config set valor = 'ligado' where chave = 'autoatendimento_cobranca';
+
+-- pagamento aprovado aplica o contrato; depois a renovação soma e não deixa reduzir nem trocar de plano
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select pg_temp.confere(public.registrar_pagamento_mp((select v from ids where k='C1'), 'mp-c1', 'approved', 5350000, 'credit_card', 12) ->> 'resultado' = 'aplicado', 'pagamento do pedido do cliente aplica o contrato');
+reset role;
+select pg_temp.confere((select plano = 'empresa' and ciclo = 'anual' and usuarios_padrao = 6 and usuarios_premium = 5 from public.empresas where id = (select v from ids where k='CC')), 'contrato aplicado');
+create temp table cc_fim as select plano_fim as f from public.empresas where id = (select v from ids where k='CC');
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'empresa', 'anual', 5, 5, 1)$q$, (select v from ids where k='CC')), 'reduzir vagas com o plano em vigor');
+select pg_temp.deve_falhar(format($q$select public.criar_pedido_cliente(%L, 'individual', null, null, null, 1)$q$, (select v from ids where k='CC')), 'trocar de plano com outro plano pago em vigor');
+select public.cancelar_pedido_cliente((select v from ids where k='C2'));
+select public.cancelar_pedido_cliente((select v from ids where k='C3'));
+insert into ids select 'C6', public.criar_pedido_cliente((select v from ids where k='CC'), 'empresa', 'anual', 7, 5, 1);
+reset role;
+select pg_temp.confere((select renovacao and valor_centavos = 5700000 from public.pedidos where id = (select v from ids where k='C6')), 'renovação com mais vagas: marcada como renovação e valor do banco');
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='C6'), 'mp-c6', 'approved', 5700000, 'pix', 1);
+reset role;
+select pg_temp.confere(((select plano_fim from public.empresas where id = (select v from ids where k='CC')) at time zone 'America/Sao_Paulo')
+  = ((select f from cc_fim) at time zone 'America/Sao_Paulo') + interval '12 months'
+  and (select usuarios_padrao from public.empresas where id = (select v from ids where k='CC')) = 7, 'renovação soma 12 meses ao fim atual e amplia as vagas');
+-- o cliente vê o pagamento e a situação, sem a pendência
+select pg_temp.como('00000000-0000-0000-0000-000000000232');
+select pg_temp.confere((select x ->> 'status' = 'pago' and jsonb_array_length(x -> 'pagamentos') = 1 and x -> 'link_pagamento' = 'null'::jsonb
+  from jsonb_array_elements(public.listar_pedidos_cliente((select v from ids where k='CC'))) x where x ->> 'id' = (select v::text from ids where k='C6')), 'o cliente vê a cobrança paga e o pagamento');
+reset role;
+delete from public.pagamentos; delete from public.pedidos;
+update public.plataforma_config set valor = 'desligado' where chave = 'autoatendimento_cobranca';
+delete from public.empresas where id = (select v from ids where k='CC');
+delete from auth.users where id in ('00000000-0000-0000-0000-000000000232', '00000000-0000-0000-0000-000000000233', '00000000-0000-0000-0000-000000000234');

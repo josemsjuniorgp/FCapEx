@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { PRECO_EMPRESA_PADRAO_MES, PRECO_EMPRESA_PREMIUM_MES, PRECO_INDIVIDUAL, MESES_PAGOS_NO_ANO, valorDaCobranca } from './precos';
 // as regras do webhook e do link moram nas funções de servidor, mas não dependem de Deno: dá para testar aqui
 import { assinaturaValida, emCentavos, hmacHex, idDoManifesto, lerAssinatura, registroDoPagamento } from '../../supabase/functions/cobranca-webhook/mercadopago';
 import { montarPreferencia } from '../../supabase/functions/cobranca-link/preferencia';
+import migracao50 from '../../supabase/migrations/20261222000050_cobranca_autoatendimento.sql?raw';
+import funcaoLink from '../../supabase/functions/cobranca-link/index.ts?raw';
 
 const PEDIDO = '3f2b8a4e-1c5d-4e6f-8a9b-0c1d2e3f4a5b';
 const SEGREDO = 'segredo-do-webhook';
@@ -61,6 +64,7 @@ describe('preferência do Checkout Pro', () => {
     expect(pref.items[0].unit_price).toBe(42000);
     expect(pref.items[0].currency_id).toBe('BRL');
   });
+  it('depois do pagamento volta para a página Plano', () => { expect(pref.back_urls.success).toBe('https://www.fcapex.com.br/plano'); });
   it('avisa o webhook do FCapEx', () => { expect(pref.notification_url).toBe('https://x.supabase.co/functions/v1/cobranca-webhook'); });
   it('parcelamento limitado ao que o pedido permite', () => {
     expect(pref.payment_methods.installments).toBe(12);
@@ -68,4 +72,23 @@ describe('preferência do Checkout Pro', () => {
     expect(montarPreferencia({ ...p, parcelas_max: 99 }, { urlBase: 'u', site: 's' }).payment_methods.installments).toBe(12);
   });
   it('o link expira com o pedido', () => { expect(pref.expiration_date_to).toBe('2027-01-21T12:00:00.000Z'); expect(pref.expires).toBe(true); });
+});
+
+describe('preço do autoatendimento: o banco e o navegador usam os mesmos números', () => {
+  const sql = migracao50;
+  it('os valores da função preco_cobranca são os de precos.ts', () => {
+    expect(sql).toContain(`when 'individual' then ${PRECO_INDIVIDUAL}::bigint`);
+    expect(sql).toContain(`::bigint * ${PRECO_EMPRESA_PADRAO_MES} +`);
+    expect(sql).toContain(`::bigint * ${PRECO_EMPRESA_PREMIUM_MES})`);
+    expect(sql).toContain(`when 'anual' then ${MESES_PAGOS_NO_ANO} else 1 end`);
+  });
+  it('um exemplo conferido no teste do banco (6 padrão + 5 premium, anual = R$ 53.500)', () => {
+    expect(valorDaCobranca({ plano: 'empresa', ciclo: 'anual', padrao: 6, premium: 5 })).toBe(5350000);
+    expect(valorDaCobranca({ plano: 'empresa', ciclo: 'mensal', padrao: 6, premium: 5 })).toBe(535000);
+  });
+  it('a função de link pergunta ao banco quem pode gerar (não só o operador)', () => {
+    const f = funcaoLink;
+    expect(f).toContain('pode_gerar_link');
+    expect(f).not.toContain('rpc/eh_operador');
+  });
 });

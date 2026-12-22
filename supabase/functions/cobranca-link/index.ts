@@ -1,5 +1,5 @@
-// Função de servidor: o operador gera o link de pagamento (Checkout Pro do Mercado Pago) de uma cobrança já criada no painel.
-// 1) confere quem é (token da sessão) e se é quem opera a plataforma (eh_operador);
+// Função de servidor: gera o link de pagamento (Checkout Pro do Mercado Pago) de uma cobrança já criada (pelo operador no painel, ou pelo administrador da empresa na página Plano).
+// 1) confere quem é (token da sessão) e se pode gerar o link DESTE pedido (pode_gerar_link: o operador sempre; o administrador só com o autoatendimento ligado);
 // 2) lê o pedido (aberto e dentro do prazo) e cria a preferência de pagamento no Mercado Pago, com o pedido como referência;
 // 3) guarda o link no pedido e devolve. Repetir a chamada devolve o mesmo link (idempotente).
 // Segredos: MP_ACCESS_TOKEN, MP_API_BASE (opcional), SITE_URL (opcional; padrão https://www.fcapex.com.br).
@@ -30,17 +30,19 @@ Deno.serve(async req => {
   const apiBase = (Deno.env.get('MP_API_BASE') ?? 'https://api.mercadopago.com').replace(/\/+$/, '');
   const site = (Deno.env.get('SITE_URL') ?? 'https://www.fcapex.com.br').replace(/\/+$/, '') + '/';
 
-  // quem chama: precisa estar logado e ser quem opera a plataforma
+  // quem chama: precisa estar logado
   const auth = req.headers.get('Authorization') ?? '';
   const eu = await fetch(`${URL_BASE}/auth/v1/user`, { headers: { apikey: ANON, Authorization: auth } });
   if (!eu.ok) return resposta(401, { erro: 'É preciso estar logado.' });
-  const op = await fetch(`${URL_BASE}/rest/v1/rpc/eh_operador`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
-  if (!op.ok || (await op.json()) !== true) return resposta(403, { erro: 'Sem permissão.' });
 
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return resposta(400, { erro: 'Pedido inválido.' }); }
   const id = String(b.pedido_id ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return resposta(400, { erro: 'Cobrança inválida.' });
+
+  // e pode gerar o link deste pedido (o banco decide, com a sessão de quem chamou)
+  const pode = await fetch(`${URL_BASE}/rest/v1/rpc/pode_gerar_link`, { method: 'POST', headers: { apikey: ANON, Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_pedido: id }) });
+  if (!pode.ok || (await pode.json()) !== true) return resposta(403, { erro: 'Sem permissão.' });
 
   const lido = await fetch(`${URL_BASE}/rest/v1/pedidos?id=eq.${id}&select=id,descricao,valor_centavos,parcelas_max,expira_em,status,link_pagamento`, { headers: comoServico });
   const achados = lido.ok ? await lido.json() as Pedido[] : [];

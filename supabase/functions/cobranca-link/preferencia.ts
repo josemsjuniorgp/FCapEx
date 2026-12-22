@@ -10,7 +10,7 @@ export function montarPreferencia(p: PedidoParaLink, o: { urlBase: string; site:
     items: [{ id: p.id, title: p.descricao.slice(0, 120), quantity: 1, currency_id: 'BRL', unit_price: Math.round(p.valor_centavos) / 100 }],
     external_reference: p.id,
     notification_url: `${o.urlBase}/functions/v1/cobranca-webhook`,
-    back_urls: { success: o.site, failure: o.site, pending: o.site },
+    back_urls: { success: `${o.site}plano`, failure: `${o.site}plano`, pending: `${o.site}plano` },
     auto_return: 'approved',
     statement_descriptor: 'FCAPEX',
     // parcelas: o Mercado Pago só oferece o parcelamento ao cartão; Pix e boleto seguem à vista

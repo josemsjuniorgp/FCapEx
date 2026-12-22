@@ -55,7 +55,7 @@ fi
 
 # 3) Planilhas de teste e roteiros
 node e2e/fixtures.mjs "$TRAB" >/dev/null
-ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing planos confirmacao acesso ficha fichaopex cpu escalation congelar fimplano gastocrono curvas escinsumo cambioano estudonominal descontodata aceite mestre contrato chamados auditoria cobranca"}
+ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing planos confirmacao acesso ficha fichaopex cpu escalation congelar fimplano gastocrono curvas escinsumo cambioano estudonominal descontodata aceite mestre contrato chamados auditoria cobranca autoatendimento"}
 FALHAS=0
 for r in $ROTEIROS; do
   [ "$r" = convite ] && curl -sS -X DELETE http://127.0.0.1:54324/api/v1/messages -o /dev/null

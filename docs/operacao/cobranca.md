@@ -1,4 +1,4 @@
-# Cobrança pelo Mercado Pago (fase D1)
+# Cobrança pelo Mercado Pago (fases D1 e D2)
 
 Como o dinheiro vira plano no FCapEx, o que precisa estar configurado e o que fazer quando algo foge do normal.
 
@@ -48,3 +48,16 @@ Gerar e cancelar cobranças ficam no registro de auditoria do operador. Os pagam
 - Banco: bloco 52 de `supabase/tests/rls.test.sql`.
 - Regras puras (assinatura, leitura do pagamento, link): `src/dominio/cobranca.test.ts` e `precos.test.ts`.
 - Ponta a ponta: `bash e2e/rodar.sh cobranca`, com um Mercado Pago de mentira (`e2e/mercadopago-falso.cjs`). Os segredos de teste são falsos e ficam em `[edge_runtime.secrets]` do `supabase/config.toml`, só para o ambiente local.
+
+## Autoatendimento: o cliente contrata e renova pela página Plano (fase D2)
+
+O administrador da empresa vê, na página **Plano**, o botão **Contratar ou renovar**. Ele escolhe o plano e as vagas, vê o total, e vai para a página de pagamento do Mercado Pago (cartão, Pix ou boleto). Ao aprovar, o plano é liberado sozinho (mesmo caminho da D1) e ele volta para a página Plano.
+
+- **O preço é calculado no banco** (`preco_cobranca`): o navegador nunca manda valor. Empresa: R$ 350 por usuário padrão e R$ 650 por premium, por mês; administrador não é cobrado; pagando 12 meses de uma vez, 10 meses. Individual: R$ 1.490. Um teste (Vitest) garante que os números do banco e do navegador são os mesmos.
+- **Quem pode:** só o administrador da empresa (e quem opera a plataforma). Membro comum e estranhos são barrados pelo banco.
+- **Regras:** Empresa com no mínimo 10 usuários (padrão + premium); não dá para ficar abaixo do que a empresa já usa; com o plano em vigor, não reduz vagas nem troca de plano (isso fica com a equipe); no máximo 5 cobranças em aberto. Renovação (mesmo plano em vigor) soma ao fim atual; senão conta a partir do pagamento. Parcelamento no cartão (até 12x) só nos pagamentos de 12 meses.
+- **Pessoa física:** o contratante pode marcar que compra como pessoa física; isso liga o marcador (download em Excel liberado 7 dias depois do início do plano).
+- **Chave de lançamento:** o autoatendimento nasce **DESLIGADO** (tabela `plataforma_config`, chave `autoatendimento_cobranca`). Desligado, os clientes continuam vendo "Pedir contratação ou upgrade" (e-mail) e só quem opera a plataforma vê o pagamento. **Só ligue depois de trocar os segredos do Mercado Pago pelos de produção e testar uma cobrança real.** Para ligar ou desligar, rode no SQL Editor: `update public.plataforma_config set valor = 'ligado' where chave = 'autoatendimento_cobranca';` (ou `'desligado'`).
+- **Cobranças do cliente não entram na auditoria do operador** (quem gera é o próprio cliente); ficam em "Cobrança" no painel da empresa, como as demais.
+- **Funções:** `criar_pedido_cliente`, `listar_pedidos_cliente` (sem campos internos como pendência), `cancelar_pedido_cliente`, `cobranca_disponivel`, `pode_gerar_link`. A função de servidor `cobranca-link` passou a perguntar ao banco, com a sessão de quem chamou, se a pessoa pode gerar o link daquele pedido. Depois do pagamento o Mercado Pago devolve o cliente para `/plano`.
+- **Testes:** bloco 53 do `rls.test.sql`, Vitest `cobranca` (preço do banco = preço do navegador), roteiro e2e `autoatendimento`.

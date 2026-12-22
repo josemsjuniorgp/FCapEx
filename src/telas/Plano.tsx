@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useSessao } from '../app/Sessao';
 import { Dialogo, useAviso } from '../app/ui';
-import { enviarContato } from '../dados/api';
+import { cobrancaDisponivel, enviarContato } from '../dados/api';
 import { dataCurta, estadoDoPlano, fracaoDeUso, motivoSemDownload, TEXTO_CONGELADA, textoDaFaixa, usoDoPlano } from '../dominio/planos';
 import { PLANOS, textoDoItem } from '../landing/planos';
+import { ContratarDialogo } from './ContratarDialogo';
 
 const ASSUNTOS: [string, string][] = [['individual', 'Plano Individual'], ['empresa', 'Plano Empresa'], ['outro', 'Outro assunto']];
 
@@ -12,7 +13,17 @@ const ASSUNTOS: [string, string][] = [['individual', 'Plano Individual'], ['empr
 export function Plano() {
   const { empresa, plano, recarregarPlano, ehAdmin, sessao } = useSessao();
   const [pedindo, setPedindo] = useState(false);
+  const [contratando, setContratando] = useState(false);
+  const [pagamentoLiberado, setPagamentoLiberado] = useState(false);       // o pagamento pelo sistema está ligado para esta pessoa
   useEffect(() => { recarregarPlano(); }, [recarregarPlano]);
+  useEffect(() => { cobrancaDisponivel().then(setPagamentoLiberado); }, []);
+  // volta do Mercado Pago: o aviso do pagamento chega ao servidor em segundos; recarrega o plano algumas vezes até aparecer
+  const voltouDoPagamento = new URLSearchParams(window.location.search).has('collection_status') || new URLSearchParams(window.location.search).has('payment_id');
+  useEffect(() => {
+    if (!voltouDoPagamento) return;
+    const t = [3000, 8000, 15000, 30000].map(ms => setTimeout(() => { recarregarPlano(); }, ms));
+    return () => t.forEach(clearTimeout);
+  }, [voltouDoPagamento, recarregarPlano]);
   if (!empresa) return null;
 
   const uso = plano ? usoDoPlano(plano) : [];
@@ -32,8 +43,10 @@ export function Plano() {
               <h3>Plano atual</h3>
               <span className={'pill ' + (semLimites ? 'p-info' : 'p-ok')}><i />{plano.nome}</span>
               <span className="spacer" />
-              {ehAdmin && !semLimites && <button className="btn primary" onClick={() => setPedindo(true)}>Pedir contratação ou upgrade</button>}
+              {ehAdmin && !semLimites && pagamentoLiberado && <button className="btn primary" onClick={() => setContratando(true)}>Contratar ou renovar</button>}
+              {ehAdmin && !semLimites && !pagamentoLiberado && <button className="btn primary" onClick={() => setPedindo(true)}>Pedir contratação ou upgrade</button>}
             </div>
+            {voltouDoPagamento && <span className="note" role="status">Obrigado! Assim que o Mercado Pago confirmar o pagamento, o plano é liberado e esta página se atualiza. Pode levar alguns instantes.</span>}
             {plano.congelada && <span className="note" role="status">{TEXTO_CONGELADA}</span>}
             {!plano.congelada && motivoSemDownload(plano) && <span className="note" role="status">{motivoSemDownload(plano)}</span>}
             {(plano.ciclo || plano.plano_inicio) && (
@@ -85,8 +98,11 @@ export function Plano() {
           </div>
         ))}
       </div>
-      <span className="note">A contratação é combinada com a nossa equipe por e-mail. A cobrança automática (Pix, boleto e cartão) ainda não está disponível. Veja também os <Link to="/termos">Termos de Uso</Link>.</span>
+      <span className="note">{pagamentoLiberado
+        ? 'O pagamento é feito por cartão, Pix ou boleto, na página segura do Mercado Pago.'
+        : 'A contratação é combinada com a nossa equipe por e-mail. A cobrança automática (Pix, boleto e cartão) ainda não está disponível.'} Veja também os <Link to="/termos">Termos de Uso</Link>.</span>
 
+      {contratando && plano && <ContratarDialogo empresaId={empresa.id} plano={plano} onFechar={() => { setContratando(false); recarregarPlano(); }} />}
       {pedindo && sessao && <PedirContratacao empresa={empresa.nome} email={sessao.user.email ?? ''} onFechar={() => setPedindo(false)} />}
     </div>
   );
