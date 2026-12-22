@@ -38,6 +38,7 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);                // pedido com uma ação em andamento
+  const [erroAcao, setErroAcao] = useState<string | null>(null);              // motivo da última ação que falhou (fica na tela, não some)
 
   const item = { plano, ciclo: plano === 'empresa' ? ciclo : null, padrao, premium };
   const sugerido = valorDaCobranca(item);
@@ -68,21 +69,26 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
     try {
       id = await criarPedido(empresa.id, { plano, ciclo: item.ciclo, admin, padrao, premium, valorCentavos, parcelas, descricao: descricaoDaCobranca(item), renovacao });
     } catch (x) { setErro((x as Error).message); setEnviando(false); return; }
+    setErroAcao(null);
     try { await gerarLinkDoPedido(id); avisar('Cobrança criada. Copie o link e envie ao cliente.'); }
-    catch (x) { avisar(`Cobrança criada, mas o link de pagamento não saiu: ${(x as Error).message} Use "Gerar link" na lista.`); }
+    catch (x) { setErroAcao(`Cobrança criada, mas o link de pagamento não saiu: ${(x as Error).message} Use "Gerar link" na lista para tentar de novo.`); }
     setValorTexto(null); setEnviando(false);
     await carregar(); onFeito();
   }
 
   async function agir(p: PedidoCobranca, fn: () => Promise<unknown>, ok: string) {
-    setOcupado(p.id);
+    setOcupado(p.id); setErroAcao(null);
     try { await fn(); avisar(ok); await carregar(); onFeito(); }
-    catch (x) { avisar((x as Error).message); }
+    catch (x) { setErroAcao((x as Error).message); }
     finally { setOcupado(null); }
   }
-  async function copiar(link: string) {
-    try { await navigator.clipboard.writeText(link); avisar('Link copiado.'); }
-    catch { avisar('Não consegui copiar sozinho: selecione o link e copie (Ctrl+C).'); }
+  async function copiar(link: string, campo: HTMLInputElement | null) {
+    try { await navigator.clipboard.writeText(link); avisar('Link copiado.'); return; } catch { /* tenta o plano B */ }
+    try {
+      campo?.focus(); campo?.select();
+      if (document.execCommand('copy')) { avisar('Link copiado.'); return; }
+    } catch { /* cai na mensagem */ }
+    avisar('Não consegui copiar sozinho. O link está selecionado: use Ctrl+C, ou clique em "Abrir link".');
   }
 
   return (
@@ -151,6 +157,7 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
         <div className="stack" style={{ gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 15 }}>Cobranças desta empresa</h3>
           {erroLista && <div className="banner" role="alert">{erroLista}</div>}
+          {erroAcao && <div className="banner" role="alert">{erroAcao}</div>}
           {!erroLista && pedidos === null && <p className="note">Carregando…</p>}
           {pedidos?.length === 0 && <p className="note">Nenhuma cobrança ainda.</p>}
           {pedidos?.map(p => {
@@ -187,8 +194,9 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
                 )}
                 {aberta && p.link_pagamento && (
                   <div className="row" style={{ gap: 8 }}>
-                    <input className="in" readOnly aria-label="Link de pagamento" value={p.link_pagamento} onFocus={e => e.currentTarget.select()} style={{ flex: 1 }} />
-                    <button className="btn small primary" onClick={() => copiar(p.link_pagamento!)}>Copiar link</button>
+                    <input className="in" readOnly aria-label="Link de pagamento" value={p.link_pagamento} onFocus={e => e.currentTarget.select()} style={{ flex: 1 }} id={`link-${p.id}`} />
+                    <button className="btn small primary" onClick={e => copiar(p.link_pagamento!, e.currentTarget.parentElement?.querySelector('input') ?? null)}>Copiar link</button>
+                    <a className="btn small" href={p.link_pagamento} target="_blank" rel="noopener noreferrer">Abrir link</a>
                   </div>
                 )}
                 {aberta && (
