@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRECO_EMPRESA_PADRAO_MES, PRECO_EMPRESA_PREMIUM_MES, PRECO_INDIVIDUAL, MESES_PAGOS_NO_ANO, valorDaCobranca } from './precos';
 // as regras do webhook e do link moram nas funções de servidor, mas não dependem de Deno: dá para testar aqui
 import { assinaturaValida, emCentavos, hmacHex, idDoManifesto, lerAssinatura, registroDoPagamento } from '../../supabase/functions/cobranca-webhook/mercadopago';
+import { decidirEstorno } from '../../supabase/functions/cobranca-estorno/estorno';
 import { montarPreferencia } from '../../supabase/functions/cobranca-link/preferencia';
 import migracao50 from '../../supabase/migrations/20261222000050_cobranca_autoatendimento.sql?raw';
 import funcaoLink from '../../supabase/functions/cobranca-link/index.ts?raw';
@@ -90,5 +91,24 @@ describe('preço do autoatendimento: o banco e o navegador usam os mesmos númer
     const f = funcaoLink;
     expect(f).toContain('pode_gerar_link');
     expect(f).not.toContain('rpc/eh_operador');
+  });
+});
+
+describe('decisão de devolução', () => {
+  const ap = [{ mp_pagamento_id: '111', status: 'approved' }];
+  it('pago e aprovado no Mercado Pago: devolve', () => {
+    expect(decidirEstorno('pago', ap, null)).toEqual({ acao: 'devolver', pagamento: '111' });
+    expect(decidirEstorno('pago', ap, 'approved')).toEqual({ acao: 'devolver', pagamento: '111' });
+  });
+  it('já devolvido no Mercado Pago: só registra no banco (não devolve duas vezes)', () => {
+    expect(decidirEstorno('pago', ap, 'refunded')).toEqual({ acao: 'so_registrar', pagamento: '111' });
+    expect(decidirEstorno('estornado', [{ mp_pagamento_id: '111', status: 'refunded' }], 'refunded')).toEqual({ acao: 'so_registrar', pagamento: '111' });
+  });
+  it('recusa o que não foi pago, sem pagamento aprovado, com vários pagamentos ou em outra situação', () => {
+    for (const st of ['aberto', 'cancelado']) expect(decidirEstorno(st, ap, null)).toMatchObject({ acao: 'recusar', status: 409 });
+    expect(decidirEstorno('pago', [{ mp_pagamento_id: '1', status: 'pending' }], null)).toMatchObject({ acao: 'recusar' });
+    expect(decidirEstorno('pago', [], null)).toMatchObject({ acao: 'recusar' });
+    expect(decidirEstorno('pago', [{ mp_pagamento_id: '1', status: 'approved' }, { mp_pagamento_id: '2', status: 'approved' }], null)).toMatchObject({ acao: 'recusar', erro: expect.stringContaining('mais de um') });
+    expect(decidirEstorno('pago', ap, 'charged_back')).toMatchObject({ acao: 'recusar', erro: expect.stringContaining('charged_back') });
   });
 });

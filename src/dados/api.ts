@@ -1,6 +1,6 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
+import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_DEVOLUCAO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
@@ -1015,19 +1015,28 @@ export async function criarPedidoDoCliente(empresaId: string, c: ContratacaoDoCl
   })) as string;
 }
 export const cancelarPedidoDoCliente = async (id: string) => { await rpcCobranca('cancelar_pedido_cliente', { p_pedido: id }); };
-/** Pede ao servidor o link de pagamento do Mercado Pago de uma cobrança em aberto (repetir devolve o mesmo link). */
-export async function gerarLinkDoPedido(pedidoId: string): Promise<string> {
-  const { data, error } = await supabase.functions.invoke('cobranca-link', { body: { pedido_id: pedidoId } });
+/** Chama uma função de servidor da cobrança e devolve a resposta; traduz os erros (o servidor escreve a mensagem em "erro"). */
+async function funcaoDeCobranca<T>(nome: string, corpo: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(nome, { body: corpo });
   if (error) {
     let msg = error.message;
     const resp = (error as { context?: Response }).context;
     try {
-      const corpo = await resp?.json();
-      if (corpo?.erro) msg = corpo.erro;
-      else if (resp?.status === 404 || corpo?.code === 'NOT_FOUND') throw new Error(MSG_SEM_COBRANCA);
+      const c = await resp?.json();
+      if (c?.erro) msg = c.erro;
+      else if (resp?.status === 404 || c?.code === 'NOT_FOUND') throw new Error(MSG_SEM_COBRANCA);
     } catch (e) { if (e instanceof Error && e.message === MSG_SEM_COBRANCA) throw e; /* sem corpo */ }
     throw new Error(traduzErro(msg));
   }
-  return (data as { link: string }).link;
+  return data as T;
+}
+/** Pede ao servidor o link de pagamento do Mercado Pago de uma cobrança em aberto (repetir devolve o mesmo link). */
+export async function gerarLinkDoPedido(pedidoId: string): Promise<string> {
+  return (await funcaoDeCobranca<{ link: string }>('cobranca-link', { pedido_id: pedidoId })).link;
+}
+/** Devolve o valor inteiro de uma cobrança paga pelo Mercado Pago (só o operador). encerrarPlano: o plano da empresa termina na hora. */
+export async function devolverPedido(pedidoId: string, encerrarPlano: boolean): Promise<{ resultado: string; plano_encerrado?: boolean }> {
+  try { return await funcaoDeCobranca('cobranca-estorno', { pedido_id: pedidoId, encerrar_plano: encerrarPlano }); }
+  catch (e) { throw e instanceof Error && e.message === MSG_SEM_COBRANCA ? new Error(MSG_SEM_DEVOLUCAO) : e; }
 }
 

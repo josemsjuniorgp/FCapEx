@@ -6,7 +6,7 @@
 export type AcaoAuditoria =
   | 'criar_empresa' | 'contrato' | 'pessoa_fisica' | 'congelar' | 'descongelar' | 'excluir_empresa'
   | 'restaurar_empresa' | 'apagar_empresa' | 'resolver_chamado' | 'reabrir_chamado' | 'abrir_empresa'
-  | 'gerar_cobranca' | 'cancelar_cobranca';
+  | 'gerar_cobranca' | 'cancelar_cobranca' | 'devolver_cobranca';
 
 export interface RegistroAuditoria {
   id: number; criado_em: string; operador_email: string | null; acao: AcaoAuditoria;
@@ -29,6 +29,7 @@ export const ACOES_AUDITORIA: [AcaoAuditoria, string][] = [
   ['reabrir_chamado', 'Reabriu um chamado'],
   ['gerar_cobranca', 'Gerou uma cobrança'],
   ['cancelar_cobranca', 'Cancelou uma cobrança'],
+  ['devolver_cobranca', 'Devolveu um pagamento'],
 ];
 
 const NOME_PLANO: Record<string, string> = { gratis: 'Grátis', individual: 'Individual', empresa: 'Empresa', ilimitado: 'Sem limites' };
@@ -65,12 +66,14 @@ export function detalhesDaAcao(r: Pick<RegistroAuditoria, 'acao' | 'detalhes'>):
     case 'resolver_chamado':
     case 'reabrir_chamado': return d.numero ? [`Chamado nº ${String(d.numero)}${d.assunto ? ` · ${String(d.assunto)}` : ''}`] : [];
     case 'gerar_cobranca':
-    case 'cancelar_cobranca': {
+    case 'cancelar_cobranca':
+    case 'devolver_cobranca': {
       const centavos = Number(d.valor_centavos);
       const partes: string[] = [];
       if (d.plano) partes.push(`Plano ${valorDoContrato('plano', d.plano)}${d.ciclo ? ` ${valorDoContrato('ciclo', d.ciclo)}` : ''}`);
       if (Number.isFinite(centavos) && centavos > 0) partes.push((centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' '));
       if (Number(d.parcelas) > 1) partes.push(`até ${String(d.parcelas)}x no cartão`);
+      if (r.acao === 'devolver_cobranca') partes.push(d.plano_encerrado ? 'plano encerrado na hora' : 'plano mantido');
       return partes.length ? [partes.join(' · ')] : [];
     }
     case 'contrato': {

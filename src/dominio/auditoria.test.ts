@@ -5,7 +5,7 @@ describe('auditoria do operador', () => {
   it('rotula cada ação em português', () => {
     expect(rotuloDaAcao('congelar')).toBe('Congelou a empresa');
     expect(rotuloDaAcao('abrir_empresa')).toBe('Abriu a empresa do cliente');
-    expect(ACOES_AUDITORIA).toHaveLength(13);
+    expect(ACOES_AUDITORIA).toHaveLength(14);
   });
   it('pessoa física depende do valor guardado', () => {
     expect(rotuloDaAcao('pessoa_fisica', { pessoa_fisica: true })).toBe('Marcou como pessoa física');
@@ -31,6 +31,9 @@ describe('auditoria do operador', () => {
       .toEqual(['Plano Empresa anual · R$ 42.000,00 · até 12x no cartão']);
     expect(detalhesDaAcao({ acao: 'cancelar_cobranca', detalhes: { valor_centavos: 149000 } })).toEqual(['R$ 1.490,00']);
     expect(rotuloDaAcao('gerar_cobranca')).toBe('Gerou uma cobrança');
+    expect(rotuloDaAcao('devolver_cobranca')).toBe('Devolveu um pagamento');
+    expect(detalhesDaAcao({ acao: 'devolver_cobranca', detalhes: { plano: 'empresa', ciclo: 'anual', valor_centavos: 5350000, plano_encerrado: true } })).toEqual(['Plano Empresa anual · R$ 53.500,00 · plano encerrado na hora']);
+    expect(detalhesDaAcao({ acao: 'devolver_cobranca', detalhes: { valor_centavos: 149000, plano_encerrado: false } })).toEqual(['R$ 1.490,00 · plano mantido']);
   });
   it('ações sem detalhe voltam vazias e valores nulos viram "sem"', () => {
     expect(detalhesDaAcao({ acao: 'abrir_empresa', detalhes: {} })).toEqual([]);

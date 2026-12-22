@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Dialogo, dataHora, useAviso } from '../app/ui';
-import { cancelarPedido, criarPedido, gerarLinkDoPedido, listarPedidos, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
+import { cancelarPedido, criarPedido, devolverPedido, gerarLinkDoPedido, listarPedidos, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
 import { erroDoContrato, hojeSP, isoParaData, MINIMO_USUARIOS_EMPRESA, somarMeses } from '../dominio/contrato';
 import type { Ciclo } from '../dominio/planos';
 import { descricaoDaCobranca, emReais, mesesDaCobranca, parcelasMaximas, PRECO_EMPRESA_PADRAO_MES, PRECO_EMPRESA_PREMIUM_MES, PRECO_INDIVIDUAL, reaisParaCentavos, valorDaCobranca, type PlanoCobranca } from '../dominio/precos';
@@ -16,6 +16,9 @@ function situacaoDoPedido(p: PedidoCobranca): { texto: string; cls: string } {
   if (p.status === 'cancelado') return { texto: 'Cancelada', cls: 'p-mut' };
   return p.expirado ? { texto: 'Expirada', cls: 'p-err' } : { texto: 'Aguardando pagamento', cls: 'p-warn' };
 }
+
+/** O pagamento foi feito há menos de 7 dias (prazo de desistência). */
+const dentroDos7Dias = (p: PedidoCobranca, agora: number) => !!p.pago_em && agora - new Date(p.pago_em).getTime() <= 7 * 24 * 3600 * 1000;
 
 const num = (v: string) => (v === '' ? 0 : Math.max(0, Math.floor(Number(v))));
 
@@ -38,6 +41,9 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);                // pedido com uma ação em andamento
+  const [devolvendo, setDevolvendo] = useState<string | null>(null);        // pedido com a confirmação de devolução aberta
+  const [encerrarPlano, setEncerrarPlano] = useState(true);
+  const [agora] = useState(() => Date.now());
   const [erroAcao, setErroAcao] = useState<string | null>(null);              // motivo da última ação que falhou (fica na tela, não some)
 
   const item = { plano, ciclo: plano === 'empresa' ? ciclo : null, padrao, premium };
@@ -49,7 +55,7 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
     ? erroDoContrato({ plano: 'empresa', ciclo, inicio: '', fim: '', admin, padrao, premium })
     : null;
   // o plano vigente (mesmo plano, ainda dentro do prazo) pode ser renovado; senão a contagem começa no pagamento
-  const fimAtual = empresa.plano === plano && empresa.plano_fim && new Date(empresa.plano_fim).getTime() > Date.now() ? isoParaData(empresa.plano_fim) : '';
+  const fimAtual = empresa.plano === plano && empresa.plano_fim && new Date(empresa.plano_fim).getTime() > agora ? isoParaData(empresa.plano_fim) : '';
   const renovacao = !!fimAtual && somar;
   const fimPrevisto = somarMeses(renovacao ? fimAtual : hojeSP(), mesesDaCobranca(item));
   const dataBr = (d: string) => d.split('-').reverse().join('/');
@@ -192,6 +198,25 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
                     ))}
                   </ul>
                 )}
+                {p.status === 'pago' && p.pagamentos.some(g => g.status === 'approved') && (devolvendo === p.id ? (
+                  <div className="card stack" style={{ padding: 10, gap: 8 }} role="group" aria-label="Confirmar devolução">
+                    <b>Devolver {emReais(p.valor_centavos)} ao cliente?</b>
+                    <span className="note">O valor inteiro volta pelo Mercado Pago (cartão, Pix ou saldo). Isso não pode ser desfeito. {dentroDos7Dias(p, agora)
+                      ? 'Está dentro dos 7 dias de desistência.'
+                      : 'Já passaram os 7 dias de desistência: pelos Termos, não há reembolso do período contratado, salvo falha do serviço ou obrigação legal.'}</span>
+                    <label className="row" style={{ gap: 8 }}>
+                      <input type="checkbox" checked={encerrarPlano} onChange={e => setEncerrarPlano(e.target.checked)} />
+                      <span>Encerrar o plano da empresa agora <span className="note">(fica somente leitura; nada é apagado)</span></span>
+                    </label>
+                    <div className="row" style={{ gap: 8 }}>
+                      <button className="btn small danger" disabled={ocupado === p.id}
+                        onClick={() => agir(p, () => devolverPedido(p.id, encerrarPlano), 'Pagamento devolvido.').then(() => setDevolvendo(null))}>Confirmar devolução</button>
+                      <button className="btn small" onClick={() => setDevolvendo(null)}>Voltar</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="row"><button className="btn small" onClick={() => { setDevolvendo(p.id); setEncerrarPlano(dentroDos7Dias(p, agora)); setErroAcao(null); }}>Devolver pagamento</button></div>
+                ))}
                 {aberta && p.link_pagamento && (
                   <div className="row" style={{ gap: 8 }}>
                     <input className="in" readOnly aria-label="Link de pagamento" value={p.link_pagamento} onFocus={e => e.currentTarget.select()} style={{ flex: 1 }} id={`link-${p.id}`} />

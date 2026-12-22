@@ -2111,3 +2111,88 @@ delete from public.pagamentos; delete from public.pedidos;
 update public.plataforma_config set valor = 'desligado' where chave = 'autoatendimento_cobranca';
 delete from public.empresas where id = (select v from ids where k='CC');
 delete from auth.users where id in ('00000000-0000-0000-0000-000000000232', '00000000-0000-0000-0000-000000000233', '00000000-0000-0000-0000-000000000234');
+
+-- ---------------------------------------------------------------------------
+-- 54) Devolução de pagamento pelo painel (migração 20261222000051)
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000235', 'devolucao@x.com');
+select pg_temp.como('00000000-0000-0000-0000-000000000235');
+insert into ids values ('DV', public.criar_empresa('Empresa Devolucao'));
+select pg_temp.deve_falhar($q$select public.registrar_estorno(gen_random_uuid(), '00000000-0000-0000-0000-0000000000fa', true)$q$, 'cliente registrar estorno');
+reset role;
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.registrar_estorno(uuid,uuid,boolean)', 'execute')
+  and not has_function_privilege('anon', 'public.registrar_estorno(uuid,uuid,boolean)', 'execute')
+  and has_function_privilege('service_role', 'public.registrar_estorno(uuid,uuid,boolean)', 'execute'), 'privilégios de registrar_estorno');
+
+-- duas cobranças pagas: uma devolvida com encerramento do plano, outra sem
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'D1', public.criar_pedido((select v from ids where k='DV'), 'empresa', 'anual', 1, 6, 5, 4200000, 1, 'Devolução com encerramento', false);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select pg_temp.confere(public.registrar_estorno((select v from ids where k='D1'), '00000000-0000-0000-0000-0000000000fa', true) ->> 'resultado' = 'pedido_nao_pago', 'não se devolve cobrança que não foi paga');
+select public.registrar_pagamento_mp((select v from ids where k='D1'), 'mp-d1', 'approved', 4200000, 'credit_card', 1);
+reset role;
+select pg_temp.confere((select plano = 'empresa' and plano_fim > now() + interval '300 days' from public.empresas where id = (select v from ids where k='DV')), 'antes da devolução o plano está em vigor');
+set role service_role;
+select pg_temp.confere(public.registrar_estorno((select v from ids where k='D1'), '00000000-0000-0000-0000-0000000000fa', true) ->> 'resultado' = 'estornado', 'devolução registrada');
+reset role;
+select pg_temp.confere((select status = 'estornado' and pendencia is null from public.pedidos where id = (select v from ids where k='D1')), 'pedido estornado, sem pendência');
+select pg_temp.confere((select status = 'refunded' from public.pagamentos where mp_pagamento_id = 'mp-d1'), 'pagamento marcado como devolvido');
+select pg_temp.confere((select plano_fim <= now() and plano = 'empresa' and usuarios_padrao = 6 from public.empresas where id = (select v from ids where k='DV')), 'plano encerrado na hora e o contrato (vagas) preservado');
+select pg_temp.confere((select count(*) from public.auditoria_operador where acao = 'devolver_cobranca' and empresa_id = (select v from ids where k='DV')
+  and operador_id = '00000000-0000-0000-0000-0000000000fa' and (detalhes ->> 'plano_encerrado')::boolean and (detalhes ->> 'valor_centavos')::bigint = 4200000) = 1, 'devolução na auditoria, em nome do operador');
+-- repetir não duplica nem mexe de novo
+set role service_role;
+select pg_temp.confere(public.registrar_estorno((select v from ids where k='D1'), '00000000-0000-0000-0000-0000000000fa', true) ->> 'resultado' = 'ja_estornado', 'devolver de novo: já estornado');
+reset role;
+select pg_temp.confere((select count(*) from public.auditoria_operador where acao = 'devolver_cobranca' and empresa_id = (select v from ids where k='DV')) = 1, 'repetir não duplica a auditoria');
+
+-- sem encerrar: o plano continua
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'D2', public.criar_pedido((select v from ids where k='DV'), 'empresa', 'anual', 1, 6, 5, 4200000, 1, 'Devolução sem encerramento', false);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='D2'), 'mp-d2', 'approved', 4200000, 'pix', 1);
+reset role;
+create temp table dv_fim as select plano_fim as f from public.empresas where id = (select v from ids where k='DV');
+set role service_role;
+select pg_temp.confere(public.registrar_estorno((select v from ids where k='D2'), '00000000-0000-0000-0000-0000000000fa', false) -> 'plano_encerrado' = 'false'::jsonb, 'sem pedir encerramento, nada é encerrado');
+reset role;
+select pg_temp.confere((select plano_fim from public.empresas where id = (select v from ids where k='DV')) = (select f from dv_fim), 'o plano continua como estava');
+
+-- o aviso do Mercado Pago chegou antes: pedido "estornado" com pendência; a devolução do painel resolve
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'D3', public.criar_pedido((select v from ids where k='DV'), 'empresa', 'anual', 1, 6, 5, 4200000, 1, 'Aviso antes', true);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='D3'), 'mp-d3', 'approved', 4200000, 'pix', 1);
+select public.registrar_pagamento_mp((select v from ids where k='D3'), 'mp-d3', 'refunded', 4200000, 'pix', 1);
+reset role;
+select pg_temp.confere((select status = 'estornado' and pendencia is not null from public.pedidos where id = (select v from ids where k='D3')), 'aviso de devolução deixa pendência');
+set role service_role;
+select pg_temp.confere(public.registrar_estorno((select v from ids where k='D3'), '00000000-0000-0000-0000-0000000000fa', false) ->> 'resultado' = 'estornado', 'a devolução do painel resolve a pendência do aviso');
+reset role;
+select pg_temp.confere((select pendencia is null from public.pedidos where id = (select v from ids where k='D3')), 'pendência resolvida');
+-- plano de outro tipo em vigor não é encerrado por devolver um pedido antigo
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'D4', public.criar_pedido((select v from ids where k='DV'), 'individual', null, null, null, null, 149000, 1, 'Individual');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='D4'), 'mp-d4', 'approved', 149000, 'pix', 1);
+reset role;
+update public.pedidos set plano = 'empresa', ciclo = 'anual', meses = 12, usuarios_admin = 1, usuarios_padrao = 6, usuarios_premium = 5 where id = (select v from ids where k='D4');
+set role service_role;
+select pg_temp.confere(public.registrar_estorno((select v from ids where k='D4'), '00000000-0000-0000-0000-0000000000fa', true) -> 'plano_encerrado' = 'false'::jsonb, 'só encerra se o plano em vigor é o do pedido devolvido');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((public.listar_auditoria(p_acao => 'devolver_cobranca') ->> 'total')::int = 4, 'a auditoria lista as devoluções');
+reset role;
+delete from public.pagamentos; delete from public.pedidos;
+delete from public.empresas where id = (select v from ids where k='DV');
+delete from auth.users where id = '00000000-0000-0000-0000-000000000235';

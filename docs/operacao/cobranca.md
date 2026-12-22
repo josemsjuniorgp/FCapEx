@@ -1,4 +1,4 @@
-# Cobrança pelo Mercado Pago (fases D1 e D2)
+# Cobrança pelo Mercado Pago (fases D1, D2 e D4)
 
 Como o dinheiro vira plano no FCapEx, o que precisa estar configurado e o que fazer quando algo foge do normal.
 
@@ -62,6 +62,19 @@ O administrador da empresa vê, na página **Plano**, o botão **Contratar ou re
 - **Funções:** `criar_pedido_cliente`, `listar_pedidos_cliente` (sem campos internos como pendência), `cancelar_pedido_cliente`, `cobranca_disponivel`, `pode_gerar_link`. A função de servidor `cobranca-link` passou a perguntar ao banco, com a sessão de quem chamou, se a pessoa pode gerar o link daquele pedido. Depois do pagamento o Mercado Pago devolve o cliente para `/plano`.
 - **Testes:** bloco 53 do `rls.test.sql`, Vitest `cobranca` (preço do banco = preço do navegador), roteiro e2e `autoatendimento`.
 
+## Devolver um pagamento pelo painel (fase D4)
+
+Para atender os **7 dias de desistência** dos Termos sem entrar no painel do Mercado Pago: em **Cobrança** da empresa, a cobrança paga tem o botão **Devolver pagamento**.
+
+- **Confirmação:** mostra o valor e diz se está dentro dos 7 dias. Dentro do prazo, vem marcado **Encerrar o plano da empresa agora**; passados os 7 dias, vem desmarcado e o aviso lembra que, pelos Termos, não há reembolso do período contratado, salvo falha do serviço ou obrigação legal (a decisão é sua).
+- **O que acontece:** o servidor (função `cobranca-estorno`, só quem opera a plataforma) devolve o **valor inteiro** no Mercado Pago (cartão, Pix ou saldo voltam ao cliente) e, só se o Mercado Pago aceitar, a cobrança vira **Devolvida**. Se o Mercado Pago recusar, nada muda aqui e o motivo aparece numa faixa vermelha.
+- **Encerrar o plano:** a empresa passa a **somente leitura** na hora; **nada é apagado** e os números de vagas ficam guardados. Só encerra se o plano em vigor é o do pedido devolvido (devolver um pedido antigo não derruba um plano novo).
+- **Devolução parcial:** não existe aqui. Para devolver parte do valor, use o painel do Mercado Pago (o aviso chega e deixa uma pendência para você).
+- **Já devolvido no Mercado Pago:** se o aviso do Mercado Pago chegou antes, a cobrança já fica "Devolvida" com uma pendência; devolver pelo painel de novo não repete a devolução, só confere e resolve a pendência.
+- **Auditoria:** cada devolução entra em **Auditoria** ("Devolveu um pagamento": plano, valor e se o plano foi encerrado), em nome de quem operou. Repetir o clique não duplica nem devolve de novo (chave de idempotência por pagamento).
+- **Ordem para publicar:** código (tolerante: sem a migração 51 o botão mostra "A devolução pelo painel ainda não está ativa…") → aplicar a migração 51 → publicar a função `cobranca-estorno` (com "Verify JWT" LIGADO).
+- **Testes:** bloco 54 do `rls.test.sql`, Vitest `cobranca` (decisão de devolver), roteiro e2e `devolucao`.
+
 ## Ir para produção (cobrar de verdade)
 
 Hoje os segredos do Mercado Pago são os de TESTE. Para cobrar de verdade:
@@ -69,7 +82,7 @@ Hoje os segredos do Mercado Pago são os de TESTE. Para cobrar de verdade:
 1. **Mercado Pago > Suas integrações > a aplicação do FCapEx:** ative as **credenciais de produção** (siga a tela; a conta de vendedor precisa estar ativa) e copie o **Access Token de produção**.
 2. **Webhooks > Configurar notificações > URL modo produção:** `https://fpqhmdszcejrspezvvtb.supabase.co/functions/v1/cobranca-webhook`, evento **Pagamentos**. Salve e revele a **chave secreta** (assinatura). Não misture credenciais de teste e de produção.
 3. **Supabase > Edge Functions > Secrets:** troque `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` pelos de produção. Nunca cole os valores em chat, e-mail ou código.
-4. **Cobrança real pequena:** no painel, gere uma cobrança de R$ 5,00 a R$ 10,00 numa empresa de teste (o operador pode ajustar o valor), pague com cartão ou Pix e confira: cobrança "Paga", contrato aplicado, um único pagamento. Depois devolva o valor pelo painel do Mercado Pago (a devolução automática é a fase D4; o aviso de devolução chega ao FCapEx e deixa uma pendência para o operador).
+4. **Cobrança real pequena:** no painel, gere uma cobrança de R$ 5,00 a R$ 10,00 numa empresa de teste (o operador pode ajustar o valor), pague com cartão ou Pix e confira: cobrança "Paga", contrato aplicado, um único pagamento. Depois devolva o valor pelo botão **Devolver pagamento** do painel (fase D4) ou pelo painel do Mercado Pago (o aviso de devolução chega ao FCapEx e deixa uma pendência para o operador).
 5. **Só então** decida ligar o autoatendimento (`update public.plataforma_config set valor = 'ligado' where chave = 'autoatendimento_cobranca';`).
 
-Pendências antes de vender em escala: emissão de nota fiscal (NFS-e; emissor ainda não escolhido: até lá, emitir manualmente a cada pagamento), devolução dos 7 dias pelo painel (D4; até lá, manual no Mercado Pago) e assinatura mensal automática (D3; hoje cada pagamento cobre um período e o cliente renova quando quiser).
+Pendências antes de vender em escala: emissão de nota fiscal (NFS-e; emissor ainda não escolhido: até lá, emitir manualmente a cada pagamento), assinatura mensal automática (D3; hoje cada pagamento cobre um período e o cliente renova quando quiser).
