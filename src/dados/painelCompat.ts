@@ -15,6 +15,8 @@ export const MSG_SEM_AUDITORIA = 'A auditoria e a visão geral ainda não estão
 export const MSG_SEM_COBRANCA = 'A cobrança ainda não está ativa (falta aplicar a migração 49 no Supabase e publicar as funções "cobranca-link" e "cobranca-webhook").';
 /** A função "cobranca-estorno" ou a migração 51 ainda não estão no ar: o botão de devolver não funciona. */
 export const MSG_SEM_DEVOLUCAO = 'A devolução pelo painel ainda não está ativa (falta aplicar a migração 51 no Supabase e publicar a função "cobranca-estorno").';
+/** A migração 52 ou as funções "nota-fiscal" e "nota-webhook" ainda não estão no ar: a nota fiscal não funciona. */
+export const MSG_SEM_NOTA = 'A nota fiscal ainda não está ativa (falta aplicar a migração 52 no Supabase e publicar as funções "nota-fiscal" e "nota-webhook").';
 export const MSG_SEM_PESSOA_FISICA = 'O marcador de pessoa física ainda não está ativo no banco de dados (falta aplicar a migração 46 no Supabase).';
 
 /** A mensagem de erro diz que a tabela não existe (PostgREST: "Could not find the table…"; Postgres: "relation … does not exist"). */

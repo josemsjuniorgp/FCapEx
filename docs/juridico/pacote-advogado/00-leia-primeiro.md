@@ -60,7 +60,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 
 **Baixa / confirmar:**
 
-13. **Dados de cobrança e fiscais.** A Política cita nome, CPF/CNPJ e endereço "informados na compra", mas o sistema não os guarda; a nota é emitida à mão. Qual prazo de guarda e qual redação quando houver emissor integrado? *(mapa item 10)*
+13. **Dados de cobrança e fiscais.** A Política cita nome, CPF/CNPJ e endereço "informados na compra". O sistema passou a guardá-los (digitados pelo operador) para emitir a nota fiscal pelo **eNotas**, um novo fornecedor que recebe esses dados. Qual prazo de guarda, o eNotas entra na lista de suboperadores e há transferência internacional? *(mapa itens 10 e 10-A)*
 14. **Prazos de guarda sem definição:** histórico de exclusões, pedidos e pagamentos, registro de auditoria interno. Qual prazo adotar e como dizer na Política? *(mapa itens 9–11)*
 15. **Auditoria interna da equipe.** A Política não descreve o registro das ações da equipe da NTEC sobre contas de clientes nem o acesso direto ao banco. Deve descrever?
 16. **Foro:** Divinópolis/MG, com ressalva do foro do consumidor. Adequado?

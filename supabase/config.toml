@@ -405,6 +405,15 @@ deno_version = 2
 MP_ACCESS_TOKEN = "TOKEN-DE-TESTE"
 MP_WEBHOOK_SECRET = "segredo-de-teste-do-webhook"
 MP_API_BASE = "http://host.docker.internal:54399"
+# Nota fiscal: valores falsos para o eNotas de mentira (e2e/enotas-falso.cjs, porta 54398). ENOTAS_AMBIENTE = producao para exercitar o caminho real.
+ENOTAS_API_KEY = "CHAVE-DE-TESTE-ENOTAS"
+ENOTAS_EMPRESA_ID = "empresa-de-teste"
+ENOTAS_API_BASE = "http://host.docker.internal:54398"
+ENOTAS_WEBHOOK_TOKEN = "token-de-teste-do-webhook-de-notas"
+ENOTAS_AMBIENTE = "producao"
+ENOTAS_ISS_ALIQUOTA = "2"
+ENOTAS_ITEM_LC116 = "1.05"
+ENOTAS_CNAE = "6204000"
 
 [analytics]
 enabled = false
@@ -457,4 +466,8 @@ content_path = "./supabase/templates/troca_email.html"
 
 # O Mercado Pago não manda token do Supabase: o aviso de pagamento é protegido pela assinatura (x-signature), conferida dentro da função
 [functions.cobranca-webhook]
+verify_jwt = false
+
+# O eNotas não manda token do Supabase: o aviso da nota é protegido pelo cabeçalho x-token, conferido dentro da função
+[functions.nota-webhook]
 verify_jwt = false

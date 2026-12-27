@@ -53,9 +53,17 @@ if ! curl -s -o /dev/null http://127.0.0.1:54399/_teste/preferencias; then
   for i in $(seq 1 10); do curl -s -o /dev/null http://127.0.0.1:54399/_teste/preferencias && break; sleep 1; done
 fi
 
+# eNotas de mentira (porta 54398) para o roteiro "notafiscal"; as funções locais falam com ele pelo segredo ENOTAS_API_BASE do config.toml
+EN_PID=""
+if ! curl -s -o /dev/null http://127.0.0.1:54398/_teste/emissoes; then
+  node e2e/enotas-falso.cjs > "$TRAB/enotas-falso.log" 2>&1 &
+  EN_PID=$!
+  for i in $(seq 1 10); do curl -s -o /dev/null http://127.0.0.1:54398/_teste/emissoes && break; sleep 1; done
+fi
+
 # 3) Planilhas de teste e roteiros
 node e2e/fixtures.mjs "$TRAB" >/dev/null
-ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing planos confirmacao acesso ficha fichaopex cpu escalation congelar fimplano gastocrono curvas escinsumo cambioano estudonominal descontodata aceite mestre contrato chamados auditoria cobranca autoatendimento devolucao"}
+ROTEIROS=${*:-"principal codigo moedas tributos fretes larguras bdi maturidade desfazer viabilidade projeto opex custo frota energia cronograma carteira legal convite papeis ajuda landing planos confirmacao acesso ficha fichaopex cpu escalation congelar fimplano gastocrono curvas escinsumo cambioano estudonominal descontodata aceite mestre contrato chamados auditoria cobranca autoatendimento devolucao notafiscal"}
 FALHAS=0
 for r in $ROTEIROS; do
   [ "$r" = convite ] && curl -sS -X DELETE http://127.0.0.1:54324/api/v1/messages -o /dev/null
@@ -70,6 +78,7 @@ for r in $ROTEIROS; do
 done
 [ -n "$VITE_PID" ] && kill "$VITE_PID" 2>/dev/null
 [ -n "$MP_PID" ] && kill "$MP_PID" 2>/dev/null
+[ -n "$EN_PID" ] && kill "$EN_PID" 2>/dev/null
 echo
 if [ "$FALHAS" = 0 ]; then echo "Todos os roteiros passaram."; else echo "$FALHAS roteiro(s) com falha. Capturas em $TRAB/shots"; fi
 exit $FALHAS

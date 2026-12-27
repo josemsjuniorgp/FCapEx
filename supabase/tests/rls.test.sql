@@ -2196,3 +2196,123 @@ reset role;
 delete from public.pagamentos; delete from public.pedidos;
 delete from public.empresas where id = (select v from ids where k='DV');
 delete from auth.users where id = '00000000-0000-0000-0000-000000000235';
+
+-- ---------------------------------------------------------------------------
+-- 55) Nota fiscal (NFS-e) pelo eNotas (migração 20261222000052)
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000236', 'nota-cliente@x.com');
+select pg_temp.como('00000000-0000-0000-0000-000000000236');
+insert into ids values ('NF', public.criar_empresa('Empresa Nota'));
+reset role;
+
+-- CPF e CNPJ (o alfanumérico também)
+select pg_temp.confere(public.documento_valido('529.982.247-25'), 'CPF válido');
+select pg_temp.confere(not public.documento_valido('529.982.247-26') and not public.documento_valido('111.111.111-11') and not public.documento_valido('123'), 'CPF inválido, repetido e curto são recusados');
+select pg_temp.confere(public.documento_valido('11.222.333/0001-81'), 'CNPJ válido');
+select pg_temp.confere(not public.documento_valido('11.222.333/0001-82') and not public.documento_valido('00000000000000'), 'CNPJ inválido e zerado são recusados');
+select pg_temp.confere(public.documento_valido('12.ABC.345/01DE-35'), 'CNPJ alfanumérico válido');
+select pg_temp.confere(not public.documento_valido('12.ABC.345/01DE-36'), 'CNPJ alfanumérico com dígito errado é recusado');
+
+-- uma cobrança paga
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'N1', public.criar_pedido((select v from ids where k='NF'), 'empresa', 'anual', 1, 6, 5, 4200000, 1, 'Plano Empresa anual', false);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role service_role;
+select public.registrar_pagamento_mp((select v from ids where k='N1'), 'mp-n1', 'approved', 4200000, 'pix', 1);
+reset role;
+
+-- acesso: cliente comum e anônimo não leem nem gravam; as funções internas só a chave de serviço
+select pg_temp.como('00000000-0000-0000-0000-000000000236');
+select pg_temp.deve_falhar($q$select public.definir_comprador_pedido((select v from ids where k='N1'), '{}'::jsonb)$q$, 'cliente definir o comprador');
+select pg_temp.deve_falhar($q$select * from public.notas_fiscais$q$, 'cliente ler notas_fiscais');
+reset role;
+select pg_temp.confere(not has_table_privilege('authenticated', 'public.notas_fiscais', 'select') and not has_table_privilege('anon', 'public.notas_fiscais', 'select'), 'notas_fiscais fechada a quem usa o app');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.preparar_nota(uuid,text,uuid)', 'execute') and not has_function_privilege('anon', 'public.preparar_nota(uuid,text,uuid)', 'execute')
+  and has_function_privilege('service_role', 'public.preparar_nota(uuid,text,uuid)', 'execute'), 'privilégios de preparar_nota');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.registrar_nota(uuid,text,text,text,text,text,text,text)', 'execute')
+  and has_function_privilege('service_role', 'public.registrar_nota(uuid,text,text,text,text,text,text,text)', 'execute'), 'privilégios de registrar_nota');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.preparar_cancelamento_nota(uuid,uuid)', 'execute')
+  and has_function_privilege('service_role', 'public.preparar_cancelamento_nota(uuid,uuid)', 'execute'), 'privilégios de preparar_cancelamento_nota');
+
+-- sem os dados do comprador não há nota
+set role service_role;
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N1'), 'homologacao', '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'sem_comprador', 'sem comprador não prepara a nota');
+select pg_temp.confere(public.preparar_nota(gen_random_uuid(), 'producao') ->> 'resultado' = 'pedido_desconhecido', 'pedido desconhecido');
+reset role;
+
+-- o operador informa os dados; cada campo é conferido
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar($q$select public.definir_comprador_pedido((select v from ids where k='N1'), '{"nome":"Fulano de Tal","documento":"529.982.247-26","email":"a@b.co","endereco":{"cep":"01310-100","logradouro":"Av Paulista","numero":"1000","bairro":"Bela Vista","cidade":"São Paulo","uf":"SP"}}'::jsonb)$q$, 'CPF inválido no comprador');
+select pg_temp.deve_falhar($q$select public.definir_comprador_pedido((select v from ids where k='N1'), '{"nome":"Fulano de Tal","documento":"529.982.247-25","email":"sem-arroba","endereco":{"cep":"01310-100","logradouro":"Av Paulista","numero":"1000","bairro":"Bela Vista","cidade":"São Paulo","uf":"SP"}}'::jsonb)$q$, 'e-mail inválido no comprador');
+select pg_temp.deve_falhar($q$select public.definir_comprador_pedido((select v from ids where k='N1'), '{"nome":"Fulano de Tal","documento":"529.982.247-25","email":"a@b.co","endereco":{"cep":"123","logradouro":"Av Paulista","numero":"1000","bairro":"Bela Vista","cidade":"São Paulo","uf":"SP"}}'::jsonb)$q$, 'CEP inválido no comprador');
+select pg_temp.deve_falhar($q$select public.definir_comprador_pedido((select v from ids where k='N1'), '{"nome":"Fulano de Tal","documento":"529.982.247-25","email":"a@b.co","endereco":{"cep":"01310-100","logradouro":"Av Paulista","numero":"1000","bairro":"Bela Vista","cidade":"São Paulo","uf":"XX"}}'::jsonb)$q$, 'UF inválida no comprador');
+select public.definir_comprador_pedido((select v from ids where k='N1'), '{"nome":" Fulano de Tal ","documento":"529.982.247-25","email":"Fulano@B.co","endereco":{"cep":"01310-100","logradouro":"Av Paulista","numero":"1000","complemento":"","bairro":"Bela Vista","cidade":"São Paulo","uf":"sp"}}'::jsonb);
+reset role;
+select pg_temp.confere((select comprador ->> 'documento' = '52998224725' and comprador ->> 'email' = 'fulano@b.co' and comprador -> 'endereco' ->> 'cep' = '01310100'
+  and comprador -> 'endereco' ->> 'uf' = 'SP' and comprador ->> 'nome' = 'Fulano de Tal' and (comprador -> 'endereco' -> 'complemento') = 'null'::jsonb
+  from public.pedidos where id = (select v from ids where k='N1')), 'dados do comprador gravados já limpos');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+reset role;
+select pg_temp.confere((select count(*) from public.auditoria_operador where acao = 'dados_nota' and empresa_id = (select v from ids where k='NF')) = 1
+  and not exists (select 1 from public.auditoria_operador where acao = 'dados_nota' and detalhes::text ~* '52998224725|fulano'), 'auditoria de dados_nota sem o conteúdo');
+reset role;
+
+-- emissão: prepara, registra, não duplica
+set role service_role;
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N1'), 'homologacao', '00000000-0000-0000-0000-0000000000fa') ->> 'id_externo' = 'fcapex-hml-' || (select v from ids where k='N1'), 'idExterno de teste leva hml-');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'autorizada', 'nfe-h', '1', 'COD', 'https://x/pdf', 'https://x/xml') ->> 'resultado' = 'registrada', 'nota de teste autorizada');
+-- a nota de teste pode ser substituída pela de produção
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N1'), 'producao', '00000000-0000-0000-0000-0000000000fa') ->> 'id_externo' = 'fcapex-' || (select v from ids where k='N1'), 'produção substitui a nota de teste');
+select pg_temp.confere((select status = 'pendente' and numero is null and link_pdf is null and tentativas = 1 and ambiente = 'producao' from public.notas_fiscais where pedido_id = (select v from ids where k='N1')), 'nota reiniciada em produção, sem restos do teste');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'erro', null, null, null, null, null, 'prefeitura fora do ar') ->> 'resultado' = 'registrada', 'erro ao falar com o eNotas');
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N1'), 'producao', '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'pronto', 'tentar de novo depois de erro');
+select pg_temp.confere((select tentativas = 2 and motivo is null from public.notas_fiscais where pedido_id = (select v from ids where k='N1')), 'a nova tentativa é contada e o motivo do erro some');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'emitindo', 'nfe-1') ->> 'resultado' = 'registrada', 'nota em processamento');
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N1'), 'producao', '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'ja_emitida', 'não emite de novo enquanto processa');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'autorizada', null, '77', 'ABC123', 'https://x/pdf77', 'https://x/xml77') ->> 'resultado' = 'registrada', 'nota autorizada pelo aviso do eNotas');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'emitindo') ->> 'resultado' = 'ignorado', 'aviso atrasado não faz a nota voltar atrás');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'autorizada', null, null, null, null, null) ->> 'resultado' = 'registrada'
+  and (select numero = '77' and link_pdf = 'https://x/pdf77' and nfe_id = 'nfe-1' from public.notas_fiscais where pedido_id = (select v from ids where k='N1')), 'aviso repetido não apaga o número nem os links');
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N1'), 'producao', '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'ja_emitida', 'nota autorizada nunca é refeita');
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N1'), 'homologacao', '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'ja_emitida', 'teste não substitui nota de produção');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar($q$select public.definir_comprador_pedido((select v from ids where k='N1'), '{"nome":"Outro Nome","documento":"529.982.247-25","email":"a@b.co","endereco":{"cep":"01310-100","logradouro":"Av Paulista","numero":"1000","bairro":"Bela Vista","cidade":"São Paulo","uf":"SP"}}'::jsonb)$q$, 'mudar o comprador depois da nota emitida');
+reset role;
+
+-- cancelamento
+set role service_role;
+select pg_temp.confere(public.preparar_cancelamento_nota(gen_random_uuid(), '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'sem_nota', 'cancelar sem nota');
+select pg_temp.confere(public.preparar_cancelamento_nota((select v from ids where k='N1'), '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'pronto', 'cancelamento preparado');
+select pg_temp.confere(public.preparar_cancelamento_nota((select v from ids where k='N1'), '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'ja_cancelando', 'não pede cancelar duas vezes');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'cancelamento_negado', null, null, null, null, null, 'fora do prazo') ->> 'resultado' = 'registrada', 'cancelamento negado');
+select pg_temp.confere(public.preparar_cancelamento_nota((select v from ids where k='N1'), '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'pronto', 'depois de negado, dá para tentar de novo');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'cancelada') ->> 'resultado' = 'registrada', 'nota cancelada');
+select pg_temp.confere(public.registrar_nota((select v from ids where k='N1'), 'autorizada') ->> 'resultado' = 'ignorado', 'nota cancelada não muda mais');
+select pg_temp.confere(public.preparar_cancelamento_nota((select v from ids where k='N1'), '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'ja_cancelada', 'cancelar nota já cancelada');
+reset role;
+select pg_temp.confere((select count(*) from public.auditoria_operador where acao = 'emitir_nota' and empresa_id = (select v from ids where k='NF')) = 3
+  and (select count(*) from public.auditoria_operador where acao = 'cancelar_nota' and empresa_id = (select v from ids where k='NF')) = 2, 'emissões e cancelamentos na auditoria, em nome do operador');
+
+-- a lista do operador traz o comprador e a nota; cliente comum não vê nada
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((select (x -> 'nota' ->> 'status') = 'cancelada' and (x -> 'nota' ->> 'numero') = '77' and (x -> 'comprador' ->> 'nome') = 'Fulano de Tal'
+  from jsonb_array_elements(public.listar_pedidos((select v from ids where k='NF'))) x limit 1), 'listar_pedidos traz comprador e nota');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000236');
+select pg_temp.deve_falhar($q$select public.listar_pedidos((select v from ids where k='NF'))$q$, 'cliente listar pedidos com nota');
+reset role;
+-- pedido não pago não ganha nota
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'N2', public.criar_pedido((select v from ids where k='NF'), 'individual', null, null, null, null, 149000, 1, 'Individual em aberto');
+select public.definir_comprador_pedido((select v from ids where k='N2'), '{"nome":"Empresa Ltda","documento":"11.222.333/0001-81","email":"fin@x.co","endereco":{"cep":"30130-160","logradouro":"Rua Sergipe","numero":"S/N","bairro":"Funcionários","cidade":"Belo Horizonte","uf":"MG"}}'::jsonb);
+reset role;
+set role service_role;
+select pg_temp.confere(public.preparar_nota((select v from ids where k='N2'), 'producao') ->> 'resultado' = 'pedido_nao_pago', 'pedido em aberto não tem nota');
+reset role;
+delete from public.notas_fiscais; delete from public.pagamentos; delete from public.pedidos;
+delete from public.empresas where id = (select v from ids where k='NF');
+delete from auth.users where id = '00000000-0000-0000-0000-000000000236';

@@ -5,7 +5,7 @@ describe('auditoria do operador', () => {
   it('rotula cada ação em português', () => {
     expect(rotuloDaAcao('congelar')).toBe('Congelou a empresa');
     expect(rotuloDaAcao('abrir_empresa')).toBe('Abriu a empresa do cliente');
-    expect(ACOES_AUDITORIA).toHaveLength(14);
+    expect(ACOES_AUDITORIA).toHaveLength(17);
   });
   it('pessoa física depende do valor guardado', () => {
     expect(rotuloDaAcao('pessoa_fisica', { pessoa_fisica: true })).toBe('Marcou como pessoa física');
@@ -34,6 +34,13 @@ describe('auditoria do operador', () => {
     expect(rotuloDaAcao('devolver_cobranca')).toBe('Devolveu um pagamento');
     expect(detalhesDaAcao({ acao: 'devolver_cobranca', detalhes: { plano: 'empresa', ciclo: 'anual', valor_centavos: 5350000, plano_encerrado: true } })).toEqual(['Plano Empresa anual · R$ 53.500,00 · plano encerrado na hora']);
     expect(detalhesDaAcao({ acao: 'devolver_cobranca', detalhes: { valor_centavos: 149000, plano_encerrado: false } })).toEqual(['R$ 1.490,00 · plano mantido']);
+    expect(rotuloDaAcao('dados_nota')).toBe('Informou os dados da nota fiscal');
+    expect(rotuloDaAcao('emitir_nota')).toBe('Pediu uma nota fiscal');
+    expect(rotuloDaAcao('cancelar_nota')).toBe('Cancelou uma nota fiscal');
+    expect(detalhesDaAcao({ acao: 'dados_nota', detalhes: { pedido: 'x' } })).toEqual([]);
+    expect(detalhesDaAcao({ acao: 'emitir_nota', detalhes: { valor_centavos: 149000, ambiente: 'producao' } })).toEqual(['R$ 1.490,00']);
+    expect(detalhesDaAcao({ acao: 'emitir_nota', detalhes: { valor_centavos: 149000, ambiente: 'homologacao' } })).toEqual(['R$ 1.490,00 · teste, sem valor fiscal']);
+    expect(detalhesDaAcao({ acao: 'cancelar_nota', detalhes: { valor_centavos: 149000, numero: '77' } })).toEqual(['Nota nº 77 · R$ 1.490,00']);
   });
   it('ações sem detalhe voltam vazias e valores nulos viram "sem"', () => {
     expect(detalhesDaAcao({ acao: 'abrir_empresa', detalhes: {} })).toEqual([]);

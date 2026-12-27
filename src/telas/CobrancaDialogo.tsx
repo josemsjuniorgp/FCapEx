@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Dialogo, dataHora, useAviso } from '../app/ui';
-import { cancelarPedido, criarPedido, devolverPedido, gerarLinkDoPedido, listarPedidos, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
+import { cancelarNotaDoPedido, cancelarPedido, criarPedido, definirCompradorDoPedido, devolverPedido, emitirNotaDoPedido, gerarLinkDoPedido, listarPedidos, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
+import { compradorDoPedido, compradorEmBranco, compradorParaEnvio, compradorVazio, erroDoComprador, linkAbreviel, podeCancelarNota, podeEmitirNota, situacaoDaNota, type CompradorForm } from '../dominio/notaFiscal';
+import { CompradorCampos } from './CompradorNota';
 import { erroDoContrato, hojeSP, isoParaData, MINIMO_USUARIOS_EMPRESA, somarMeses } from '../dominio/contrato';
 import type { Ciclo } from '../dominio/planos';
 import { descricaoDaCobranca, emReais, mesesDaCobranca, parcelasMaximas, PRECO_EMPRESA_PADRAO_MES, PRECO_EMPRESA_PREMIUM_MES, PRECO_INDIVIDUAL, reaisParaCentavos, valorDaCobranca, type PlanoCobranca } from '../dominio/precos';
@@ -43,6 +45,11 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   const [ocupado, setOcupado] = useState<string | null>(null);                // pedido com uma ação em andamento
   const [devolvendo, setDevolvendo] = useState<string | null>(null);        // pedido com a confirmação de devolução aberta
   const [encerrarPlano, setEncerrarPlano] = useState(true);
+  const [cancelarNotaJunto, setCancelarNotaJunto] = useState(true);       // na devolução: cancelar também a nota fiscal
+  const [comprador, setComprador] = useState<CompradorForm>(compradorVazio);   // dados da nota da nova cobrança (opcionais; podem vir depois)
+  const [editandoDados, setEditandoDados] = useState<string | null>(null);    // pedido cujos dados da nota estão sendo editados
+  const [dadosEdicao, setDadosEdicao] = useState<CompradorForm>(compradorVazio);
+  const [cancelandoNota, setCancelandoNota] = useState<string | null>(null);  // pedido com a confirmação de cancelar nota aberta
   const [agora] = useState(() => Date.now());
   const [erroAcao, setErroAcao] = useState<string | null>(null);              // motivo da última ação que falhou (fica na tela, não some)
 
@@ -59,7 +66,8 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   const renovacao = !!fimAtual && somar;
   const fimPrevisto = somarMeses(renovacao ? fimAtual : hojeSP(), mesesDaCobranca(item));
   const dataBr = (d: string) => d.split('-').reverse().join('/');
-  const podeEnviar = !enviando && !problema && valorCentavos !== null;
+  const erroComprador = compradorEmBranco(comprador) ? null : erroDoComprador(comprador);   // em branco = informa depois, no pedido pago
+  const podeEnviar = !enviando && !problema && valorCentavos !== null && !erroComprador;
 
   const carregar = useCallback(async () => {
     try { setPedidos(await listarPedidos(empresa.id)); setErroLista(null); }
@@ -76,6 +84,10 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
       id = await criarPedido(empresa.id, { plano, ciclo: item.ciclo, admin, padrao, premium, valorCentavos, parcelas, descricao: descricaoDaCobranca(item), renovacao });
     } catch (x) { setErro((x as Error).message); setEnviando(false); return; }
     setErroAcao(null);
+    if (!compradorEmBranco(comprador)) {
+      try { await definirCompradorDoPedido(id, compradorParaEnvio(comprador)); setComprador(compradorVazio()); }
+      catch (x) { setErroAcao(`Cobrança criada, mas os dados da nota fiscal não foram salvos: ${(x as Error).message} Use "Dados para a nota" na cobrança depois de paga.`); }
+    }
     try { await gerarLinkDoPedido(id); avisar('Cobrança criada. Copie o link e envie ao cliente.'); }
     catch (x) { setErroAcao(`Cobrança criada, mas o link de pagamento não saiu: ${(x as Error).message} Use "Gerar link" na lista para tentar de novo.`); }
     setValorTexto(null); setEnviando(false);
@@ -85,7 +97,7 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   async function agir(p: PedidoCobranca, fn: () => Promise<unknown>, ok: string) {
     setOcupado(p.id); setErroAcao(null);
     try { await fn(); avisar(ok); await carregar(); onFeito(); }
-    catch (x) { setErroAcao((x as Error).message); }
+    catch (x) { setErroAcao((x as Error).message); await carregar(); onFeito(); }   // a ação pode ter feito parte do trabalho
     finally { setOcupado(null); }
   }
   async function copiar(link: string, campo: HTMLInputElement | null) {
@@ -151,7 +163,12 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
               : <>Sugerido: {emReais(PRECO_INDIVIDUAL)} por projeto, 12 meses. Pode ajustar o valor.</>}
             {' '}O cliente paga por cartão, Pix ou boleto; ao aprovar, o plano é liberado sozinho. O link vale por 30 dias.
           </span>
+          <details>
+            <summary style={{ cursor: 'pointer' }}><b>Dados para a nota fiscal</b> <span className="note">(CPF ou CNPJ e endereço de quem paga; pode deixar para depois do pagamento)</span></summary>
+            <div style={{ marginTop: 8 }}><CompradorCampos valor={comprador} onMudar={setComprador} prefixo="nova cobrança" /></div>
+          </details>
           {problema && <div className="banner" role="alert">{problema}</div>}
+          {erroComprador && <div className="banner" role="alert">{erroComprador}</div>}
           {valorCentavos === null && <div className="banner" role="alert">Informe um valor válido (por exemplo 1.490,00).</div>}
           {erro && <div className="banner" role="alert">{erro}</div>}
           <div className="row">
@@ -208,15 +225,80 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
                       <input type="checkbox" checked={encerrarPlano} onChange={e => setEncerrarPlano(e.target.checked)} />
                       <span>Encerrar o plano da empresa agora <span className="note">(fica somente leitura; nada é apagado)</span></span>
                     </label>
+                    {podeCancelarNota(p.nota) && (
+                      <label className="row" style={{ gap: 8 }}>
+                        <input type="checkbox" checked={cancelarNotaJunto} onChange={e => setCancelarNotaJunto(e.target.checked)} />
+                        <span>Cancelar também a nota fiscal{p.nota?.numero ? ` nº ${p.nota.numero}` : ''} <span className="note">(avisa a prefeitura; o prazo para cancelar nota depende do município)</span></span>
+                      </label>
+                    )}
                     <div className="row" style={{ gap: 8 }}>
                       <button className="btn small danger" disabled={ocupado === p.id}
-                        onClick={() => agir(p, () => devolverPedido(p.id, encerrarPlano), 'Pagamento devolvido.').then(() => setDevolvendo(null))}>Confirmar devolução</button>
+                        onClick={() => agir(p, async () => {
+                          await devolverPedido(p.id, encerrarPlano);
+                          if (cancelarNotaJunto && podeCancelarNota(p.nota)) {
+                            try { await cancelarNotaDoPedido(p.id); }
+                            catch (x) { throw new Error(`Pagamento devolvido, mas a nota fiscal NÃO foi cancelada: ${(x as Error).message} Cancele pelo botão da nota.`); }
+                          }
+                        }, 'Pagamento devolvido.').then(() => setDevolvendo(null))}>Confirmar devolução</button>
                       <button className="btn small" onClick={() => setDevolvendo(null)}>Voltar</button>
                     </div>
                   </div>
                 ) : (
-                  <div className="row"><button className="btn small" onClick={() => { setDevolvendo(p.id); setEncerrarPlano(dentroDos7Dias(p, agora)); setErroAcao(null); }}>Devolver pagamento</button></div>
+                  <div className="row"><button className="btn small" onClick={() => { setDevolvendo(p.id); setEncerrarPlano(dentroDos7Dias(p, agora)); setCancelarNotaJunto(true); setErroAcao(null); }}>Devolver pagamento</button></div>
                 ))}
+                {'comprador' in p && (p.status === 'pago' || (p.status === 'estornado' && p.nota)) && (() => {   // sem a migração 52 o banco não traz esses campos: nada de nota na tela
+                  
+                  const nota = p.nota ?? null, temDados = !!p.comprador, sit = situacaoDaNota(nota, temDados);
+                  const pode = p.status === 'pago' && podeEmitirNota(nota);
+                  return (
+                    <div className="stack" style={{ gap: 6 }} role="group" aria-label="Nota fiscal">
+                      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        <span className={`pill ${sit.cls}`}>{sit.texto}</span>
+                        {linkAbreviel(nota?.link_pdf) && <a className="btn small" href={nota.link_pdf} target="_blank" rel="noopener noreferrer">Abrir PDF da nota</a>}
+                        {linkAbreviel(nota?.link_xml) && <a className="btn small" href={nota.link_xml} target="_blank" rel="noopener noreferrer">Baixar XML</a>}
+                      </div>
+                      {nota?.motivo && <span className="note">{nota.motivo}</span>}
+                      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        {pode && temDados && <button className="btn small primary" disabled={ocupado === p.id}
+                          onClick={() => agir(p, async () => {
+                            const r = await emitirNotaDoPedido(p.id);
+                            if (r.resultado === 'ja_emitida') throw new Error('Já existe uma nota fiscal deste pedido. Se ela é de teste, mude o ambiente do servidor para produção antes de emitir a de verdade.');
+                          }, 'Nota enviada. A prefeitura responde em instantes: clique em "Atualizar".')}>{nota ? 'Tentar de novo' : 'Emitir nota fiscal'}</button>}
+                        {pode && <button className="btn small" disabled={ocupado === p.id}
+                          onClick={() => { setEditandoDados(editandoDados === p.id ? null : p.id); setDadosEdicao(compradorDoPedido(p.comprador)); setErroAcao(null); }}>
+                          {temDados ? 'Dados para a nota' : 'Informar dados para a nota'}</button>}
+                        {nota && ['pendente', 'emitindo', 'cancelando'].includes(nota.status) && <button className="btn small" disabled={ocupado === p.id} onClick={() => agir(p, async () => undefined, 'Situação atualizada.')}>Atualizar</button>}
+                        {podeCancelarNota(nota) && cancelandoNota !== p.id && <button className="btn small danger" disabled={ocupado === p.id} onClick={() => { setCancelandoNota(p.id); setErroAcao(null); }}>Cancelar nota</button>}
+                      </div>
+                      {cancelandoNota === p.id && (
+                        <div className="card stack" style={{ padding: 10, gap: 8 }} role="group" aria-label="Confirmar cancelamento da nota">
+                          <b>Cancelar a nota fiscal{nota?.numero ? ` nº ${nota.numero}` : ''}?</b>
+                          <span className="note">O cancelamento é pedido à prefeitura e não pode ser desfeito; o prazo e as regras dependem do município. Isso não devolve o pagamento.</span>
+                          <div className="row" style={{ gap: 8 }}>
+                            <button className="btn small danger" disabled={ocupado === p.id}
+                              onClick={() => agir(p, () => cancelarNotaDoPedido(p.id), 'Cancelamento pedido. A prefeitura responde em instantes: clique em "Atualizar".').then(() => setCancelandoNota(null))}>Confirmar cancelamento</button>
+                            <button className="btn small" onClick={() => setCancelandoNota(null)}>Voltar</button>
+                          </div>
+                        </div>
+                      )}
+                      {editandoDados === p.id && (
+                        <form className="card stack" style={{ padding: 10, gap: 8 }} aria-label="Dados para a nota"
+                          onSubmit={ev => {
+                            ev.preventDefault();
+                            const problemaDados = erroDoComprador(dadosEdicao);
+                            if (problemaDados) { setErroAcao(problemaDados); return; }
+                            agir(p, () => definirCompradorDoPedido(p.id, compradorParaEnvio(dadosEdicao)), 'Dados da nota salvos.').then(() => setEditandoDados(null));
+                          }}>
+                          <CompradorCampos valor={dadosEdicao} onMudar={setDadosEdicao} prefixo="nota" />
+                          <div className="row" style={{ gap: 8 }}>
+                            <button className="btn small primary" disabled={ocupado === p.id}>Salvar dados</button>
+                            <button type="button" className="btn small" onClick={() => setEditandoDados(null)}>Voltar</button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })()}
                 {aberta && p.link_pagamento && (
                   <div className="row" style={{ gap: 8 }}>
                     <input className="in" readOnly aria-label="Link de pagamento" value={p.link_pagamento} onFocus={e => e.currentTarget.select()} style={{ flex: 1 }} id={`link-${p.id}`} />

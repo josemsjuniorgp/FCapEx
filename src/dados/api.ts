@@ -1,10 +1,11 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_DEVOLUCAO, MSG_SEM_EXCLUIDAS, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
+import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_DEVOLUCAO, MSG_SEM_EXCLUIDAS, MSG_SEM_NOTA, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
 import type { RegistroAuditoria } from '../dominio/auditoria';
+import type { compradorParaEnvio, NotaDoPedido } from '../dominio/notaFiscal';
 import type { FotoParametros } from '../dominio/revisoes';
 import { gastoPorArea, type DepCrono, type ItemCrono } from '../dominio/cronograma';
 import { normalizarDecisoes, normalizarOrcamento, type Decisao, type OrcamentoAnual } from '../dominio/carteira';
@@ -968,7 +969,10 @@ export interface PedidoCobranca {
   usuarios_admin: number | null; usuarios_padrao: number | null; usuarios_premium: number | null;
   valor_centavos: number; parcelas_max: number; renovacao: boolean; descricao: string; status: SituacaoPedido; link_pagamento: string | null;
   pago_em: string | null; aplicado_em: string | null; pendencia: string | null; expirado: boolean; pagamentos: PagamentoDoPedido[];
+  /** Dados de quem recebe a nota fiscal e a nota emitida (migração 52; ausentes em um banco sem ela). */
+  comprador?: CompradorGravado | null; nota?: NotaDoPedido | null;
 }
+export interface CompradorGravado { nome: string; documento: string; email: string; endereco: { cep: string; logradouro: string; numero: string; complemento: string | null; bairro: string; cidade: string; uf: string } }
 export interface NovaCobranca {
   plano: 'individual' | 'empresa'; ciclo: Ciclo | null; admin: number; padrao: number; premium: number;
   valorCentavos: number; parcelas: number; descricao: string;
@@ -1039,4 +1043,20 @@ export async function devolverPedido(pedidoId: string, encerrarPlano: boolean): 
   try { return await funcaoDeCobranca('cobranca-estorno', { pedido_id: pedidoId, encerrar_plano: encerrarPlano }); }
   catch (e) { throw e instanceof Error && e.message === MSG_SEM_COBRANCA ? new Error(MSG_SEM_DEVOLUCAO) : e; }
 }
+
+// ---- nota fiscal (migração 52 + funções "nota-fiscal" e "nota-webhook"; só o operador)
+/** Grava os dados de quem recebe a nota fiscal da cobrança (o banco confere CPF/CNPJ, e-mail e endereço). */
+export async function definirCompradorDoPedido(pedidoId: string, c: ReturnType<typeof compradorParaEnvio>): Promise<void> {
+  const r = await supabase.rpc('definir_comprador_pedido', { p_pedido: pedidoId, p_comprador: c });
+  if (r.error && funcaoAusente(r.error.message, 'definir_comprador_pedido')) throw new Error(MSG_SEM_NOTA);
+  ok(r);
+}
+async function funcaoDeNota(corpo: Record<string, unknown>): Promise<{ resultado: string; status?: string | null }> {
+  try { return await funcaoDeCobranca('nota-fiscal', corpo); }
+  catch (e) { throw e instanceof Error && e.message === MSG_SEM_COBRANCA ? new Error(MSG_SEM_NOTA) : e; }
+}
+/** Pede ao eNotas a nota fiscal de uma cobrança paga (ou tenta de novo). A resposta da prefeitura chega depois, sozinha. */
+export const emitirNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id: pedidoId, acao: 'emitir' });
+/** Pede o cancelamento de uma nota já autorizada. */
+export const cancelarNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id: pedidoId, acao: 'cancelar' });
 

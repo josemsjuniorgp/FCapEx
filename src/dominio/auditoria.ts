@@ -6,7 +6,7 @@
 export type AcaoAuditoria =
   | 'criar_empresa' | 'contrato' | 'pessoa_fisica' | 'congelar' | 'descongelar' | 'excluir_empresa'
   | 'restaurar_empresa' | 'apagar_empresa' | 'resolver_chamado' | 'reabrir_chamado' | 'abrir_empresa'
-  | 'gerar_cobranca' | 'cancelar_cobranca' | 'devolver_cobranca';
+  | 'gerar_cobranca' | 'cancelar_cobranca' | 'devolver_cobranca' | 'dados_nota' | 'emitir_nota' | 'cancelar_nota';
 
 export interface RegistroAuditoria {
   id: number; criado_em: string; operador_email: string | null; acao: AcaoAuditoria;
@@ -30,6 +30,9 @@ export const ACOES_AUDITORIA: [AcaoAuditoria, string][] = [
   ['gerar_cobranca', 'Gerou uma cobrança'],
   ['cancelar_cobranca', 'Cancelou uma cobrança'],
   ['devolver_cobranca', 'Devolveu um pagamento'],
+  ['dados_nota', 'Informou os dados da nota fiscal'],
+  ['emitir_nota', 'Pediu uma nota fiscal'],
+  ['cancelar_nota', 'Cancelou uma nota fiscal'],
 ];
 
 const NOME_PLANO: Record<string, string> = { gratis: 'Grátis', individual: 'Individual', empresa: 'Empresa', ilimitado: 'Sem limites' };
@@ -74,6 +77,15 @@ export function detalhesDaAcao(r: Pick<RegistroAuditoria, 'acao' | 'detalhes'>):
       if (Number.isFinite(centavos) && centavos > 0) partes.push((centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' '));
       if (Number(d.parcelas) > 1) partes.push(`até ${String(d.parcelas)}x no cartão`);
       if (r.acao === 'devolver_cobranca') partes.push(d.plano_encerrado ? 'plano encerrado na hora' : 'plano mantido');
+      return partes.length ? [partes.join(' · ')] : [];
+    }
+    case 'emitir_nota':
+    case 'cancelar_nota': {
+      const centavos = Number(d.valor_centavos);
+      const partes: string[] = [];
+      if (r.acao === 'cancelar_nota' && d.numero) partes.push(`Nota nº ${String(d.numero)}`);
+      if (Number.isFinite(centavos) && centavos > 0) partes.push((centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' '));
+      if (d.ambiente === 'homologacao') partes.push('teste, sem valor fiscal');
       return partes.length ? [partes.join(' · ')] : [];
     }
     case 'contrato': {

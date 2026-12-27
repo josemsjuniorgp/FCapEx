@@ -1,4 +1,4 @@
-# Cobrança pelo Mercado Pago (fases D1, D2 e D4)
+# Cobrança pelo Mercado Pago e nota fiscal pelo eNotas (fases D1, D2, D4 e D5)
 
 Como o dinheiro vira plano no FCapEx, o que precisa estar configurado e o que fazer quando algo foge do normal.
 
@@ -45,7 +45,7 @@ Gerar e cancelar cobranças ficam no registro de auditoria do operador. Os pagam
 
 ## Testes
 
-- Banco: bloco 52 de `supabase/tests/rls.test.sql`.
+- Banco: blocos 52 (cobrança), 54 (devolução) e 55 (nota fiscal) de `supabase/tests/rls.test.sql`.
 - Regras puras (assinatura, leitura do pagamento, link): `src/dominio/cobranca.test.ts` e `precos.test.ts`.
 - Ponta a ponta: `bash e2e/rodar.sh cobranca`, com um Mercado Pago de mentira (`e2e/mercadopago-falso.cjs`). Os segredos de teste são falsos e ficam em `[edge_runtime.secrets]` do `supabase/config.toml`, só para o ambiente local.
 
@@ -75,6 +75,50 @@ Para atender os **7 dias de desistência** dos Termos sem entrar no painel do Me
 - **Ordem para publicar:** código (tolerante: sem a migração 51 o botão mostra "A devolução pelo painel ainda não está ativa…") → aplicar a migração 51 → publicar a função `cobranca-estorno` (com "Verify JWT" LIGADO).
 - **Testes:** bloco 54 do `rls.test.sql`, Vitest `cobranca` (decisão de devolver), roteiro e2e `devolucao`.
 
+## Nota fiscal de serviço pelo eNotas (fase D5)
+
+Depois de cada pagamento aprovado o sistema pede a **NFS-e** ao **eNotas** (hoje chamado Nota Gateway). Documentação do fornecedor: `docs.notagateway.com.br`.
+
+- **Dados de quem recebe a nota:** na **Nova cobrança**, o bloco **Dados para a nota fiscal** (nome ou razão social, CPF ou CNPJ, e-mail e endereço). O CPF/CNPJ é conferido (inclusive o **CNPJ alfanumérico**, em vigor desde julho de 2026). Pode deixar em branco e informar depois, na cobrança paga, em **Informar dados para a nota**. Os dados ficam só na cobrança (`pedidos.comprador`); a auditoria registra que foram informados, **nunca o conteúdo**. Depois que a nota é emitida em produção, os dados não mudam.
+- **Emissão automática:** o aviso do Mercado Pago salva o pagamento e o plano **primeiro** e só então pede a nota (função `nota-fiscal`). Se faltar configuração, faltar o dado do comprador ou o eNotas falhar, **o pagamento segue valendo**: a cobrança mostra o motivo e o botão **Emitir nota fiscal** / **Tentar de novo**.
+- **Resposta da prefeitura:** chega depois, pelo aviso do eNotas (função `nota-webhook`): **Autorizada** (número, PDF e XML aparecem na cobrança), **Negada** (o motivo aparece) , **Cancelada** ou **Cancelamento negado**. O botão **Atualizar** relê a cobrança. Não emite duas vezes: o identificador `fcapex-<cobrança>` é único no eNotas.
+- **Cancelar a nota:** botão **Cancelar nota** (com confirmação) na cobrança com nota autorizada. Ao **devolver um pagamento**, a caixa **Cancelar também a nota fiscal** vem marcada. O prazo e as regras de cancelamento dependem do município.
+- **Teste sem valor fiscal:** com `ENOTAS_AMBIENTE` diferente de `producao` (o padrão) a nota vai como **Homologacao** e aparece "(teste, sem valor fiscal)". Se a prefeitura não tiver ambiente de teste, o eNotas recomenda emitir 2 ou 3 notas de R$ 1,00 em produção e cancelá-las. A nota de teste pode ser substituída pela de produção; a de produção nunca é refeita.
+- **Auditoria:** **Pediu uma nota fiscal** (só quando o operador clica), **Cancelou uma nota fiscal** e **Informou os dados da nota fiscal**.
+
+### Segredos da nota (Supabase > Edge Functions > Secrets)
+
+| Segredo | O que é |
+|---|---|
+| `ENOTAS_API_KEY` | Chave da API (painel do eNotas > menu **API Key**). |
+| `ENOTAS_EMPRESA_ID` | Identificador da NTEC no eNotas (painel > **Empresas** > ícone da chave). A empresa precisa estar cadastrada lá, com certificado digital ou com o login da prefeitura. |
+| `ENOTAS_WEBHOOK_TOKEN` | Frase secreta que você inventa; é a mesma cadastrada no webhook do painel do eNotas (vai no cabeçalho `x-token`). |
+| `ENOTAS_ISS_ALIQUOTA` | Alíquota de ISS em % (ex.: `2`). **Defina com o contador.** |
+| `ENOTAS_ITEM_LC116` e/ou `ENOTAS_CODIGO_SERVICO` | Item da lista de serviços (LC 116) e/ou código de serviço do município. **Defina com o contador.** Pelo menos um. |
+| `ENOTAS_AMBIENTE` | `producao` para valer; sem isso (ou `homologacao`) é teste. |
+| `ENOTAS_CNAE` | Opcional: CNAE do serviço. |
+| `ENOTAS_DESCRICAO_PREFIXO` | Opcional: início do texto do serviço na nota. Padrão: "Licenciamento de uso do software FCapEx". |
+| `ENOTAS_SERVICO_EXTRA` | Opcional: JSON com campos a mais do serviço (ex.: os da reforma tributária, IBS/CBS, e o código NBS), sem mexer no código. |
+| `ENOTAS_API_BASE` | Opcional. Só para testes; o padrão é `https://api.notagateway.com.br`. |
+
+Sem os quatro primeiros (chave, empresa, alíquota e item/código), a função responde "Nota fiscal ainda não configurada" e nada é emitido.
+
+### Como colocar no ar
+
+1. **Código:** é tolerante. Sem a migração 52 o bloco da nota nem aparece; sem as funções, os botões dizem "A nota fiscal ainda não está ativa…".
+2. **Banco:** aplicar a migração 52 (`20261222000052_nota_fiscal.sql`).
+3. **Funções:** publicar `nota-fiscal` (com **Verify JWT LIGADO**), `nota-webhook` (**Verify JWT DESLIGADO**: a proteção é o `x-token`) e a nova versão de `cobranca-webhook`.
+4. **Segredos:** cadastrar os `ENOTAS_*` acima (começando em teste).
+5. **eNotas > Webhooks > Novo webhook:** URL `https://fpqhmdszcejrspezvvtb.supabase.co/functions/v1/nota-webhook`, Content-Type **JSON**, Token = o `ENOTAS_WEBHOOK_TOKEN`.
+6. **Teste:** gere uma cobrança pequena com dados de comprador, pague, confira "aguardando a prefeitura" e depois a nota **Autorizada** com PDF. Só então troque `ENOTAS_AMBIENTE` para `producao`.
+
+### Limites conhecidos
+
+- Os dados do comprador são digitados pelo operador; o autoatendimento (cliente contratando sozinho) ainda não os pede.
+- A nota do cliente não aparece na página dele; o eNotas já envia o PDF por e-mail ao comprador (`enviarPorEmail`).
+- A nota é um registro fiscal: não é apagada junto com a empresa (como as cobranças).
+- Testes: bloco 55 do `rls.test.sql`, Vitest `notaFiscal.test.ts` (corpo da nota, configuração, avisos, CPF/CNPJ) e roteiro e2e `notafiscal`, com um eNotas de mentira (`e2e/enotas-falso.cjs`).
+
 ## Ir para produção (cobrar de verdade)
 
 Hoje os segredos do Mercado Pago são os de TESTE. Para cobrar de verdade:
@@ -85,4 +129,4 @@ Hoje os segredos do Mercado Pago são os de TESTE. Para cobrar de verdade:
 4. **Cobrança real pequena:** no painel, gere uma cobrança de R$ 5,00 a R$ 10,00 numa empresa de teste (o operador pode ajustar o valor), pague com cartão ou Pix e confira: cobrança "Paga", contrato aplicado, um único pagamento. Depois devolva o valor pelo botão **Devolver pagamento** do painel (fase D4) ou pelo painel do Mercado Pago (o aviso de devolução chega ao FCapEx e deixa uma pendência para o operador).
 5. **Só então** decida ligar o autoatendimento (`update public.plataforma_config set valor = 'ligado' where chave = 'autoatendimento_cobranca';`).
 
-Pendências antes de vender em escala: emissão de nota fiscal (NFS-e; emissor ainda não escolhido: até lá, emitir manualmente a cada pagamento), assinatura mensal automática (D3; hoje cada pagamento cobre um período e o cliente renova quando quiser).
+Pendências antes de vender em escala: colocar a nota fiscal no ar (seção acima; depende dos dados do contador), assinatura mensal automática (D3; hoje cada pagamento cobre um período e o cliente renova quando quiser).
