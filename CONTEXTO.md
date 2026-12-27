@@ -394,3 +394,5 @@ Todas as telas e leituras são **tolerantes a banco sem essas migrações** (a o
    por inatividade, LGPD/latência). No grátis não cabe um segundo projeto.
 2. Ajustar alíquotas de II, IPI e ICMS (hoje 0%) conforme o uso.
 3. Importação de `.xls` antigo (hoje só `.xlsx`).
+4. **Termos de Uso: cláusula de renovação automática** da assinatura mensal no cartão (cobrança recorrente, como cancelar, aviso de reajuste). Decidir o texto com o jurídico antes da primeira venda por assinatura (ver `docs/operacao/cobranca.md`, seção D3). Aproveitar para atualizar Termos e FAQ com os preços novos do plano Empresa.
+5. **Nota fiscal (eNotas): configurar o emissor.** Cadastrar a empresa NTEC no eNotas, salvar os segredos `ENOTAS_API_KEY`, `ENOTAS_EMPRESA_ID`, `ENOTAS_WEBHOOK_TOKEN`, `ENOTAS_ISS_ALIQUOTA` e `ENOTAS_ITEM_LC116` (ou `ENOTAS_CODIGO_SERVICO`) no Supabase e criar o webhook do eNotas (URL e passo a passo em `docs/operacao/cobranca.md`, seção D5). Depois o assistente acompanha o primeiro teste (começar em homologação).
