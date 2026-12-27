@@ -1,4 +1,4 @@
-# Cobrança pelo Mercado Pago e nota fiscal pelo eNotas (fases D1, D2, D4 e D5)
+# Cobrança pelo Mercado Pago e nota fiscal pelo eNotas (fases D1, D2, D3, D4 e D5)
 
 Como o dinheiro vira plano no FCapEx, o que precisa estar configurado e o que fazer quando algo foge do normal.
 
@@ -45,7 +45,7 @@ Gerar e cancelar cobranças ficam no registro de auditoria do operador. Os pagam
 
 ## Testes
 
-- Banco: blocos 52 (cobrança), 54 (devolução) e 55 (nota fiscal) de `supabase/tests/rls.test.sql`.
+- Banco: blocos 52 (cobrança), 54 (devolução), 55 (nota fiscal) e 56 (assinatura mensal) de `supabase/tests/rls.test.sql`.
 - Regras puras (assinatura, leitura do pagamento, link): `src/dominio/cobranca.test.ts` e `precos.test.ts`.
 - Ponta a ponta: `bash e2e/rodar.sh cobranca`, com um Mercado Pago de mentira (`e2e/mercadopago-falso.cjs`). Os segredos de teste são falsos e ficam em `[edge_runtime.secrets]` do `supabase/config.toml`, só para o ambiente local.
 
@@ -119,6 +119,37 @@ Sem os quatro primeiros (chave, empresa, alíquota e item/código), a função r
 - A nota é um registro fiscal: não é apagada junto com a empresa (como as cobranças).
 - Testes: bloco 55 do `rls.test.sql`, Vitest `notaFiscal.test.ts` (corpo da nota, configuração, avisos, CPF/CNPJ) e roteiro e2e `notafiscal`, com um eNotas de mentira (`e2e/enotas-falso.cjs`).
 
+## Assinatura mensal no cartão (fase D3)
+
+O plano **Empresa mensal** pode ser cobrado todo mês, sozinho, no cartão do cliente, pelas "Assinaturas" do Mercado Pago. No diálogo **Cobrança** da empresa, o bloco **Assinatura mensal no cartão** cuida de tudo. Só o operador usa; o cliente não vê nada de novo na página Plano.
+
+### Como funciona
+
+1. **Criar:** informe as vagas (padrão + premium, mínimo 10), o valor por mês (o sugerido segue a tabela de preços; dá para ajustar) e o **e-mail da conta do Mercado Pago de quem vai pagar**. Esse e-mail precisa ser o da conta do cliente no Mercado Pago: com outro e-mail o Mercado Pago recusa o pagamento. Os dados da nota (CPF/CNPJ e endereço) são opcionais aqui e podem ser trocados depois.
+2. **Link:** o painel pede à função `assinatura` o link do Mercado Pago. Envie ao cliente. Ele abre, entra na conta do Mercado Pago e confirma o cartão; o aviso `subscription_preapproval` muda a assinatura para **ativa**. O pedido pendente que ninguém confirma é cancelado pelo Mercado Pago depois de 3 meses.
+3. **Cada mês:** o Mercado Pago cobra e avisa (`subscription_authorized_payment`). A função `cobranca-webhook` consulta a cobrança e o pagamento na API, e o banco cria um **pedido normal** da mensalidade (aparece em "Cobranças desta empresa"): o plano soma 1 mês, a nota fiscal sai sozinha (se os dados do comprador estiverem na assinatura) e a devolução funciona como em qualquer pagamento.
+4. **Primeira cobrança:** se a empresa já tem plano Empresa em vigor, a primeira mensalidade é cobrada no **fim do plano** (nada é cobrado em dobro). Sem plano em vigor, é cobrada ao confirmar o cartão.
+5. **Cobrança recusada:** não cria pedido nem estende o plano; o painel mostra "Atenção: …" com a data. O Mercado Pago tenta de novo sozinho e pode pausar a assinatura (aparece "Assinatura pausada"); o cliente atualiza o cartão no Mercado Pago. Se nada der certo, o plano termina pelo fluxo normal de fim de plano (não existe estado novo).
+6. **Cancelar:** botão **Cancelar assinatura** (com confirmação). O Mercado Pago deixa de cobrar e o plano já pago continua até o fim do período, sem devolução por aqui. Cancelada é definitivo: para voltar é preciso criar outra assinatura. Só existe uma assinatura em andamento por empresa.
+7. **Valor diferente:** o valor combinado é decidido no banco. Se o Mercado Pago cobrar outro valor, nada é aplicado: aparece uma pendência ("Já resolvi" depois de conferir).
+
+### Como colocar no ar
+
+1. **Código:** é tolerante. Num banco sem a migração 53 o bloco da assinatura nem aparece.
+2. **Banco:** aplicar a migração 53 (`20261222000053_assinatura_mensal.sql`).
+3. **Funções:** publicar `assinatura` (**Verify JWT LIGADO**) e a nova versão de `cobranca-webhook` (**Verify JWT DESLIGADO**, como hoje).
+4. **Mercado Pago > Suas integrações > a aplicação do FCapEx > Webhooks:** além de **Pagamentos**, ative o evento **Planos e assinaturas** (a mesma URL do `cobranca-webhook`). A assinatura é criada com as credenciais da aplicação; os avisos chegam a ela.
+5. **A conta vendedora** precisa ter a identidade verificada.
+6. **Teste de verdade:** as Assinaturas **não têm credenciais de teste**. Use as credenciais de produção, crie uma assinatura pequena (por exemplo R$ 5,00) para uma empresa de teste, com uma conta de comprador de teste, confirme o cartão, veja o primeiro aviso, cancele em seguida e confirme que o Mercado Pago deixou a assinatura "cancelada".
+
+### Limites conhecidos
+
+- Só Empresa mensal, e só pelo operador (o autoatendimento não cria assinatura).
+- Os **Termos de Uso** ainda não têm a cláusula de renovação automática (cobrança recorrente, como cancelar, aviso de reajuste): decidir o texto antes da primeira venda por assinatura.
+- Reajuste de preço: crie outra assinatura (a antiga fica cancelada); o painel não altera o valor de uma assinatura ativa.
+- Dados novos guardados: e-mail da conta do Mercado Pago do pagador (e os dados da nota); ver `docs/juridico/pacote-advogado/03-mapa-de-dados.md`.
+- Testes: bloco 56 do `rls.test.sql`, Vitest `assinatura.test.ts` e roteiro e2e `assinatura`, com o Mercado Pago de mentira (`e2e/mercadopago-falso.cjs`).
+
 ## Ir para produção (cobrar de verdade)
 
 Hoje os segredos do Mercado Pago são os de TESTE. Para cobrar de verdade:
@@ -129,4 +160,4 @@ Hoje os segredos do Mercado Pago são os de TESTE. Para cobrar de verdade:
 4. **Cobrança real pequena:** no painel, gere uma cobrança de R$ 5,00 a R$ 10,00 numa empresa de teste (o operador pode ajustar o valor), pague com cartão ou Pix e confira: cobrança "Paga", contrato aplicado, um único pagamento. Depois devolva o valor pelo botão **Devolver pagamento** do painel (fase D4) ou pelo painel do Mercado Pago (o aviso de devolução chega ao FCapEx e deixa uma pendência para o operador).
 5. **Só então** decida ligar o autoatendimento (`update public.plataforma_config set valor = 'ligado' where chave = 'autoatendimento_cobranca';`).
 
-Pendências antes de vender em escala: colocar a nota fiscal no ar (seção acima; depende dos dados do contador), assinatura mensal automática (D3; hoje cada pagamento cobre um período e o cliente renova quando quiser).
+Pendências antes de vender em escala: colocar a nota fiscal no ar (seção acima; depende dos dados do contador) e, se for usar a assinatura mensal automática (D3), a cláusula de renovação automática nos Termos.

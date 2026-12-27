@@ -3,6 +3,7 @@ import { Dialogo, dataHora, useAviso } from '../app/ui';
 import { cancelarNotaDoPedido, cancelarPedido, criarPedido, definirCompradorDoPedido, devolverPedido, emitirNotaDoPedido, gerarLinkDoPedido, listarPedidos, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
 import { compradorDoPedido, compradorEmBranco, compradorParaEnvio, compradorVazio, erroDoComprador, linkAbreviel, podeCancelarNota, podeEmitirNota, situacaoDaNota, type CompradorForm } from '../dominio/notaFiscal';
 import { CompradorCampos } from './CompradorNota';
+import { AssinaturaMensal } from './AssinaturaMensal';
 import { erroDoContrato, hojeSP, isoParaData, MINIMO_USUARIOS_EMPRESA, somarMeses } from '../dominio/contrato';
 import type { Ciclo } from '../dominio/planos';
 import { descricaoDaCobranca, emReais, mesesDaCobranca, parcelasMaximas, PRECO_EMPRESA_PADRAO_MES, PRECO_EMPRESA_PREMIUM_MES, PRECO_INDIVIDUAL, reaisParaCentavos, valorDaCobranca, type PlanoCobranca } from '../dominio/precos';
@@ -176,6 +177,8 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
             <button className="btn primary" disabled={!podeEnviar}>{enviando ? 'Gerando…' : `Gerar link de ${valorCentavos ? emReais(valorCentavos) : 'pagamento'}`}</button>
           </div>
         </form>
+
+        <AssinaturaMensal empresa={empresa} onFeito={() => { carregar(); onFeito(); }} />
 
         <div className="stack" style={{ gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 15 }}>Cobranças desta empresa</h3>

@@ -1,10 +1,11 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_DEVOLUCAO, MSG_SEM_EXCLUIDAS, MSG_SEM_NOTA, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
+import { funcaoAusente, MSG_SEM_ASSINATURA, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_DEVOLUCAO, MSG_SEM_EXCLUIDAS, MSG_SEM_NOTA, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
 import type { RegistroAuditoria } from '../dominio/auditoria';
+import type { AssinaturaDoPainel } from '../dominio/assinatura';
 import type { compradorParaEnvio, NotaDoPedido } from '../dominio/notaFiscal';
 import type { FotoParametros } from '../dominio/revisoes';
 import { gastoPorArea, type DepCrono, type ItemCrono } from '../dominio/cronograma';
@@ -1060,3 +1061,42 @@ export const emitirNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id
 /** Pede o cancelamento de uma nota já autorizada. */
 export const cancelarNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id: pedidoId, acao: 'cancelar' });
 
+
+// ---- assinatura mensal no cartão (migração 53 + função "assinatura"; só o operador)
+/** As assinaturas da empresa. Nulo = o banco ainda não tem a migração 53 (o painel esconde o bloco). */
+export async function listarAssinaturas(empresaId: string): Promise<AssinaturaDoPainel[] | null> {
+  const r = await supabase.rpc('listar_assinaturas', { p_empresa: empresaId });
+  if (r.error && funcaoAusente(r.error.message, 'listar_assinaturas')) return null;
+  return ok(r) as AssinaturaDoPainel[];
+}
+export interface NovaAssinatura { padrao: number; premium: number; valorCentavos: number; pagadorEmail: string; comprador: ReturnType<typeof compradorParaEnvio> | null }
+/** Cria a assinatura (ainda sem link) e devolve o id. O valor padrão do banco é o preço mensal; o operador pode ajustar. */
+export async function criarAssinatura(empresaId: string, a: NovaAssinatura): Promise<string> {
+  const r = await supabase.rpc('criar_assinatura', {
+    emp: empresaId, p_padrao: a.padrao, p_premium: a.premium, p_valor_centavos: a.valorCentavos, p_pagador_email: a.pagadorEmail, p_comprador: a.comprador,
+  });
+  if (r.error && funcaoAusente(r.error.message, 'criar_assinatura')) throw new Error(MSG_SEM_ASSINATURA);
+  return ok(r) as string;
+}
+export async function definirCompradorDaAssinatura(id: string, c: ReturnType<typeof compradorParaEnvio>): Promise<void> {
+  const r = await supabase.rpc('definir_comprador_assinatura', { p_assinatura: id, p_comprador: c });
+  if (r.error && funcaoAusente(r.error.message, 'definir_comprador_assinatura')) throw new Error(MSG_SEM_ASSINATURA);
+  ok(r);
+}
+export async function resolverPendenciaDaAssinatura(id: string): Promise<void> {
+  const r = await supabase.rpc('resolver_pendencia_assinatura', { p_assinatura: id });
+  if (r.error && funcaoAusente(r.error.message, 'resolver_pendencia_assinatura')) throw new Error(MSG_SEM_ASSINATURA);
+  ok(r);
+}
+async function funcaoDeAssinatura(corpo: Record<string, unknown>): Promise<{ link?: string; resultado?: string }> {
+  try { return await funcaoDeCobranca('assinatura', corpo); }
+  catch (e) { throw e instanceof Error && e.message === MSG_SEM_COBRANCA ? new Error(MSG_SEM_ASSINATURA) : e; }
+}
+/** Pede ao Mercado Pago o link em que o cliente confirma o cartão (repetir devolve o mesmo link). */
+export async function gerarLinkDaAssinatura(id: string): Promise<string> {
+  const r = await funcaoDeAssinatura({ assinatura_id: id, acao: 'link' });
+  if (!r.link) throw new Error('O Mercado Pago não devolveu o link da assinatura.');
+  return r.link;
+}
+/** Cancela a assinatura no Mercado Pago: não há novas cobranças (o plano já pago vale até o fim do período). */
+export const cancelarAssinatura = async (id: string) => { await funcaoDeAssinatura({ assinatura_id: id, acao: 'cancelar' }); };

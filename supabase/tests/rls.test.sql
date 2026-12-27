@@ -2316,3 +2316,178 @@ reset role;
 delete from public.notas_fiscais; delete from public.pagamentos; delete from public.pedidos;
 delete from public.empresas where id = (select v from ids where k='NF');
 delete from auth.users where id = '00000000-0000-0000-0000-000000000236';
+
+-- ---------------------------------------------------------------------------
+-- 56) Assinatura mensal no cartão pelo Mercado Pago (migração 20261222000053)
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000237', 'assina-cliente@x.com');
+select pg_temp.como('00000000-0000-0000-0000-000000000237');
+insert into ids values ('AS', public.criar_empresa('Empresa Assinatura'));
+reset role;
+
+-- fechada a quem usa o app; funções internas só com a chave de serviço
+select pg_temp.confere(not has_table_privilege('authenticated', 'public.assinaturas', 'select') and not has_table_privilege('anon', 'public.assinaturas', 'select'), 'assinaturas fechada a quem usa o app');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.registrar_assinatura_mp(uuid,text,text,bigint,timestamptz,uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.registrar_assinatura_mp(uuid,text,text,bigint,timestamptz,uuid)', 'execute')
+  and has_function_privilege('service_role', 'public.registrar_assinatura_mp(uuid,text,text,bigint,timestamptz,uuid)', 'execute'), 'privilégios de registrar_assinatura_mp');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.registrar_cobranca_assinatura(uuid,text,text,text,bigint,text,integer)', 'execute')
+  and has_function_privilege('service_role', 'public.registrar_cobranca_assinatura(uuid,text,text,text,bigint,text,integer)', 'execute'), 'privilégios de registrar_cobranca_assinatura');
+select pg_temp.confere(not has_function_privilege('authenticated', 'public.preparar_assinatura_link(uuid)', 'execute') and has_function_privilege('service_role', 'public.preparar_assinatura_link(uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.preparar_cancelamento_assinatura(uuid)', 'execute') and not has_function_privilege('authenticated', 'public.registrar_assinatura_link(uuid,text,text,timestamptz)', 'execute')
+  and not has_function_privilege('authenticated', 'public.assinatura_do_mp(text)', 'execute') and not has_function_privilege('authenticated', 'public.normalizar_comprador(jsonb)', 'execute'), 'demais funções internas fechadas');
+
+-- cliente comum não cria nem lista
+select pg_temp.como('00000000-0000-0000-0000-000000000237');
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 6, 4, null, 'a@b.co')$q$, (select v from ids where k='AS')), 'cliente criar assinatura');
+select pg_temp.deve_falhar(format($q$select public.listar_assinaturas(%L)$q$, (select v from ids where k='AS')), 'cliente listar assinaturas');
+select pg_temp.deve_falhar($q$select * from public.assinaturas$q$, 'cliente ler assinaturas');
+reset role;
+
+-- o operador cria; cada regra é conferida
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 5, 4, null, 'a@b.co')$q$, (select v from ids where k='AS')), 'menos de 10 usuários');
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 6, 4, null, 'sem-arroba')$q$, (select v from ids where k='AS')), 'e-mail do pagador inválido');
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 6, 4, 0, 'a@b.co')$q$, (select v from ids where k='AS')), 'valor zero');
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 6, 4, null, 'a@b.co', '{"nome":"X"}'::jsonb)$q$, (select v from ids where k='AS')), 'comprador incompleto');
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 6, 4, null, 'a@b.co')$q$, gen_random_uuid()), 'empresa inexistente');
+insert into ids select 'S1', public.criar_assinatura((select v from ids where k='AS'), 6, 4, null, ' Pagador@Cartao.co ',
+  '{"nome":"Empresa Pagadora Ltda","documento":"11.222.333/0001-81","email":"fin@pagadora.co","endereco":{"cep":"30130-160","logradouro":"Rua Sergipe","numero":"100","bairro":"Funcionários","cidade":"Belo Horizonte","uf":"MG"}}'::jsonb);
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 6, 4, null, 'a@b.co')$q$, (select v from ids where k='AS')), 'duas assinaturas em andamento');
+reset role;
+select pg_temp.confere((select valor_centavos = 6 * 35000 + 4 * 65000 and pagador_email = 'pagador@cartao.co' and status = 'aguardando' and usuarios_admin = 1
+  and comprador ->> 'documento' = '11222333000181' and descricao like '%mensal%' from public.assinaturas where id = (select v from ids where k='S1')), 'assinatura criada com o preço do banco e dados limpos');
+select pg_temp.confere((select count(*) from public.auditoria_operador where acao = 'gerar_assinatura' and empresa_id = (select v from ids where k='AS')) = 1
+  and not exists (select 1 from public.auditoria_operador where acao = 'gerar_assinatura' and detalhes::text ~* 'pagador|cartao|11222333|empresa pagadora'), 'auditoria de gerar_assinatura sem e-mail nem dados do comprador');
+
+-- link: prepara, grava; repetir não cria outro
+set role service_role;
+select pg_temp.confere(public.preparar_assinatura_link(gen_random_uuid()) ->> 'resultado' = 'assinatura_desconhecida', 'link de assinatura desconhecida');
+select pg_temp.confere((select r ->> 'resultado' = 'pronto' and (r ->> 'valor_centavos')::bigint = 470000 and r ->> 'pagador_email' = 'pagador@cartao.co' and r -> 'inicio' = 'null'::jsonb
+  from (select public.preparar_assinatura_link((select v from ids where k='S1')) r) q), 'sem plano em vigor: cobra ao contratar');
+select public.registrar_assinatura_link((select v from ids where k='S1'), 'mp-sub-1', 'https://mp/checkout/sub-1', null);
+select pg_temp.confere(public.preparar_assinatura_link((select v from ids where k='S1')) ->> 'resultado' = 'ja_tem_link', 'repetir devolve o mesmo link, sem criar outro');
+select pg_temp.confere(public.assinatura_do_mp('mp-sub-1') = (select v from ids where k='S1') and public.assinatura_do_mp('nao-existe') is null, 'achar a assinatura pelo identificador do Mercado Pago');
+reset role;
+
+-- situação da assinatura: aviso fora de ordem, repetido, de outra assinatura, valor diferente
+set role service_role;
+select pg_temp.confere(public.registrar_assinatura_mp(gen_random_uuid(), 'x', 'authorized') ->> 'resultado' = 'assinatura_desconhecida', 'situação de assinatura desconhecida');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'pending') ->> 'resultado' = 'atualizada', 'pendente aceita');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'outra-sub', 'authorized') ->> 'resultado' = 'assinatura_de_outra', 'aviso de outra assinatura é recusado');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'inventada') ->> 'resultado' = 'situacao_sem_tratamento', 'situação desconhecida não faz nada');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'authorized', 470000, now() + interval '30 days') ->> 'status' = 'ativa', 'autorizada vira ativa');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'pending') ->> 'resultado' = 'fora_de_ordem', 'aviso atrasado não faz a assinatura voltar a aguardando');
+reset role;
+select pg_temp.confere((select status = 'ativa' and ativada_em is not null and proxima_cobranca is not null and pendencia is null from public.assinaturas where id = (select v from ids where k='S1')), 'assinatura ativa com a próxima cobrança');
+set role service_role;
+select public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'authorized', 999900, null);
+reset role;
+select pg_temp.confere((select pendencia like '%diferente do combinado%' from public.assinaturas where id = (select v from ids where k='S1')), 'valor diferente no Mercado Pago vira pendência');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select public.resolver_pendencia_assinatura((select v from ids where k='S1'));
+reset role;
+select pg_temp.confere((select pendencia is null from public.assinaturas where id = (select v from ids where k='S1')), 'o operador resolve a pendência');
+
+-- mensalidades
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura(gen_random_uuid(), 'mp-sub-1', 'pg-1', 'approved', 470000, 'credit_card', 1) ->> 'resultado' = 'assinatura_desconhecida', 'cobrança de assinatura desconhecida');
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'outra-sub', 'pg-1', 'approved', 470000, 'credit_card', 1) ->> 'resultado' = 'assinatura_de_outra', 'cobrança de outra assinatura é recusada');
+-- tentativa recusada: sem pedido
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'mp-sub-1', 'pg-0', 'rejected', 470000, 'credit_card', 1) ->> 'resultado' = 'tentativa_registrada', 'cobrança recusada só é anotada');
+reset role;
+select pg_temp.confere((select count(*) = 0 from public.pedidos where assinatura_id = (select v from ids where k='S1')), 'cobrança recusada não cria pedido');
+select pg_temp.confere((select ultima_falha like '%rejected%' from public.assinaturas where id = (select v from ids where k='S1')), 'a falha fica à vista na assinatura');
+select pg_temp.confere((select plano = 'gratis' from public.empresas where id = (select v from ids where k='AS')), 'sem mensalidade paga o plano não muda');
+-- primeira mensalidade aprovada
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'mp-sub-1', 'pg-1', 'approved', 470000, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'primeira mensalidade aplicada');
+reset role;
+select pg_temp.confere((select e.plano = 'empresa' and e.ciclo = 'mensal' and e.plano_fim > now() + interval '27 days' and e.plano_fim < now() + interval '32 days'
+  and e.usuarios_padrao = 6 and e.usuarios_premium = 4 and e.usuarios_admin = 1 from public.empresas e where e.id = (select v from ids where k='AS')), 'a empresa passa ao plano Empresa mensal por um mês');
+select pg_temp.confere((select count(*) = 1 and bool_and(status = 'pago' and valor_centavos = 470000 and meses = 1 and renovacao and comprador ->> 'nome' = 'Empresa Pagadora Ltda' and pendencia is null)
+  from public.pedidos where assinatura_id = (select v from ids where k='S1')), 'a mensalidade vira um pedido pago, com o comprador para a nota');
+select pg_temp.confere((select ultima_cobranca_em is not null and ultima_falha is null from public.assinaturas where id = (select v from ids where k='S1')), 'última cobrança registrada e a falha some');
+-- o mesmo aviso repetido não duplica nem soma de novo
+select pg_temp.confere((select plano_fim from public.empresas where id = (select v from ids where k='AS')) is not null, 'fim do plano definido');
+create temp table fim1 as select plano_fim from public.empresas where id = (select v from ids where k='AS');
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'mp-sub-1', 'pg-1', 'approved', 470000, 'credit_card', 1) ->> 'resultado' = 'ja_aplicado', 'aviso repetido da mesma mensalidade');
+reset role;
+select pg_temp.confere((select count(*) = 1 from public.pedidos where assinatura_id = (select v from ids where k='S1')) and (select plano_fim from public.empresas where id = (select v from ids where k='AS')) = (select plano_fim from fim1), 'aviso repetido não cria pedido nem soma outro mês');
+-- segunda mensalidade: soma mais um mês
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'mp-sub-1', 'pg-2', 'approved', 470000, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'segunda mensalidade aplicada');
+reset role;
+select pg_temp.confere((select e.plano_fim > (select plano_fim from fim1) + interval '27 days' from public.empresas e where e.id = (select v from ids where k='AS'))
+  and (select count(*) = 2 from public.pedidos where assinatura_id = (select v from ids where k='S1') and status = 'pago'), 'a renovação soma um mês ao fim do plano');
+-- valor diferente do combinado: não aplica, deixa pendência
+create temp table fim2 as select plano_fim from public.empresas where id = (select v from ids where k='AS');
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'mp-sub-1', 'pg-3', 'approved', 100, 'credit_card', 1) ->> 'resultado' = 'valor_divergente', 'mensalidade com valor diferente do combinado');
+reset role;
+select pg_temp.confere((select plano_fim from public.empresas where id = (select v from ids where k='AS')) = (select plano_fim from fim2), 'valor diferente não estende o plano');
+select pg_temp.confere((select status = 'aberto' and pendencia like '%valor diferente%' from public.pedidos where id = (select pedido_id from public.pagamentos where mp_pagamento_id = 'pg-3')), 'o pedido fica aberto com pendência para o operador');
+-- devolução de uma mensalidade pelo aviso do Mercado Pago
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'mp-sub-1', 'pg-2', 'refunded', 470000, 'credit_card', 1) ->> 'resultado' = 'estornado', 'devolução de mensalidade pelo aviso');
+reset role;
+select pg_temp.confere((select count(*) = 3 from public.pedidos where assinatura_id = (select v from ids where k='S1')), 'a devolução atualiza o pedido que existe, sem criar outro');
+select pg_temp.confere((select count(*) = 1 from public.pedidos where assinatura_id = (select v from ids where k='S1') and status = 'estornado'), 'a mensalidade devolvida fica como estornada');
+
+-- lista do operador
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((select (x ->> 'status') = 'ativa' and (x ->> 'mensalidades_pagas')::int = 1 and (x ->> 'pagador_email') = 'pagador@cartao.co' and (x -> 'comprador' ->> 'nome') = 'Empresa Pagadora Ltda'
+  from jsonb_array_elements(public.listar_assinaturas((select v from ids where k='AS'))) x limit 1), 'listar_assinaturas traz situação, mensalidades e comprador');
+-- dados do comprador das próximas mensalidades
+select pg_temp.deve_falhar(format($q$select public.definir_comprador_assinatura(%L, '{"nome":"X"}'::jsonb)$q$, (select v from ids where k='S1')), 'comprador incompleto na assinatura');
+select public.definir_comprador_assinatura((select v from ids where k='S1'),
+  '{"nome":"Novo Nome Ltda","documento":"529.982.247-25","email":"n@n.co","endereco":{"cep":"01310-100","logradouro":"Av Paulista","numero":"1","bairro":"Bela Vista","cidade":"São Paulo","uf":"SP"}}'::jsonb);
+reset role;
+select pg_temp.confere((select comprador ->> 'nome' = 'Novo Nome Ltda' from public.assinaturas where id = (select v from ids where k='S1'))
+  and (select count(*) = 3 and bool_or(comprador ->> 'nome' = 'Empresa Pagadora Ltda') from public.pedidos where assinatura_id = (select v from ids where k='S1')), 'o novo comprador vale só para as próximas mensalidades');
+
+-- pausa, reativação e cancelamento
+set role service_role;
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'paused') ->> 'status' = 'pausada', 'assinatura pausada');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'authorized') ->> 'status' = 'ativa', 'assinatura reativada');
+select pg_temp.confere(public.preparar_cancelamento_assinatura((select v from ids where k='S1')) ->> 'mp_assinatura_id' = 'mp-sub-1', 'cancelamento devolve o identificador do Mercado Pago');
+select pg_temp.confere(public.preparar_cancelamento_assinatura(gen_random_uuid()) ->> 'resultado' = 'assinatura_desconhecida', 'cancelar assinatura desconhecida');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'cancelled', null, null, '00000000-0000-0000-0000-0000000000fa') ->> 'status' = 'cancelada', 'assinatura cancelada pelo operador');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'authorized') ->> 'resultado' = 'ja_cancelada', 'cancelada nunca volta');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S1'), 'mp-sub-1', 'cancelled', null, null, '00000000-0000-0000-0000-0000000000fa') ->> 'resultado' = 'ja_cancelada', 'cancelar de novo não repete');
+select pg_temp.confere(public.preparar_cancelamento_assinatura((select v from ids where k='S1')) ->> 'resultado' = 'ja_cancelada', 'preparar cancelamento já cancelada');
+reset role;
+select pg_temp.confere((select count(*) = 1 from public.auditoria_operador where acao = 'cancelar_assinatura' and empresa_id = (select v from ids where k='AS')
+  and operador_email is not null and detalhes::text !~* 'pagador|cartao'), 'o cancelamento fica na auditoria, em nome do operador, uma só vez');
+select pg_temp.confere((select status = 'cancelada' and cancelada_em is not null and proxima_cobranca is null from public.assinaturas where id = (select v from ids where k='S1')), 'assinatura cancelada sem próxima cobrança');
+-- o dinheiro que entrou depois de cancelar (cobrança já em andamento) não se perde
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='S1'), 'mp-sub-1', 'pg-4', 'approved', 470000, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'cobrança em andamento aprovada depois do cancelamento ainda é aplicada');
+reset role;
+-- depois de cancelada, dá para criar outra
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'S2', public.criar_assinatura((select v from ids where k='AS'), 10, 0, 100000, 'novo@cartao.co');
+reset role;
+-- sem o link gerado, cancelar é só local
+set role service_role;
+select pg_temp.confere(public.preparar_cancelamento_assinatura((select v from ids where k='S2')) -> 'mp_assinatura_id' = 'null'::jsonb, 'sem link não há o que cancelar no Mercado Pago');
+select pg_temp.confere(public.registrar_assinatura_mp((select v from ids where k='S2'), null, 'cancelled', null, null, '00000000-0000-0000-0000-0000000000fa') ->> 'status' = 'cancelada', 'cancelar assinatura que nunca teve link');
+-- com plano em vigor a primeira cobrança é no fim dele
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'S3', public.criar_assinatura((select v from ids where k='AS'), 6, 4, null, 'terceiro@cartao.co');
+reset role;
+set role service_role;
+select pg_temp.confere((select (r ->> 'inicio')::timestamptz = (select plano_fim from public.empresas where id = (select v from ids where k='AS')) from (select public.preparar_assinatura_link((select v from ids where k='S3')) r) q), 'com plano em vigor a primeira cobrança é no fim dele');
+reset role;
+-- plano Individual em vigor bloqueia
+update public.empresas set plano = 'individual', ciclo = null, plano_inicio = now(), plano_fim = now() + interval '200 days',
+       usuarios_admin = null, usuarios_padrao = null, usuarios_premium = null, usuarios_contratados = null where id = (select v from ids where k='AS');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.criar_assinatura(%L, 6, 4, null, 'x@y.co')$q$, (select v from ids where k='AS')), 'assinar o Empresa com o Individual em vigor');
+reset role;
+delete from public.pagamentos; delete from public.pedidos; delete from public.assinaturas;
+delete from public.empresas where id = (select v from ids where k='AS');
+delete from auth.users where id = '00000000-0000-0000-0000-000000000237';

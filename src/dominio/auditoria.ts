@@ -6,7 +6,8 @@
 export type AcaoAuditoria =
   | 'criar_empresa' | 'contrato' | 'pessoa_fisica' | 'congelar' | 'descongelar' | 'excluir_empresa'
   | 'restaurar_empresa' | 'apagar_empresa' | 'resolver_chamado' | 'reabrir_chamado' | 'abrir_empresa'
-  | 'gerar_cobranca' | 'cancelar_cobranca' | 'devolver_cobranca' | 'dados_nota' | 'emitir_nota' | 'cancelar_nota';
+  | 'gerar_cobranca' | 'cancelar_cobranca' | 'devolver_cobranca' | 'dados_nota' | 'emitir_nota' | 'cancelar_nota'
+  | 'gerar_assinatura' | 'cancelar_assinatura';
 
 export interface RegistroAuditoria {
   id: number; criado_em: string; operador_email: string | null; acao: AcaoAuditoria;
@@ -33,6 +34,8 @@ export const ACOES_AUDITORIA: [AcaoAuditoria, string][] = [
   ['dados_nota', 'Informou os dados da nota fiscal'],
   ['emitir_nota', 'Pediu uma nota fiscal'],
   ['cancelar_nota', 'Cancelou uma nota fiscal'],
+  ['gerar_assinatura', 'Criou uma assinatura mensal'],
+  ['cancelar_assinatura', 'Cancelou uma assinatura mensal'],
 ];
 
 const NOME_PLANO: Record<string, string> = { gratis: 'Grátis', individual: 'Individual', empresa: 'Empresa', ilimitado: 'Sem limites' };
@@ -77,6 +80,14 @@ export function detalhesDaAcao(r: Pick<RegistroAuditoria, 'acao' | 'detalhes'>):
       if (Number.isFinite(centavos) && centavos > 0) partes.push((centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' '));
       if (Number(d.parcelas) > 1) partes.push(`até ${String(d.parcelas)}x no cartão`);
       if (r.acao === 'devolver_cobranca') partes.push(d.plano_encerrado ? 'plano encerrado na hora' : 'plano mantido');
+      return partes.length ? [partes.join(' · ')] : [];
+    }
+    case 'gerar_assinatura':
+    case 'cancelar_assinatura': {
+      const centavos = Number(d.valor_centavos);
+      const partes: string[] = [];
+      if (Number.isFinite(centavos) && centavos > 0) partes.push(`${(centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ')} por mês`);
+      if (r.acao === 'gerar_assinatura' && (Number(d.usuarios_padrao) > 0 || Number(d.usuarios_premium) > 0)) partes.push(`${Number(d.usuarios_padrao) || 0} padrão + ${Number(d.usuarios_premium) || 0} premium`);
       return partes.length ? [partes.join(' · ')] : [];
     }
     case 'emitir_nota':

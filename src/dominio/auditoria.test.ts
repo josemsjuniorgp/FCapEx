@@ -5,7 +5,7 @@ describe('auditoria do operador', () => {
   it('rotula cada ação em português', () => {
     expect(rotuloDaAcao('congelar')).toBe('Congelou a empresa');
     expect(rotuloDaAcao('abrir_empresa')).toBe('Abriu a empresa do cliente');
-    expect(ACOES_AUDITORIA).toHaveLength(17);
+    expect(ACOES_AUDITORIA).toHaveLength(19);
   });
   it('pessoa física depende do valor guardado', () => {
     expect(rotuloDaAcao('pessoa_fisica', { pessoa_fisica: true })).toBe('Marcou como pessoa física');
@@ -37,8 +37,12 @@ describe('auditoria do operador', () => {
     expect(rotuloDaAcao('dados_nota')).toBe('Informou os dados da nota fiscal');
     expect(rotuloDaAcao('emitir_nota')).toBe('Pediu uma nota fiscal');
     expect(rotuloDaAcao('cancelar_nota')).toBe('Cancelou uma nota fiscal');
+    expect(rotuloDaAcao('gerar_assinatura')).toBe('Criou uma assinatura mensal');
+    expect(rotuloDaAcao('cancelar_assinatura')).toBe('Cancelou uma assinatura mensal');
     expect(detalhesDaAcao({ acao: 'dados_nota', detalhes: { pedido: 'x' } })).toEqual([]);
     expect(detalhesDaAcao({ acao: 'emitir_nota', detalhes: { valor_centavos: 149000, ambiente: 'producao' } })).toEqual(['R$ 1.490,00']);
+    expect(detalhesDaAcao({ acao: 'gerar_assinatura', detalhes: { valor_centavos: 470000, usuarios_padrao: 6, usuarios_premium: 4 } })).toEqual(['R$ 4.700,00 por mês · 6 padrão + 4 premium']);
+    expect(detalhesDaAcao({ acao: 'cancelar_assinatura', detalhes: { valor_centavos: 470000 } })).toEqual(['R$ 4.700,00 por mês']);
     expect(detalhesDaAcao({ acao: 'emitir_nota', detalhes: { valor_centavos: 149000, ambiente: 'homologacao' } })).toEqual(['R$ 1.490,00 · teste, sem valor fiscal']);
     expect(detalhesDaAcao({ acao: 'cancelar_nota', detalhes: { valor_centavos: 149000, numero: '77' } })).toEqual(['Nota nº 77 · R$ 1.490,00']);
   });
