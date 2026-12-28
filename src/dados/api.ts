@@ -1060,6 +1060,8 @@ async function funcaoDeNota(corpo: Record<string, unknown>): Promise<{ resultado
 export const emitirNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id: pedidoId, acao: 'emitir' });
 /** Pede o cancelamento de uma nota já autorizada. */
 export const cancelarNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id: pedidoId, acao: 'cancelar' });
+/** Pergunta ao eNotas como está a nota (botão Atualizar): grava o número, o PDF e o XML quando a prefeitura já autorizou. */
+export const consultarNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id: pedidoId, acao: 'consultar' });
 
 
 // ---- renovação no cartão, automática ou mensal (migrações 53 e 54 + função "assinatura"; só o operador)

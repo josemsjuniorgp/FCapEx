@@ -4,7 +4,7 @@ import {
   podeCancelarNota, podeEmitirNota, situacaoDaNota, type CompradorForm, type NotaDoPedido,
 } from './notaFiscal';
 // as regras do eNotas moram nas funções de servidor, mas não dependem de Deno: dá para testar aqui
-import { lerConfig, montarNota, iguaisSemPressa as iguaisEmissao, motivoCurto as motivoEmissao, type ConfigNota } from '../../supabase/functions/nota-fiscal/nota';
+import { dataBr, IBGE_UF, ID_PRODUTO, lerConfig, lerVenda, linkSeguro as linkEmissao, montarVenda, iguaisSemPressa as iguaisEmissao, motivoCurto as motivoEmissao, type ConfigNota } from '../../supabase/functions/nota-fiscal/nota';
 import { iguaisSemPressa, linkSeguro, motivoCurto, pedidoDoIdExterno, situacaoDoAviso } from '../../supabase/functions/nota-webhook/aviso';
 import migracao52 from '../../supabase/migrations/20261222000052_nota_fiscal.sql?raw';
 import funcaoEmissao from '../../supabase/functions/nota-fiscal/index.ts?raw';
@@ -17,7 +17,7 @@ const valido = (): CompradorForm => ({
   endereco: { cep: '30130-160', logradouro: 'Rua Sergipe', numero: '1014', complemento: '7º andar', bairro: 'Funcionários', cidade: 'Belo Horizonte', uf: 'mg' },
 });
 const env = (o: Record<string, string>) => (n: string) => o[n];
-const CONFIG_OK = { ENOTAS_API_KEY: 'chave', ENOTAS_EMPRESA_ID: 'emp-1', ENOTAS_ISS_ALIQUOTA: '2,5', ENOTAS_ITEM_LC116: '1.05' };
+const CONFIG_OK = { ENOTAS_API_KEY: 'chave', ENOTAS_TIPO_NFE: '1', ENOTAS_AMBIENTE: 'producao' };
 
 describe('CPF e CNPJ', () => {
   it('confere os dígitos do CPF', () => {
@@ -103,47 +103,89 @@ describe('situação da nota na tela', () => {
   });
 });
 
-describe('configuração e corpo da nota (eNotas)', () => {
+describe('configuração e corpo da venda (eNotas Emissor)', () => {
   it('lista o que falta configurar', () => {
-    expect(lerConfig(env({}))).toEqual({ ok: false, faltam: ['ENOTAS_API_KEY', 'ENOTAS_EMPRESA_ID', 'ENOTAS_ISS_ALIQUOTA', 'ENOTAS_ITEM_LC116 ou ENOTAS_CODIGO_SERVICO'] });
-    expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_ISS_ALIQUOTA: 'abc' }))).toMatchObject({ ok: false, faltam: ['ENOTAS_ISS_ALIQUOTA'] });
+    const f = lerConfig(env({}));
+    expect(f.ok).toBe(false);
+    expect(!f.ok && f.faltam.map(x => x.split(' ')[0])).toEqual(['ENOTAS_API_KEY', 'ENOTAS_TIPO_NFE', 'ENOTAS_AMBIENTE']);
+    expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_TIPO_NFE: 'abc' }))).toMatchObject({ ok: false });
+    expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_ISS_ALIQUOTA: 'abc' }))).toMatchObject({ ok: false });
     expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_SERVICO_EXTRA: '[1]' }))).toMatchObject({ ok: false });
     expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_SERVICO_EXTRA: '{quebrado' }))).toMatchObject({ ok: false });
   });
-  it('começa em teste (homologação) e só vai para produção se pedido', () => {
-    const t = lerConfig(env(CONFIG_OK)); const p = lerConfig(env({ ...CONFIG_OK, ENOTAS_AMBIENTE: 'Producao' }));
-    expect(t.ok && t.config.ambiente).toBe('homologacao');
+  it('sem ENOTAS_AMBIENTE = producao nada é enviado (o eNotas Emissor não tem teste: toda nota é real)', () => {
+    const t = lerConfig(env({ ...CONFIG_OK, ENOTAS_AMBIENTE: 'homologacao' }));
+    expect(t.ok).toBe(false);
+    expect(!t.ok && t.faltam.join(' ')).toMatch(/ENOTAS_AMBIENTE/);
+    const p = lerConfig(env({ ...CONFIG_OK, ENOTAS_ISS_ALIQUOTA: '2,5' }));
     expect(p.ok && p.config.ambiente).toBe('producao');
-    expect(t.ok && t.config.aliquotaIss).toBe(2.5);
-    expect(t.ok && t.config.apiBase).toBe('https://api.notagateway.com.br');
+    expect(p.ok && p.config.aliquotaIss).toBe(2.5);
+    expect(p.ok && p.config.tipoNfe).toBe(1);
+    expect(p.ok && p.config.apiBase).toBe('https://app.enotas.com.br/api');
+  });
+  it('a alíquota é opcional (vale a do cadastro da empresa no eNotas)', () => {
+    const c = lerConfig(env(CONFIG_OK));
+    expect(c.ok && c.config.aliquotaIss).toBeNull();
   });
   const cfg = (o: Record<string, string> = {}) => { const l = lerConfig(env({ ...CONFIG_OK, ...o })); if (!l.ok) throw new Error('config'); return l.config as ConfigNota; };
   const pedido = { id_externo: `fcapex-${PEDIDO}`, descricao: 'Plano Empresa anual', valor_centavos: 5350000, comprador: compradorParaEnvio(valido()) };
-  it('monta o corpo da emissão', () => {
-    const c = montarNota(pedido, cfg({ ENOTAS_AMBIENTE: 'producao', ENOTAS_CNAE: '6201501' })) as Record<string, any>;
-    expect(c).toMatchObject({ tipo: 'NFS-e', idExterno: `fcapex-${PEDIDO}`, ambienteEmissao: 'Producao', enviarPorEmail: true, valorTotal: 53500 });
-    expect(c.cliente).toMatchObject({ tipoPessoa: 'J', nome: 'Construtora Exemplo Ltda', cpfCnpj: '11222333000181', email: 'financeiro@exemplo.com.br' });
-    expect(c.cliente.endereco).toMatchObject({ pais: 'Brasil', uf: 'MG', cidade: 'Belo Horizonte', cep: '30130160', numero: '1014', complemento: '7º andar' });
-    expect(c.servico).toMatchObject({ aliquotaIss: 2.5, issRetidoFonte: false, itemListaServicoLC116: '1.05', cnae: '6201501' });
-    expect(c.servico.descricao).toBe('Licenciamento de uso do software FCapEx — Plano Empresa anual');
-    expect(c.servico.codigoServicoMunicipio).toBeUndefined();
+  const AGORA = new Date('2027-01-05T15:30:00Z');
+  it('monta o corpo da venda: cliente e produto dentro, valor em reais, nota na hora', () => {
+    const c = montarVenda(pedido, cfg({ ENOTAS_ISS_ALIQUOTA: '2' }), AGORA) as Record<string, any>;
+    expect(c).toMatchObject({ idExterno: `fcapex-${PEDIDO}`, valorTotal: 53500, quandoEmitirNFe: 0, enviarNFeCliente: true, meioPagamento: 0, data: '05/01/2027', vencimento: '05/01/2027', aliquotaIss: 2 });
+    expect(c.cliente).toMatchObject({ nome: 'Construtora Exemplo Ltda', cpfCnpj: '11222333000181', email: 'financeiro@exemplo.com.br' });
+    expect(c.cliente.endereco).toMatchObject({ pais: 'Brasil', uf: 'MG', codigoIbgeUf: 31, cidade: 'Belo Horizonte', cep: '30130160', numero: '1014', complemento: '7º andar' });
+    expect(c.produto).toEqual({ nome: 'Licenciamento de uso do software FCapEx', idExterno: ID_PRODUTO, valorTotal: 53500, tipoNFe: 1 });
+    expect(c.discriminacao).toBe('Licenciamento de uso do software FCapEx — Plano Empresa anual');
   });
-  it('CPF vira pessoa física; teste vai como Homologacao; valor em reais exato', () => {
-    const c = montarNota({ ...pedido, valor_centavos: 14900, comprador: compradorParaEnvio({ ...valido(), documento: '529.982.247-25', endereco: { ...valido().endereco, complemento: '' } }) }, cfg()) as Record<string, any>;
-    expect(c.cliente.tipoPessoa).toBe('F');
-    expect(c.ambienteEmissao).toBe('Homologacao');
+  it('sem alíquota configurada ela não vai no corpo; sem complemento também não', () => {
+    const c = montarVenda({ ...pedido, valor_centavos: 14900, comprador: compradorParaEnvio({ ...valido(), documento: '529.982.247-25', endereco: { ...valido().endereco, complemento: '' } }) }, cfg(), AGORA) as Record<string, any>;
+    expect('aliquotaIss' in c).toBe(false);
     expect(c.valorTotal).toBe(149);
     expect('complemento' in c.cliente.endereco).toBe(false);
+    expect(c.cliente.cpfCnpj).toBe('52998224725');
   });
-  it('permite acrescentar campos do serviço por segredo (reforma tributária) sem mexer no código', () => {
-    const c = montarNota(pedido, cfg({ ENOTAS_SERVICO_EXTRA: '{"codigoNBS":"115013000","ibsCbs":{"classificacaoTributaria":"000001"}}', ENOTAS_CODIGO_SERVICO: '010700188' })) as Record<string, any>;
-    expect(c.servico.codigoNBS).toBe('115013000');
-    expect(c.servico.ibsCbs).toEqual({ classificacaoTributaria: '000001' });
-    expect(c.servico.codigoServicoMunicipio).toBe('010700188');
+  it('permite acrescentar campos da venda por segredo (município, retenções) sem mexer no código', () => {
+    const c = montarVenda(pedido, cfg({ ENOTAS_SERVICO_EXTRA: '{"municipioPrestacao":{"codigoIbge":3106200},"porcentagemIr":1.5}' }), AGORA) as Record<string, any>;
+    expect(c.municipioPrestacao).toEqual({ codigoIbge: 3106200 });
+    expect(c.porcentagemIr).toBe(1.5);
   });
   it('limita o tamanho da descrição', () => {
-    const c = montarNota({ ...pedido, descricao: 'x'.repeat(900) }, cfg()) as Record<string, any>;
-    expect(c.servico.descricao.length).toBe(400);
+    const c = montarVenda({ ...pedido, descricao: 'x'.repeat(900) }, cfg(), AGORA) as Record<string, any>;
+    expect(c.discriminacao.length).toBe(400);
+  });
+  it('a data da venda é a de Brasília (22h de lá ainda é o mesmo dia; 1h UTC é o dia anterior)', () => {
+    expect(dataBr(new Date('2027-01-06T01:00:00Z'))).toBe('05/01/2027');
+    expect(dataBr(new Date('2027-01-05T03:30:00Z'))).toBe('05/01/2027');
+  });
+  it('tem o código IBGE dos 27 estados', () => { expect(Object.keys(IBGE_UF).length).toBe(27); expect(IBGE_UF.SP).toBe(35); expect(IBGE_UF.DF).toBe(53); });
+});
+
+describe('leitura da resposta de GET /vendas/{id} (nunca afirma "autorizada" sem número da prefeitura)', () => {
+  const venda = (nfe: unknown, situacao = 3) => ({ id: 'v1', situacao, valorTotal: 1, nfe });
+  it('sem nota ainda, ou nota sem número nem motivo: continua emitindo', () => {
+    expect(lerVenda(venda(null)).status).toBe('emitindo');
+    expect(lerVenda(venda({ situacao: 7, id: 'n1', prefeitura: null, motivoSituacao: null }))).toMatchObject({ status: 'emitindo', situacaoBruta: 7, numero: null });
+    expect(lerVenda(null).status).toBe('emitindo');
+    expect(lerVenda('lixo').status).toBe('emitindo');
+  });
+  it('com número da prefeitura: autorizada, com código e links (só https)', () => {
+    const l = lerVenda(venda({ situacao: 2, id: 'n1', prefeitura: { numero: 1234, codigoVerificacao: 'ABC-123', linkPdf: 'http://x.com/n.pdf', linkXml: 'javascript:alert(1)' }, motivoSituacao: null }));
+    expect(l).toMatchObject({ status: 'autorizada', numero: '1234', codigo: 'ABC-123', pdf: 'https://x.com/n.pdf', xml: null });
+  });
+  it('sem número e com motivo: negada, com o motivo curto', () => {
+    const l = lerVenda(venda({ situacao: 4, id: 'n1', prefeitura: null, motivoSituacao: '  CNPJ do\ntomador inválido ' }));
+    expect(l).toMatchObject({ status: 'negada', motivo: 'CNPJ do tomador inválido' });
+  });
+  it('a tabela de situações (preenchida depois do primeiro teste real) manda no resultado', () => {
+    const tabela = { 9: 'cancelada' as const };
+    expect(lerVenda(venda({ situacao: 9, id: 'n1', prefeitura: { numero: '10' } }), tabela).status).toBe('cancelada');
+    expect(lerVenda(venda({ situacao: 8, id: 'n1', prefeitura: { numero: '10' } }), tabela).status).toBe('autorizada');
+  });
+  it('o link só vale em http(s) e sai sempre em https', () => {
+    expect(linkEmissao('http://a.com/x')).toBe('https://a.com/x');
+    expect(linkEmissao('data:text/html,x')).toBeNull();
+    expect(linkEmissao(null)).toBeNull();
   });
 });
 
@@ -196,6 +238,13 @@ describe('o que não pode regredir nas funções e no banco', () => {
     expect(funcaoEmissao).toMatch(/if \(acao === 'cancelar' && interno\) return resposta\(403/);
     expect(funcaoEmissao).toMatch(/eh_operador/);
     expect(funcaoEmissao).toMatch(/Verify JWT" LIGADO/);
+  });
+  it('a função de emissão fala com a API de Vendas do eNotas Emissor e não manda nota sem a configuração', () => {
+    expect(funcaoEmissao).toMatch(/\/vendas`/);
+    expect(funcaoEmissao).toMatch(/\/cancelar`/);
+    expect(funcaoEmissao).toMatch(/acao !== 'consultar'/);
+    expect(funcaoEmissao).toMatch(/if \(!lida\.ok\) return resposta\(503/);
+    expect(funcaoEmissao.indexOf('if (!lida.ok)')).toBeLessThan(funcaoEmissao.indexOf("rpc('preparar_nota'"));
   });
   it('o aviso do pagamento pede a nota depois de salvar o pagamento e nunca falha por causa dela', () => {
     expect(funcaoPagamento).toMatch(/\['aplicado', 'pago_sem_contrato', 'pago_apos_cancelar'\]\.includes/);

@@ -1,4 +1,4 @@
-# Cobrança pelo Mercado Pago e nota fiscal pelo eNotas (fases D1, D2, D3, D3b, D4 e D5)
+# Cobrança pelo Mercado Pago e nota fiscal pelo eNotas Emissor (fases D1, D2, D3, D3b, D4 e D5)
 
 Como o dinheiro vira plano no FCapEx, o que precisa estar configurado e o que fazer quando algo foge do normal.
 
@@ -75,49 +75,56 @@ Para atender os **7 dias de desistência** dos Termos sem entrar no painel do Me
 - **Ordem para publicar:** código (tolerante: sem a migração 51 o botão mostra "A devolução pelo painel ainda não está ativa…") → aplicar a migração 51 → publicar a função `cobranca-estorno` (com "Verify JWT" LIGADO).
 - **Testes:** bloco 54 do `rls.test.sql`, Vitest `cobranca` (decisão de devolver), roteiro e2e `devolucao`.
 
-## Nota fiscal de serviço pelo eNotas (fase D5)
+## Nota fiscal de serviço pelo eNotas Emissor (fase D5)
 
-Depois de cada pagamento aprovado o sistema pede a **NFS-e** ao **eNotas** (hoje chamado Nota Gateway). Documentação do fornecedor: `docs.notagateway.com.br`.
+Depois de cada pagamento aprovado o sistema envia a venda ao **eNotas Emissor** (a conta que a NTEC já usa; plano Business ou superior, que libera a **API de Vendas**) e o eNotas emite a **NFS-e**. Referência da API: `https://app.enotas.com.br/swagger` (precisa de login). Base: `https://app.enotas.com.br/api`; autenticação `Authorization: Basic <API Key>`.
 
-- **Dados de quem recebe a nota:** na **Nova cobrança**, o bloco **Dados para a nota fiscal** (nome ou razão social, CPF ou CNPJ, e-mail e endereço). O CPF/CNPJ é conferido (inclusive o **CNPJ alfanumérico**, em vigor desde julho de 2026). Pode deixar em branco e informar depois, na cobrança paga, em **Informar dados para a nota**. Os dados ficam só na cobrança (`pedidos.comprador`); a auditoria registra que foram informados, **nunca o conteúdo**. Depois que a nota é emitida em produção, os dados não mudam.
-- **Emissão automática:** o aviso do Mercado Pago salva o pagamento e o plano **primeiro** e só então pede a nota (função `nota-fiscal`). Se faltar configuração, faltar o dado do comprador ou o eNotas falhar, **o pagamento segue valendo**: a cobrança mostra o motivo e o botão **Emitir nota fiscal** / **Tentar de novo**.
-- **Resposta da prefeitura:** chega depois, pelo aviso do eNotas (função `nota-webhook`): **Autorizada** (número, PDF e XML aparecem na cobrança), **Negada** (o motivo aparece) , **Cancelada** ou **Cancelamento negado**. O botão **Atualizar** relê a cobrança. Não emite duas vezes: o identificador `fcapex-<cobrança>` é único no eNotas.
-- **Cancelar a nota:** botão **Cancelar nota** (com confirmação) na cobrança com nota autorizada. Ao **devolver um pagamento**, a caixa **Cancelar também a nota fiscal** vem marcada. O prazo e as regras de cancelamento dependem do município.
-- **Teste sem valor fiscal:** com `ENOTAS_AMBIENTE` diferente de `producao` (o padrão) a nota vai como **Homologacao** e aparece "(teste, sem valor fiscal)". Se a prefeitura não tiver ambiente de teste, o eNotas recomenda emitir 2 ou 3 notas de R$ 1,00 em produção e cancelá-las. A nota de teste pode ser substituída pela de produção; a de produção nunca é refeita.
+- **Dados de quem recebe a nota:** na **Nova cobrança**, o bloco **Dados para a nota fiscal** (nome ou razão social, CPF ou CNPJ, e-mail e endereço). O CPF/CNPJ é conferido (inclusive o **CNPJ alfanumérico**, em vigor desde julho de 2026). Pode deixar em branco e informar depois, na cobrança paga, em **Informar dados para a nota**. Os dados ficam só na cobrança (`pedidos.comprador`); a auditoria registra que foram informados, **nunca o conteúdo**. Depois que a nota é emitida, os dados não mudam.
+- **Envio automático:** o aviso do Mercado Pago salva o pagamento e o plano **primeiro** e só então envia a venda (função `nota-fiscal`, `POST /vendas`, com `quandoEmitirNFe` = na venda e `enviarNFeCliente` ligado: o eNotas manda o PDF ao e-mail do comprador). Se faltar configuração, faltar o dado do comprador ou o eNotas falhar, **o pagamento segue valendo**: a cobrança mostra o motivo e o botão **Emitir nota fiscal** / **Tentar de novo**. Não emite duas vezes: o `idExterno` `fcapex-<cobrança>` é único e o eNotas trata o mesmo `idExterno` como a mesma venda.
+- **Resultado da prefeitura:** a API de Vendas **não tem webhook**. Logo depois do envio a função consulta a venda (`GET /vendas/{id}`) duas vezes; se a prefeitura ainda não respondeu, a nota fica "aguardando a prefeitura" e o botão **Atualizar** da cobrança consulta de novo. Com número da prefeitura a nota vira **Autorizada** (número, PDF e XML aparecem); sem número e com motivo, **Negada** (o motivo aparece). A função nunca afirma "autorizada" sem o número.
+- **Cancelar a nota:** botão **Cancelar nota** (com confirmação) na cobrança com nota autorizada (`POST /vendas/{id}/cancelar`, que cancela a venda e a nota). Ao **devolver um pagamento**, a caixa **Cancelar também a nota fiscal** vem marcada. O prazo e as regras de cancelamento dependem do município.
+- **Não existe teste:** o eNotas Emissor não tem ambiente de homologação. **Toda nota enviada é real.** Por isso a função só envia com `ENOTAS_AMBIENTE` = `producao`; sem isso responde "não configurada" e não manda nada. O teste de verdade é uma venda de **R$ 1,00**, emitida e depois cancelada.
 - **Auditoria:** **Pediu uma nota fiscal** (só quando o operador clica), **Cancelou uma nota fiscal** e **Informou os dados da nota fiscal**.
 
 ### Segredos da nota (Supabase > Edge Functions > Secrets)
 
 | Segredo | O que é |
 |---|---|
-| `ENOTAS_API_KEY` | Chave da API (painel do eNotas > menu **API Key**). |
-| `ENOTAS_EMPRESA_ID` | Identificador da NTEC no eNotas (painel > **Empresas** > ícone da chave). A empresa precisa estar cadastrada lá, com certificado digital ou com o login da prefeitura. |
-| `ENOTAS_WEBHOOK_TOKEN` | Frase secreta que você inventa; é a mesma cadastrada no webhook do painel do eNotas (vai no cabeçalho `x-token`). |
-| `ENOTAS_ISS_ALIQUOTA` | Alíquota de ISS em % (ex.: `2`). **Defina com o contador.** |
-| `ENOTAS_ITEM_LC116` e/ou `ENOTAS_CODIGO_SERVICO` | Item da lista de serviços (LC 116) e/ou código de serviço do município. **Defina com o contador.** Pelo menos um. |
-| `ENOTAS_AMBIENTE` | `producao` para valer; sem isso (ou `homologacao`) é teste. |
-| `ENOTAS_CNAE` | Opcional: CNAE do serviço. |
+| `ENOTAS_API_KEY` | Chave da API (eNotas > **API e Integração**). Gere uma nova e **nunca cole a chave em conversa, e-mail ou imagem**. |
+| `ENOTAS_TIPO_NFE` | Número do tipo "serviço" (NFS-e) na lista `TipoNFe` do swagger. |
+| `ENOTAS_AMBIENTE` | Precisa ser `producao` (a chave de segurança descrita acima). |
+| `ENOTAS_ISS_ALIQUOTA` | Opcional: alíquota de ISS em % (ex.: `2`). Sem ela vale a do cadastro da empresa no eNotas. **Defina com o contador.** |
 | `ENOTAS_DESCRICAO_PREFIXO` | Opcional: início do texto do serviço na nota. Padrão: "Licenciamento de uso do software FCapEx". |
-| `ENOTAS_SERVICO_EXTRA` | Opcional: JSON com campos a mais do serviço (ex.: os da reforma tributária, IBS/CBS, e o código NBS), sem mexer no código. |
-| `ENOTAS_API_BASE` | Opcional. Só para testes; o padrão é `https://api.notagateway.com.br`. |
+| `ENOTAS_SERVICO_EXTRA` | Opcional: JSON com campos a mais da venda (ex.: `municipioPrestacao`, retenções `porcentagemIr`…, campos da reforma tributária), sem mexer no código. |
+| `ENOTAS_API_BASE` | Opcional. Só para testes; o padrão é `https://app.enotas.com.br/api`. |
 
-Sem os quatro primeiros (chave, empresa, alíquota e item/código), a função responde "Nota fiscal ainda não configurada" e nada é emitido.
+O item da lista de serviços (LC 116), o código do município, o CNAE e o regime ficam no **cadastro da empresa e do produto dentro do eNotas** (a NTEC já emite por lá), não mais aqui.
+
+Sem `ENOTAS_API_KEY`, `ENOTAS_TIPO_NFE` e `ENOTAS_AMBIENTE=producao`, a função responde "Nota fiscal ainda não configurada" e nada é enviado.
 
 ### Como colocar no ar
 
 1. **Código:** é tolerante. Sem a migração 52 o bloco da nota nem aparece; sem as funções, os botões dizem "A nota fiscal ainda não está ativa…".
-2. **Banco:** aplicar a migração 52 (`20261222000052_nota_fiscal.sql`).
-3. **Funções:** publicar `nota-fiscal` (com **Verify JWT LIGADO**), `nota-webhook` (**Verify JWT DESLIGADO**: a proteção é o `x-token`) e a nova versão de `cobranca-webhook`.
-4. **Segredos:** cadastrar os `ENOTAS_*` acima (começando em teste).
-5. **eNotas > Webhooks > Novo webhook:** URL `https://fpqhmdszcejrspezvvtb.supabase.co/functions/v1/nota-webhook`, Content-Type **JSON**, Token = o `ENOTAS_WEBHOOK_TOKEN`.
-6. **Teste:** gere uma cobrança pequena com dados de comprador, pague, confira "aguardando a prefeitura" e depois a nota **Autorizada** com PDF. Só então troque `ENOTAS_AMBIENTE` para `producao`.
+2. **Banco:** a migração 52 (`20261222000052_nota_fiscal.sql`) já está aplicada; esta adaptação **não tem migração nova**.
+3. **Funções:** publicar a nova versão de `nota-fiscal` (com **Verify JWT LIGADO**). A `nota-webhook` (Gateway) fica sem uso com o Emissor e pode ser removida depois.
+4. **Segredos:** cadastrar os `ENOTAS_*` acima, você mesmo no painel do Supabase.
+5. **Teste real (R$ 1,00):** gere uma cobrança de R$ 1,00 com dados de comprador e pague; confira "aguardando a prefeitura", clique **Atualizar** até a nota ficar **Autorizada** com PDF, e cancele a nota. Nessa hora o assistente fecha os pontos abaixo.
+
+### Pontos a confirmar no primeiro teste real
+
+O swagger não documenta, e a leitura foi escrita para **não errar para o lado perigoso** (nunca marca "autorizada" sem número):
+
+- o significado dos números de `nfe.situacao` (tabela `SITUACOES_NFE` em `supabase/functions/nota-fiscal/nota.ts`, hoje vazia);
+- onde o eNotas devolve o número, o código de verificação, o PDF e o XML (a leitura procura em `nfe.prefeitura` e em `nfe`);
+- os campos obrigatórios do cliente/endereço (em especial o código IBGE da cidade) e do produto;
+- se o cancelamento responde na hora ou só depois (hoje a nota vira "cancelada" quando o eNotas responde "ok").
 
 ### Limites conhecidos
 
 - Os dados do comprador são digitados pelo operador; o autoatendimento (cliente contratando sozinho) ainda não os pede.
-- A nota do cliente não aparece na página dele; o eNotas já envia o PDF por e-mail ao comprador (`enviarPorEmail`).
+- A nota do cliente não aparece na página dele; o eNotas já envia o PDF por e-mail ao comprador.
 - A nota é um registro fiscal: não é apagada junto com a empresa (como as cobranças).
-- Testes: bloco 55 do `rls.test.sql`, Vitest `notaFiscal.test.ts` (corpo da nota, configuração, avisos, CPF/CNPJ) e roteiro e2e `notafiscal`, com um eNotas de mentira (`e2e/enotas-falso.cjs`).
+- Testes: bloco 55 do `rls.test.sql`, Vitest `notaFiscal.test.ts` (corpo da venda, configuração, leitura da resposta, CPF/CNPJ) e roteiro e2e `notafiscal`, com um eNotas Emissor de mentira (`e2e/enotas-falso.cjs`).
 
 ## Renovação no cartão: automática ou mensal (fases D3 e D3b)
 

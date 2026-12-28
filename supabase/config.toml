@@ -405,15 +405,13 @@ deno_version = 2
 MP_ACCESS_TOKEN = "TOKEN-DE-TESTE"
 MP_WEBHOOK_SECRET = "segredo-de-teste-do-webhook"
 MP_API_BASE = "http://host.docker.internal:54399"
-# Nota fiscal: valores falsos para o eNotas de mentira (e2e/enotas-falso.cjs, porta 54398). ENOTAS_AMBIENTE = producao para exercitar o caminho real.
+# Nota fiscal: valores falsos para o eNotas Emissor de mentira (e2e/enotas-falso.cjs, porta 54398). ENOTAS_AMBIENTE = producao liga o envio (o eNotas não tem teste).
 ENOTAS_API_KEY = "CHAVE-DE-TESTE-ENOTAS"
-ENOTAS_EMPRESA_ID = "empresa-de-teste"
-ENOTAS_API_BASE = "http://host.docker.internal:54398"
-ENOTAS_WEBHOOK_TOKEN = "token-de-teste-do-webhook-de-notas"
+ENOTAS_API_BASE = "http://host.docker.internal:54398/api"
 ENOTAS_AMBIENTE = "producao"
+ENOTAS_TIPO_NFE = "1"
 ENOTAS_ISS_ALIQUOTA = "2"
-ENOTAS_ITEM_LC116 = "1.05"
-ENOTAS_CNAE = "6204000"
+ENOTAS_WEBHOOK_TOKEN = "token-de-teste-do-webhook-de-notas"
 
 [analytics]
 enabled = false

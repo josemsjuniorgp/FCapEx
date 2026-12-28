@@ -208,7 +208,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     if (r.corpo?.resultado !== 'aplicado') throw new Error('resposta inesperada: ' + JSON.stringify(r));
     await esperar(async () => (await emissoes()).length === 3);
     const e = await emissoes();
-    if (e[2].corpo.cliente.cpfCnpj !== '52998224725' || e[2].corpo.cliente.tipoPessoa !== 'F') throw new Error('3ª nota deveria sair para o CPF');
+    if (e[2].corpo.cliente.cpfCnpj !== '52998224725') throw new Error('3ª nota deveria sair para o CPF');
     if (e[0].corpo.cliente.cpfCnpj !== '11222333000181') throw new Error('a 1ª nota não podia mudar');
     if (psql(`select count(*) from public.pedidos where assinatura_id = '${idAss()}' and comprador ->> 'documento' = '11222333000181'`) !== '2') throw new Error('os pedidos antigos guardam o comprador antigo');
   });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Dialogo, dataHora, useAviso } from '../app/ui';
-import { cancelarAssinatura, cancelarNotaDoPedido, cancelarPedido, criarPedido, criarRenovacao, definirCompradorDoPedido, devolverPedido, emitirNotaDoPedido, gerarLinkDaAssinatura, gerarLinkDoPedido, listarPedidos, listarRenovacoes, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
+import { cancelarAssinatura, cancelarNotaDoPedido, cancelarPedido, consultarNotaDoPedido, criarPedido, criarRenovacao, definirCompradorDoPedido, devolverPedido, emitirNotaDoPedido, gerarLinkDaAssinatura, gerarLinkDoPedido, listarPedidos, listarRenovacoes, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
 import { avisoDaRenovacao, erroDaRenovacao, mensagemParaCliente, type AssinaturaDoPainel, type TipoDeRenovacao } from '../dominio/assinatura';
 import { compradorDoPedido, compradorEmBranco, compradorParaEnvio, compradorVazio, erroDoComprador, linkAbreviel, podeCancelarNota, podeEmitirNota, situacaoDaNota, type CompradorForm } from '../dominio/notaFiscal';
 import { CompradorCampos } from './CompradorNota';
@@ -344,12 +344,12 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
                         {pode && temDados && <button className="btn small primary" disabled={ocupado === p.id}
                           onClick={() => agir(p, async () => {
                             const r = await emitirNotaDoPedido(p.id);
-                            if (r.resultado === 'ja_emitida') throw new Error('Já existe uma nota fiscal deste pedido. Se ela é de teste, mude o ambiente do servidor para produção antes de emitir a de verdade.');
+                            if (r.resultado === 'ja_emitida') throw new Error('Já existe uma nota fiscal deste pedido.');
                           }, 'Nota enviada. A prefeitura responde em instantes: clique em "Atualizar".')}>{nota ? 'Tentar de novo' : 'Emitir nota fiscal'}</button>}
                         {pode && <button className="btn small" disabled={ocupado === p.id}
                           onClick={() => { setEditandoDados(editandoDados === p.id ? null : p.id); setDadosEdicao(compradorDoPedido(p.comprador)); setErroAcao(null); }}>
                           {temDados ? 'Dados para a nota' : 'Informar dados para a nota'}</button>}
-                        {nota && ['pendente', 'emitindo', 'cancelando'].includes(nota.status) && <button className="btn small" disabled={ocupado === p.id} onClick={() => agir(p, async () => undefined, 'Situação atualizada.')}>Atualizar</button>}
+                        {nota && ['pendente', 'emitindo', 'cancelando'].includes(nota.status) && <button className="btn small" disabled={ocupado === p.id} onClick={() => agir(p, async () => { await consultarNotaDoPedido(p.id); }, 'Situação atualizada.')}>Atualizar</button>}
                         {podeCancelarNota(nota) && cancelandoNota !== p.id && <button className="btn small danger" disabled={ocupado === p.id} onClick={() => { setCancelandoNota(p.id); setErroAcao(null); }}>Cancelar nota</button>}
                       </div>
                       {cancelandoNota === p.id && (
@@ -358,7 +358,7 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
                           <span className="note">O cancelamento é pedido à prefeitura e não pode ser desfeito; o prazo e as regras dependem do município. Isso não devolve o pagamento.</span>
                           <div className="row" style={{ gap: 8 }}>
                             <button className="btn small danger" disabled={ocupado === p.id}
-                              onClick={() => agir(p, () => cancelarNotaDoPedido(p.id), 'Cancelamento pedido. A prefeitura responde em instantes: clique em "Atualizar".').then(() => setCancelandoNota(null))}>Confirmar cancelamento</button>
+                              onClick={() => agir(p, () => cancelarNotaDoPedido(p.id), 'Nota fiscal cancelada no eNotas.').then(() => setCancelandoNota(null))}>Confirmar cancelamento</button>
                             <button className="btn small" onClick={() => setCancelandoNota(null)}>Voltar</button>
                           </div>
                         </div>

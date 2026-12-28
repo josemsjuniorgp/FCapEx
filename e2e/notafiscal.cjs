@@ -1,13 +1,14 @@
-// Nota fiscal (NFS-e) pelo eNotas (fase D5): depois de cada pagamento aprovado a nota é pedida sozinha; o aviso do eNotas (webhook) traz o resultado.
+// Nota fiscal (NFS-e) pelo eNotas Emissor (fase D5): depois de cada pagamento aprovado a venda é enviada sozinha ao eNotas; o resultado (número, PDF) vem
+// de uma consulta (botão "Atualizar"), porque a API de Vendas não avisa por webhook.
 // Usa o Mercado Pago de mentira (porta 54399) e o eNotas de mentira (e2e/enotas-falso.cjs, porta 54398), ligados pelo rodar.sh.
-// Cobre: dados do comprador (CPF/CNPJ conferido), emissão automática (uma vez só), aviso com e sem token, número e links da nota,
-// aviso repetido/fora de ordem, cancelar nota, devolver junto, pedido sem dados, falha do eNotas e nova tentativa, barreiras de acesso e auditoria.
+// Cobre: dados do comprador (CPF/CNPJ conferido), envio automático (uma vez só, com o corpo da venda certo), consulta sem resposta ainda, número e links da nota
+// (link perigoso descartado), cancelar nota, devolver junto, pedido sem dados, nota negada, falha do eNotas e nova tentativa, barreiras de acesso e auditoria.
 // REGRA DO PRODUTO: nada nas telas nem nas requisições pode revelar o perfil de operação.
 const { chromium } = require('playwright');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173', API = 'http://127.0.0.1:54321', MPFALSO = 'http://127.0.0.1:54399', ENFALSO = 'http://127.0.0.1:54398', SENHA = 'senha-teste-123';
-const SEGREDO = 'segredo-de-teste-do-webhook', TOKEN_NOTA = 'token-de-teste-do-webhook-de-notas';
+const SEGREDO = 'segredo-de-teste-do-webhook';
 const ANON = process.env.ANON_KEY || execFileSync('sh', ['-c', "grep VITE_SUPABASE_ANON_KEY .env | cut -d= -f2"], { encoding: 'utf8' }).trim();
 
 async function aviso(dataId) {
@@ -18,11 +19,10 @@ async function aviso(dataId) {
   return { status: r.status, corpo: await r.json().catch(() => null) };
 }
 const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currency_id: 'BRL', ...p }) });
-// o que o eNotas faria: avisar o FCapEx de que a nota chegou a um estado final
-async function avisoNota(corpo, token = TOKEN_NOTA) {
-  const headers = { 'Content-Type': 'application/json', apikey: ANON }; if (token) headers['x-token'] = token;
-  const r = await fetch(`${API}/functions/v1/nota-webhook`, { method: 'POST', headers, body: JSON.stringify(corpo) });
-  return { status: r.status, corpo: await r.json().catch(() => null) };
+// o que a prefeitura faria: mudar o estado da nota no eNotas de mentira (o FCapEx só fica sabendo quando consulta)
+async function notaNoEnotas(idExterno, estado, extra = {}) {
+  const r = await fetch(`${ENFALSO}/_teste/nota`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idExterno, estado, ...extra }) });
+  if (!r.ok) throw new Error('o eNotas de mentira não achou a venda ' + idExterno);
 }
 const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).json());
 const cancelamentos = async () => (await (await fetch(`${ENFALSO}/_teste/cancelamentos`)).json());
@@ -132,15 +132,16 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     if (await dialogo().getByRole('group', { name: 'Nota fiscal' }).count()) throw new Error('cobrança em aberto ainda não tem bloco de nota');
   });
 
-  await passo('cliente paga: a nota é pedida sozinha ao eNotas, uma vez só, com o corpo certo; o painel mostra "aguardando a prefeitura"', async () => {
+  await passo('cliente paga: a venda vai sozinha ao eNotas, uma vez só, com o corpo certo; o painel mostra "aguardando a prefeitura"', async () => {
     await pagar(ped1, 1);
     await esperar(async () => nota('status', ped1) === 'emitindo');
     const e = await emissoes();
-    if (e.length !== 1) throw new Error('deveria haver 1 emissão, há ' + e.length);
+    if (e.length !== 1) throw new Error('deveria haver 1 venda, há ' + e.length);
     const c = e[0].corpo;
-    if (c.idExterno !== `fcapex-${ped1}` || c.ambienteEmissao !== 'Producao' || c.valorTotal !== 50000 || c.tipo !== 'NFS-e') throw new Error('corpo da nota errado: ' + JSON.stringify(c).slice(0, 300));
-    if (c.cliente.cpfCnpj !== '11222333000181' || c.cliente.tipoPessoa !== 'J' || c.cliente.endereco.cidade !== 'Belo Horizonte') throw new Error('cliente errado: ' + JSON.stringify(c.cliente));
-    if (c.servico.aliquotaIss !== 2 || c.servico.itemListaServicoLC116 !== '1.05' || c.servico.cnae !== '6204000' || !c.servico.descricao.includes('FCapEx')) throw new Error('serviço errado: ' + JSON.stringify(c.servico));
+    if (c.idExterno !== `fcapex-${ped1}` || c.valorTotal !== 50000 || c.quandoEmitirNFe !== 0 || c.enviarNFeCliente !== true || !/^\d\d\/\d\d\/\d{4}$/.test(c.data)) throw new Error('corpo da venda errado: ' + JSON.stringify({ v: c.valorTotal, q: c.quandoEmitirNFe, e: c.enviarNFeCliente, d: c.data, i: c.idExterno }));
+    if (c.cliente.cpfCnpj !== '11222333000181' || c.cliente.endereco.cidade !== 'Belo Horizonte' || c.cliente.endereco.codigoIbgeUf !== 31 || c.cliente.endereco.uf !== 'MG') throw new Error('cliente errado: ' + JSON.stringify(c.cliente));
+    if (c.aliquotaIss !== 2 || c.produto.tipoNFe !== 1 || c.produto.valorTotal !== 50000 || !c.discriminacao.includes('FCapEx')) throw new Error('serviço errado: ' + JSON.stringify({ a: c.aliquotaIss, p: c.produto, d: c.discriminacao }));
+    if (nota('nfe_id', ped1) !== e[0].vendaId || nota('ambiente', ped1) !== 'producao') throw new Error('o código da venda no eNotas deveria ficar guardado');
     await reabrir();
     await grupoNota().getByText('Nota fiscal: aguardando a prefeitura').waitFor();
     if (await grupoNota().getByRole('button', { name: 'Emitir nota fiscal' }).count()) throw new Error('nota em andamento não oferece emitir de novo');
@@ -154,36 +155,27 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     if ((await emissoes()).length !== 1) throw new Error('não podia emitir de novo');
   });
 
-  await passo('aviso do eNotas sem token ou com token errado é recusado (401); de outra origem é ignorado; nada muda', async () => {
-    const base = { tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeId: 'nfe-1', nfeIdExterno: `fcapex-${ped1}`, nfeStatus: 'Autorizada', nfeNumero: '123', nfeCodigoVerificacao: 'ABC123', nfeLinkPdf: 'http://api.notagateway.com.br/file/x/pdf', nfeLinkXml: 'http://api.notagateway.com.br/file/x/xml' };
-    if ((await avisoNota(base, null)).status !== 401) throw new Error('sem token deveria dar 401');
-    if ((await avisoNota(base, 'token-errado')).status !== 401) throw new Error('token errado deveria dar 401');
-    const outro = await avisoNota({ ...base, nfeIdExterno: 'outro-sistema-123' });
-    if (outro.status !== 200 || !outro.corpo?.ignorado) throw new Error('nota de outra origem deveria ser ignorada: ' + JSON.stringify(outro));
-    const outraEmpresa = await avisoNota({ ...base, empresaId: 'outra-empresa' });
-    if (outraEmpresa.status !== 200 || !outraEmpresa.corpo?.ignorado) throw new Error('aviso de outra empresa do eNotas deveria ser ignorado');
-    if (nota('status', ped1) !== 'emitindo') throw new Error('a nota não podia mudar: ' + nota('status', ped1));
+  await passo('"Atualizar" com a prefeitura ainda sem responder: continua aguardando, sem inventar número', async () => {
+    await grupoNota().getByRole('button', { name: 'Atualizar' }).click();
+    await p.getByText('Situação atualizada.').waitFor();
+    if (nota('status', ped1) !== 'emitindo' || nota('coalesce(numero, \'sem\')', ped1) !== 'sem') throw new Error('a nota não podia mudar: ' + nota('status', ped1));
+    await grupoNota().getByText('Nota fiscal: aguardando a prefeitura').waitFor();
   });
 
-  await passo('aviso "Autorizada": o painel mostra o número e os links (em https); repetir ou chegar atrasado não bagunça', async () => {
-    const base = { tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeId: 'nfe-1', nfeIdExterno: `fcapex-${ped1}`, nfeStatus: 'Autorizada', nfeNumero: '123', nfeCodigoVerificacao: 'ABC123', nfeLinkPdf: 'http://api.notagateway.com.br/file/x/pdf', nfeLinkXml: 'javascript:alert(1)' };
-    const a = await avisoNota(base);
-    if (a.status !== 200 || a.corpo?.resultado !== 'registrada') throw new Error('aviso deveria ser registrado: ' + JSON.stringify(a));
-    if (nota(`numero || '|' || link_pdf || '|' || coalesce(link_xml, 'sem')`, ped1) !== '123|https://api.notagateway.com.br/file/x/pdf|sem') throw new Error('dados da nota errados (o link perigoso deveria ser descartado)');
-    const rep = await avisoNota(base);
-    if (rep.status !== 200) throw new Error('aviso repetido deveria dar 200');
-    const atras = await avisoNota({ ...base, nfeStatus: 'EmProcessoDeAutorizacao' });
-    if (atras.status !== 200 || !atras.corpo?.ignorado) throw new Error('estado intermediário deveria ser ignorado');
+  await passo('a prefeitura autoriza: "Atualizar" traz o número e os links (em https; o link perigoso é descartado); atualizar de novo não bagunça', async () => {
+    await notaNoEnotas(`fcapex-${ped1}`, 'autorizada', { numero: '123', linkPdf: 'http://app.enotas.com.br/arquivos/x.pdf', linkXml: 'javascript:alert(1)' });
     await grupoNota().getByRole('button', { name: 'Atualizar' }).click();
     await grupoNota().getByText('Nota fiscal nº 123 emitida').waitFor();
+    if (nota(`numero || '|' || link_pdf || '|' || coalesce(link_xml, 'sem')`, ped1) !== '123|https://app.enotas.com.br/arquivos/x.pdf|sem') throw new Error('dados da nota errados (o link perigoso deveria ser descartado)');
     const pdf = grupoNota().getByRole('link', { name: 'Abrir PDF da nota' });
-    if ((await pdf.getAttribute('href')) !== 'https://api.notagateway.com.br/file/x/pdf' || (await pdf.getAttribute('rel')) !== 'noopener noreferrer') throw new Error('link do PDF errado');
+    if ((await pdf.getAttribute('href')) !== 'https://app.enotas.com.br/arquivos/x.pdf' || (await pdf.getAttribute('rel')) !== 'noopener noreferrer') throw new Error('link do PDF errado');
     if (await grupoNota().getByRole('link', { name: 'Baixar XML' }).count()) throw new Error('o link perigoso do XML não podia aparecer');
+    if (await grupoNota().getByRole('button', { name: 'Atualizar' }).count()) throw new Error('nota autorizada não precisa de Atualizar');
     await p.screenshot({ path: `${S}/shots/notafiscal-3-emitida.png` });
     await semPerfil('nota emitida');
   });
 
-  await passo('cancelar a nota: confirmação, o eNotas recebe o pedido (uma vez), "cancelando…" e depois "cancelada" pelo aviso', async () => {
+  await passo('cancelar a nota: confirmação, o eNotas recebe o pedido (uma vez) e a nota fica cancelada', async () => {
     await grupoNota().getByRole('button', { name: 'Cancelar nota' }).click();
     const c = dialogo().getByRole('group', { name: 'Confirmar cancelamento da nota' });
     await c.getByText('Cancelar a nota fiscal nº 123?').waitFor();
@@ -191,11 +183,9 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     if ((await cancelamentos()).length !== 0) throw new Error('Voltar não podia cancelar');
     await grupoNota().getByRole('button', { name: 'Cancelar nota' }).click();
     await dialogo().getByRole('group', { name: 'Confirmar cancelamento da nota' }).getByRole('button', { name: 'Confirmar cancelamento' }).click();
-    await grupoNota().getByText(/cancelando…/).waitFor();
+    await p.getByText('Nota fiscal cancelada no eNotas.').waitFor();
     const c1 = await cancelamentos();
     if (c1.length !== 1 || c1[0].idExterno !== `fcapex-${ped1}`) throw new Error('cancelamento no eNotas errado: ' + JSON.stringify(c1));
-    await avisoNota({ tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeIdExterno: `fcapex-${ped1}`, nfeStatus: 'Cancelada' });
-    await grupoNota().getByRole('button', { name: 'Atualizar' }).count();
     await reabrir();
     await grupoNota().getByText('Nota fiscal nº 123 cancelada').waitFor();
     if (await grupoNota().getByRole('button', { name: 'Cancelar nota' }).count()) throw new Error('nota cancelada não oferece cancelar de novo');
@@ -209,10 +199,11 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     await pagar(ped2, 2);
     await esperar(async () => nota('status', ped2) === 'emitindo');
     const e = await emissoes();
-    if (e.length !== 2 || e[1].corpo.cliente.tipoPessoa !== 'F' || e[1].corpo.cliente.cpfCnpj !== '52998224725') throw new Error('segunda emissão errada: ' + JSON.stringify(e[1]?.corpo?.cliente));
-    await avisoNota({ tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeIdExterno: `fcapex-${ped2}`, nfeStatus: 'Autorizada', nfeNumero: '124', nfeLinkPdf: 'https://api.notagateway.com.br/file/y/pdf' });
+    if (e.length !== 2 || e[1].corpo.cliente.cpfCnpj !== '52998224725') throw new Error('segunda emissão errada: ' + JSON.stringify(e[1]?.corpo?.cliente));
+    await notaNoEnotas(`fcapex-${ped2}`, 'autorizada', { numero: '124', linkPdf: 'https://app.enotas.com.br/arquivos/y.pdf' });
     await reabrir();
     const art = dialogo().getByRole('article', { name: /^Cobrança / }).first();
+    await art.getByRole('button', { name: 'Atualizar' }).click();
     await art.getByText('Nota fiscal nº 124 emitida').waitFor();
     await art.getByRole('button', { name: 'Devolver pagamento' }).click();
     const c = dialogo().getByRole('group', { name: 'Confirmar devolução' });
@@ -223,8 +214,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     await p.getByText('Pagamento devolvido.').waitFor();
     const c2 = await cancelamentos();
     if (c2.length !== 2 || c2[1].idExterno !== `fcapex-${ped2}`) throw new Error('a nota deveria ter sido cancelada junto: ' + JSON.stringify(c2));
-    if (psql(`select status from public.pedidos where id = '${ped2}'`) !== 'estornado' || nota('status', ped2) !== 'cancelando') throw new Error('pedido estornado e nota cancelando esperados');
-    await avisoNota({ tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeIdExterno: `fcapex-${ped2}`, nfeStatus: 'Cancelada' });
+    if (psql(`select status from public.pedidos where id = '${ped2}'`) !== 'estornado') throw new Error('pedido estornado esperado');
     await esperar(async () => nota('status', ped2) === 'cancelada');
   });
 
@@ -260,14 +250,15 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     await dialogo().getByRole('article', { name: /^Cobrança / }).first().getByRole('button', { name: 'Emitir nota fiscal' }).click();
     await p.getByText('Nota enviada. A prefeitura responde em instantes').waitFor();
     const e = await emissoes();
-    if (e.length !== antes + 1 || e[e.length - 1].corpo.cliente.cpfCnpj !== '12ABC34501DE35' || e[e.length - 1].corpo.cliente.tipoPessoa !== 'J') throw new Error('emissão com CNPJ alfanumérico errada: ' + JSON.stringify(e[e.length - 1]?.corpo?.cliente));
+    if (e.length !== antes + 1 || e[e.length - 1].corpo.cliente.cpfCnpj !== '12ABC34501DE35') throw new Error('emissão com CNPJ alfanumérico errada: ' + JSON.stringify(e[e.length - 1]?.corpo?.cliente));
     if (nota('status', ped3) !== 'emitindo') throw new Error('nota deveria estar emitindo');
   });
 
   await passo('a prefeitura nega a nota: o motivo aparece e dá para tentar de novo', async () => {
-    await avisoNota({ tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeIdExterno: `fcapex-${ped3}`, nfeStatus: 'Negada', nfeMotivoStatus: 'Inscrição municipal do prestador inválida' });
+    await notaNoEnotas(`fcapex-${ped3}`, 'negada', { motivo: 'Inscrição municipal do prestador inválida' });
     await reabrir();
     const art = dialogo().getByRole('article', { name: /^Cobrança / }).first();
+    await art.getByRole('button', { name: 'Atualizar' }).click();
     await art.getByText('Nota fiscal negada').waitFor();
     await art.getByText('Inscrição municipal do prestador inválida').waitFor();
     await art.getByRole('button', { name: 'Tentar de novo' }).waitFor();
@@ -282,7 +273,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     await pagar(ped4, 4);
     await esperar(async () => nota('status', ped4) === 'erro');
     if (psql(`select status from public.pedidos where id = '${ped4}'`) !== 'pago') throw new Error('o pagamento não podia ser afetado');
-    if (!/500/.test(nota('motivo', ped4))) throw new Error('motivo deveria citar o erro 500: ' + nota('motivo', ped4));
+    if (!/recusou o pedido \(500\)/.test(nota('motivo', ped4))) throw new Error('motivo deveria citar o erro 500: ' + nota('motivo', ped4));
     await reabrir();
     const art = dialogo().getByRole('article', { name: /^Cobrança / }).first();
     await art.getByText('Nota fiscal não enviada').waitFor();
@@ -302,6 +293,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     if (!tok) throw new Error('não consegui criar a conta de cliente do teste');
     if ((await chama(tok, { pedido_id: ped4, acao: 'emitir' })).status !== 403) throw new Error('cliente deveria levar 403 ao emitir');
     if ((await chama(tok, { pedido_id: ped4, acao: 'cancelar' })).status !== 403) throw new Error('cliente deveria levar 403 ao cancelar');
+    if ((await chama(tok, { pedido_id: ped4, acao: 'consultar' })).status !== 403) throw new Error('cliente deveria levar 403 ao consultar');
     const rpc = (nome, corpo) => fetch(`${API}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: `Bearer ${tok}` }, body: JSON.stringify(corpo) });
     if ((await rpc('definir_comprador_pedido', { p_pedido: ped4, p_comprador: {} })).ok) throw new Error('cliente não deveria definir comprador');
     if ((await rpc('registrar_nota', { p_pedido: ped4, p_status: 'cancelada' })).ok) throw new Error('cliente não deveria registrar nota');
