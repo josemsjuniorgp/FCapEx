@@ -14,6 +14,11 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByText('Os resultados são de responsabilidade do usuário').waitFor();
     await p.getByText('Direito de desistência').waitFor();
     await p.getByText('30, 7 e 1 dia antes').waitFor();
+    await p.getByText('Renovação automática no cartão.').waitFor();   // cláusula da renovação (versão de 28/12/2026)
+    await p.getByText('Cancelar a renovação.').waitFor();
+    await p.getByText('Cobrança indevida e cartão recusado.').waitFor();
+    await p.getByRole('heading', { name: '4. Pagamento, nota fiscal, cancelamento e desistência' }).scrollIntoViewIfNeeded();
+    await p.screenshot({ path: `${S}/shots/94-termos-renovacao.png` });
     await p.getByText('NTEC Educação e Treinamentos Ltda').first().waitFor();   // dados da empresa preenchidos: sem aviso de versão preliminar
     if (await p.getByText('Versão preliminar, em revisão jurídica.').count()) throw new Error('aviso de versão preliminar não deveria aparecer');
     await p.getByRole('link', { name: 'Política de Privacidade' }).last().click();

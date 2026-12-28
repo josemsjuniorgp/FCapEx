@@ -53,7 +53,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByLabel('E-mail').fill(email); await p.getByLabel('Senha').fill('senha-teste-123');
     await p.getByRole('button', { name: 'Entrar', exact: true }).click();
     await p.getByRole('heading', { name: 'Atualizamos os Termos de Uso' }).waitFor();
-    await p.getByTestId('mudancas-termos').getByText('Marco Civil', { exact: false }).waitFor();
+    await p.getByTestId('mudancas-termos').getByText('renovação automática', { exact: false }).first().waitFor();
     if (await p.getByRole('navigation', { name: 'Navegação' }).count()) throw new Error('o sistema não deveria abrir antes do aceite');
     await p.screenshot({ path: `${S}/shots/96-novo-aceite.png` });
     await esperaAcessos(2);   // o novo login também é um acesso registrado

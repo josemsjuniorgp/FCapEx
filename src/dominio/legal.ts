@@ -4,7 +4,7 @@
  * Ao mudar o texto (de qualquer forma que altere direitos ou deveres), troque `VERSAO_TERMOS` e `RESUMO_MUDANCAS`:
  * quem aceitou outra versão vê a tela de novo aceite no próximo acesso e só continua depois de aceitar.
  */
-export const VERSAO_TERMOS = '2026-12-18';
+export const VERSAO_TERMOS = '2026-12-28';
 export const PENDENTE = '[a preencher]';
 
 export const RESPONSAVEL = {
@@ -19,22 +19,11 @@ export const RESPONSAVEL = {
 
 /** O que mudou nesta versão, em poucas linhas (aparece na tela de novo aceite). Troque junto com `VERSAO_TERMOS`. */
 export const RESUMO_MUDANCAS = [
-  'Plano Empresa com três tipos de usuário: Administrador, usuário premium (vários projetos) e usuário padrão (um único projeto), com vagas definidas em contrato e no mínimo 10 usuários.',
-  'Renovação do plano a qualquer momento pelo Administrador; na assinatura mensal, renovação automática (quando a cobrança automática estiver ativa) e cancelamento a qualquer momento.',
-  'Quem contrata como pessoa física só exporta em Excel depois dos 7 dias de desistência.',
-  'Avisos de fim de plano: 30, 7 e 1 dia no plano anual; 7 e 1 dia no mensal; e um lembrete diário no sistema para baixar as informações antes da exclusão dos dados.',
-  'Congelamento da empresa: os dados ficam visíveis, mas nada é alterado, convidado nem baixado até a regularização.',
-  'Chamados de suporte abertos dentro do sistema.',
-  'A responsabilidade pelo uso dos dados é inteiramente do usuário e da sua empresa.',
-  'O plano Individual passa a poder ser contratado por pessoa física, com o direito de desistir em 7 dias (CDC, art. 49).',
-  'Deixamos claro que o FCapEx é um sistema: os dados e os resultados são de responsabilidade de quem os cadastra e usa.',
-  'Novas cláusulas: capacidade e idade, suspensão e encerramento, suporte e disponibilidade, confidencialidade, licença de uso, incidentes de segurança e nota fiscal.',
-  'Registro dos acessos (data, hora e IP) por 6 meses, como manda o Marco Civil da Internet (art. 15).',
-  'A Política de Privacidade passa a explicar quando somos controladores e quando somos operadores dos dados.',
-  'Os pedidos de contato enviados pelo site são guardados por 30 dias e depois excluídos automaticamente.',
-  'Reembolso: depois dos 7 dias de desistência, não há reembolso do período já contratado, salvo falha do serviço ou obrigação legal.',
-  'A conta do plano Grátis sem nenhum acesso por 30 dias passa a ser excluída, com aviso por e-mail 7 dias antes; entrar no sistema cancela a exclusão.',
-  'O encarregado pelo tratamento de dados pessoais é uma pessoa designada pela NTEC, com contato em privacidade@fcapex.com.br.',
+  'O plano Individual passa a ser só para pessoa física, com 4 usuários (um por papel) e renovação automática no cartão a cada 12 meses.',
+  'Renovação automática no cartão nos planos Individual e Empresa (a cada 12 meses ou todo mês): antes de você cadastrar o cartão, informamos o valor, a periodicidade e a data da primeira cobrança.',
+  'Você pode cancelar a renovação automática a qualquer momento; o plano continua até o fim do período já pago.',
+  'Renovação cobrada por engano (depois do cancelamento ou por valor diferente do informado) é devolvida.',
+  'Se o cartão for recusado na renovação, o plano não é estendido; você regulariza trocando o cartão ou pagando por link.',
 ];
 
 /** Metadados gravados na conta ao criar o cadastro: qual versão dos Termos foi aceita e quando. */

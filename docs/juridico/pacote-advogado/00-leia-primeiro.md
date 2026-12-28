@@ -32,7 +32,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 | Arquivo | O que é |
 |---|---|
 | `00-leia-primeiro` | Esta carta |
-| `01-termos-de-uso-vigente` | Texto publicado (versão de 18/12/2026), com os dados da empresa |
+| `01-termos-de-uso-vigente` | Texto publicado (versão de 28/12/2026), com os dados da empresa |
 | `02-politica-de-privacidade-vigente` | Texto publicado (mesma versão) |
 | `03-mapa-de-dados` | O que o sistema guarda de fato, onde, por quanto tempo e quem acessa; lista as lacunas entre o texto e a prática |
 | `04-minuta-dpa` | Minuta de Acordo de Tratamento de Dados, com notas ao advogado |
@@ -65,6 +65,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 15. **Auditoria interna da equipe.** A Política não descreve o registro das ações da equipe da NTEC sobre contas de clientes nem o acesso direto ao banco. Deve descrever?
 16. **Foro:** Divinópolis/MG, com ressalva do foro do consumidor. Adequado?
 17. **Confidencialidade e acesso da equipe** (Termos §11): a redação cobre o acesso técnico da equipe para suporte e operação?
+18. **Renovação automática no cartão** (Termos §3, §4 e §5; versão de 28/12/2026). Individual (só pessoa física, R$ 1.990 por 12 meses, ou R$ 169,90 por mês) e Empresa: o primeiro período é pago por link (cartão em até 12x, Pix ou boleto) e a renovação é cobrada à vista no cartão, no fim do período e a cada 12 meses (ou todo mês), até o cliente cancelar. A informação prévia (plano, valor, periodicidade, data da primeira cobrança) está clara e suficiente (CDC, arts. 6º, III, e 31; Decreto 7.962/2013, art. 2º)? O cancelamento hoje é pedido por e-mail e feito pela equipe: basta, ou o cliente precisa de um caminho próprio (Decreto 11.034/2022, art. 17, para serviços de atendimento ao consumidor)? Vale oferecer o direito de desistência de 7 dias também sobre a renovação cobrada? Devolução de cobrança indevida e a regra de cartão recusado estão bem redigidas? *(Termos §4)*
 
 ## 5. Decisões do responsável já tomadas (não precisam ser reabertas, mas podem ser questionadas)
 

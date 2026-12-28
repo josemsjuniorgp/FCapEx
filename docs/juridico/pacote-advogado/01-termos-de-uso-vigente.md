@@ -1,8 +1,8 @@
-> Texto vigente do FCapEx extraído da própria página publicada (`src/telas/Legal.tsx`), com os dados da empresa já preenchidos. Versão de 18/12/2026. Não é uma versão final: ainda não passou por revisão de advogado.
+> Texto vigente do FCapEx extraído da própria página publicada (`src/telas/Legal.tsx`), com os dados da empresa já preenchidos. Versão de 28/12/2026. Não é uma versão final: ainda não passou por revisão de advogado.
 
 # Termos de Uso
 
-Versão de 18 de dezembro de 2026
+Versão de 28 de dezembro de 2026
 
 Estes Termos regulam o uso do **FCapEx — Mapas de Preços CapEx**, um sistema na internet para montar Mapas de Preços, orçamentos de investimento (CapEx e OpEx), cronogramas e estudos de viabilidade. Ao criar uma conta ou usar o sistema, você declara que leu e concorda com estes Termos e com a Política de Privacidade.
 
@@ -24,25 +24,27 @@ O FCapEx é operado por NTEC Educação e Treinamentos Ltda, CNPJ 50.959.187/000
 O FCapEx tem planos **Grátis**, **Individual** e **Empresa**. Os limites, valores e condições de cada plano estão na página de Planos vigente na data da contratação.
 
 - **Grátis:** para conhecer o sistema, com limites de uso (por exemplo, número de projetos, de linhas por Mapa e de usuários). A conta Grátis sem nenhum acesso por 30 dias é excluída, como explica a seção 5.
-- **Individual:** compra por projeto, com validade de 12 meses, para pessoa física, com 4 usuários (um por papel). A renovação é automática no cartão a cada 12 meses, até o cliente cancelar.
-- **Empresa:** assinatura mensal ou anual, com **no mínimo 10 usuários** (padrão e premium, fora o Administrador). O contrato define as vagas de Administrador, de usuário padrão e de usuário premium (seção 2); cada usuário é uma pessoa.
+- **Individual:** compra por projeto, com validade de 12 meses, para pessoa física, com 4 usuários (um por papel). Empresas contratam o plano Empresa. Pode ter renovação automática no cartão a cada 12 meses, como explica a seção 4.
+- **Empresa:** assinatura mensal ou anual, com **no mínimo 10 usuários** (padrão e premium, fora o Administrador). O contrato define as vagas de Administrador, de usuário padrão e de usuário premium (seção 2); cada usuário é uma pessoa. Pode ter renovação automática no cartão, mensal ou a cada 12 meses, como explica a seção 4.
 
 Podemos ajustar planos e preços. A mudança não afeta o período já pago e só vale para você a partir da próxima contratação ou renovação, com aviso prévio por e-mail.
 
 ## 4. Pagamento, nota fiscal, cancelamento e desistência
 
 - O valor, a forma de pagamento e o prazo de cada plano são os informados na contratação. O plano Empresa é uma assinatura por período (mensal ou anual): antes de qualquer cobrança recorrente, informamos como ela funciona, e você pode cancelar quando quiser, mantendo o acesso até o fim do período já pago.
-- **Renovação e cancelamento.** O Administrador pode renovar o plano a qualquer momento. Na assinatura mensal, a renovação é automática quando a cobrança automática estiver ativa, e o Administrador pode cancelá-la a qualquer momento (o cancelamento nos avisa por e-mail). Enquanto a cobrança automática não estiver ativa, a renovação e o cancelamento são pedidos por e-mail para contato@fcapex.com.br.
+- **Renovação automática no cartão.** Nos planos Individual e Empresa, você pode optar pela renovação automática. Antes de você cadastrar o cartão, informamos por escrito o plano, o **valor de cada cobrança**, a **periodicidade** (a cada 12 meses ou todo mês) e a **data da primeira cobrança**. O primeiro período é pago como combinado na contratação (por exemplo, cartão em até 12 parcelas, Pix ou boleto); a partir daí, a renovação é cobrada **à vista** no cartão de crédito que você cadastrar no provedor de pagamento, no fim do período contratado e depois a cada 12 meses (ou todo mês, na renovação mensal), **até você cancelar**. Se mudarmos o valor, vale a regra de aviso prévio por e-mail da seção 3.
+- **Cancelar a renovação.** Você pode cancelar a renovação automática a qualquer momento, pedindo para contato@fcapex.com.br; cancelamos e confirmamos por e-mail. O cancelamento vale para as cobranças seguintes: o plano continua até o fim do período já pago, e nenhuma nova cobrança é feita. O Administrador também pode renovar o plano à parte, a qualquer momento, por link de pagamento, sem renovação automática.
+- **Cobrança indevida e cartão recusado.** Se uma renovação for cobrada depois de você ter pedido o cancelamento, ou por valor diferente do informado, devolvemos o valor cobrado. Se a cobrança da renovação for recusada, o plano não é estendido; você pode regularizar trocando o cartão ou pagando por link, e vale o que está previsto abaixo sobre atraso e na seção 5.
 - Emitimos **nota fiscal** dos valores pagos, em nome do CPF ou CNPJ informado na contratação. Informe dados corretos: a correção posterior depende do que a legislação fiscal permitir.
 - Se um pagamento atrasar, avisamos por e-mail e, passado o prazo informado no aviso, o acesso passa a **somente leitura**. Seus dados não são apagados por atraso de pagamento.
 - Os pagamentos são processados por um provedor de pagamento; o FCapEx não guarda os dados completos do seu cartão.
 - **Reembolso depois dos 7 dias.** Passado o prazo de desistência, não há reembolso do período já contratado, salvo falha do serviço atribuível a nós ou obrigação legal.
-- **Direito de desistência.** Se você contratar como consumidor (por exemplo, como pessoa física), pela internet, pode desistir em até **7 dias corridos** da contratação, sem precisar justificar, e devolvemos integralmente o valor pago. Para isso, escreva para contato@fcapex.com.br.
+- **Direito de desistência.** Se você contratar como consumidor (por exemplo, como pessoa física), pela internet, pode desistir em até **7 dias corridos** da contratação, sem precisar justificar, e devolvemos integralmente o valor pago. Para isso, escreva para contato@fcapex.com.br. A desistência cancela também a renovação automática.
 - **Excel de quem contrata como pessoa física.** Nesse caso, a exportação em Excel só é liberada **depois dos 7 dias** de desistência, para que a desistência não aconteça depois de o conteúdo ser baixado; a consulta no sistema funciona normalmente desde o início.
 
 ## 5. Fim do acesso e exclusão dos dados
 
-- No plano Individual, ao fim dos 12 meses o projeto fica por **3 meses em somente leitura**; depois disso os dados são excluídos.
+- No plano Individual, se a renovação não ocorrer (renovação automática cancelada ou cobrança recusada), ao fim dos 12 meses o projeto fica por **3 meses em somente leitura**; depois disso os dados são excluídos.
 - Antes de excluir qualquer dado por fim de plano, avisamos por e-mail os administradores da empresa **30, 7 e 1 dia antes** (na assinatura mensal do plano Empresa, 7 e 1 dia antes; se o prazo for combinado com menos antecedência, avisamos nos marcos que ainda restarem), e só excluímos depois de enviado ao menos um aviso. Do início do período de aviso até a data da exclusão, o sistema também mostra **todos os dias** um lembrete para baixar as suas informações em Excel.
 - Enquanto o acesso estiver disponível, mesmo em somente leitura, você pode **exportar em Excel** cada Mapa de Preços, revisão emitida, estudo de viabilidade e a Carteira de Investimentos (para quem contrata como pessoa física, depois dos 7 dias de desistência).
 - A exclusão alcança os projetos, Mapas, estudos, arquivos da Biblioteca e as contas de acesso das pessoas da empresa que não pertençam a outra empresa. Não é possível recuperar o que foi excluído.
