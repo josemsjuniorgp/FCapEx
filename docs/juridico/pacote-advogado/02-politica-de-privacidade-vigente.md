@@ -1,4 +1,4 @@
-> Texto vigente do FCapEx extraído da própria página publicada (`src/telas/Legal.tsx`), com os dados da empresa já preenchidos. Versão de 18/12/2026. Não é uma versão final: ainda não passou por revisão de advogado.
+> Texto vigente do FCapEx extraído da própria página publicada (`src/telas/Legal.tsx`), com os dados da empresa já preenchidos. Texto inalterado desde 18/12/2026 (a página publicada exibe a data da versão dos Termos, 28/12/2026, porque os dois documentos compartilham a mesma data). Não é uma versão final: ainda não passou por revisão de advogado.
 
 # Política de Privacidade
 

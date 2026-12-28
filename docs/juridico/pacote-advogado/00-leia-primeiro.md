@@ -1,6 +1,6 @@
 # Pacote para revisão jurídica — FCapEx
 
-**Data:** 23/12/2026 · **Responsável:** NTEC Educação e Treinamentos Ltda (CNPJ 50.959.187/0001-23), Divinópolis/MG · **Confidencial.**
+**Data:** 28/12/2026 (atualizado; versão inicial de 23/12/2026) · **Responsável:** NTEC Educação e Treinamentos Ltda (CNPJ 50.959.187/0001-23), Divinópolis/MG · **Confidencial.**
 
 > Este pacote foi preparado com apoio de uma IA para que a revisão comece pelos fatos. **Nenhum dos textos foi revisado por advogado** e nenhuma citação de lei deste pacote foi conferida por profissional. A análise anterior (arquivo 05) também é de apoio, não é parecer.
 
@@ -16,7 +16,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 | Individual | Só pessoa física, por projeto | R$ 1.990 por projeto, validade 12 meses, com renovação automática no cartão a cada 12 meses até o cliente cancelar; sem renovação, 3 meses em somente leitura e exclusão |
 | Empresa | Empresas | R$ 350 por usuário padrão e R$ 650 por usuário premium, por mês (administrador não cobrado); no pagamento anual, 10 meses pagos de 12; mínimo de 10 usuários |
 
-**Já em produção:** cadastro e uso, cobrança pelo Mercado Pago (links gerados pela equipe; autoatendimento do cliente construído e desligado), devolução de pagamento pelo painel (prazo de desistência de 7 dias), avisos por e-mail de fim de plano e exclusão automática com avisos. **Ainda não existe:** assinatura mensal automática no cartão, emissão integrada de nota fiscal (hoje à mão).
+**Já em produção:** cadastro e uso, cobrança pelo Mercado Pago (links gerados pela equipe; autoatendimento do cliente construído e desligado), devolução de pagamento pelo painel (prazo de desistência de 7 dias), avisos por e-mail de fim de plano e exclusão automática com avisos, **renovação automática no cartão** (anual ou mensal, criada pela equipe pelo painel, pelo Mercado Pago) e **emissão integrada de nota fiscal de serviço** pelo eNotas (automática depois de cada pagamento aprovado; **nenhuma nota real foi emitida ainda**: a emissão aguarda a orientação do contador sobre CNAE e códigos). **Ainda não existe:** autoatendimento do cliente com os dados da nota (desligado).
 
 ## 2. O que pedimos ao advogado
 
@@ -50,7 +50,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 
 **Média:**
 
-6. **Renovação automática e assinatura mensal.** Os Termos §4 já descrevem renovação automática na assinatura mensal "quando a cobrança automática estiver ativa" e cancelamento a qualquer momento. A cláusula atende ao CDC e à informação prévia? Falta algo antes de ligar a cobrança recorrente no cartão?
+6. **Renovação automática e assinatura mensal.** A renovação automática no cartão já está disponível (ver pergunta 18, que detalha a cláusula atual dos Termos §3, §4 e §5). Antes de ampliar o uso, falta algo além do que a pergunta 18 cobre, em especial sobre reajuste de preço e aviso prévio da cobrança?
 7. **Atraso de pagamento.** O texto diz que, passado o prazo do aviso, o acesso vira somente leitura e **nenhum dado é apagado por atraso**. Há risco nisso, ou convém acrescentar algo (juros, multa, prazo)?
 8. **Limitação de responsabilidade** (§10): teto igual ao valor pago nos 12 meses anteriores. Vale para empresas? E para o plano Grátis (teto de R$ 0) e para consumidores (CDC, art. 51)? O teto deve valer para danos de proteção de dados ou ter um teto próprio no DPA?
 9. **Encarregado (DPO).** Hoje o texto diz "pessoa designada pela NTEC" e o contato é privacidade@fcapex.com.br; o nome ainda não foi preenchido. A NTEC se enquadra como agente de tratamento de pequeno porte (dispensa de nomear encarregado, mantido o canal)? Se nomear, quem pode ser (pessoa física ou jurídica)?
@@ -60,7 +60,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 
 **Baixa / confirmar:**
 
-13. **Dados de cobrança e fiscais.** A Política cita nome, CPF/CNPJ e endereço "informados na compra". O sistema passou a guardá-los (digitados pelo operador) para emitir a nota fiscal pelo **eNotas**, um novo fornecedor que recebe esses dados. Qual prazo de guarda, o eNotas entra na lista de suboperadores e há transferência internacional? *(mapa itens 10 e 10-A)*
+13. **Dados de cobrança e fiscais.** A Política cita nome, CPF/CNPJ e endereço "informados na compra". O sistema passou a guardá-los (digitados pelo operador) para emitir a nota fiscal pelo **eNotas (eNotas Emissor)**, um fornecedor que recebe esses dados. Qual prazo de guarda, o eNotas entra na lista de suboperadores e há transferência internacional? *(mapa itens 10 e 10-A)*
 14. **Prazos de guarda sem definição:** histórico de exclusões, pedidos e pagamentos, registro de auditoria interno. Qual prazo adotar e como dizer na Política? *(mapa itens 9–11)*
 15. **Auditoria interna da equipe.** A Política não descreve o registro das ações da equipe da NTEC sobre contas de clientes nem o acesso direto ao banco. Deve descrever?
 16. **Foro:** Divinópolis/MG, com ressalva do foro do consumidor. Adequado?
