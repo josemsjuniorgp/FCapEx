@@ -64,7 +64,7 @@ export function ContratarDialogo({ empresaId, plano, onFechar }: { empresaId: st
     e.preventDefault(); setErro(null); setEnviando(true);
     let link: string;
     try {
-      const id = await criarPedidoDoCliente(empresaId, { plano: tipo, ciclo: item.ciclo, padrao, premium, parcelas, pessoaFisica });
+      const id = await criarPedidoDoCliente(empresaId, { plano: tipo, ciclo: item.ciclo, padrao, premium, parcelas, pessoaFisica: tipo === 'individual' || pessoaFisica });
       try { link = await gerarLinkDoPedido(id); }
       catch (x) { setErro(`A cobrança foi criada, mas o link de pagamento não saiu: ${(x as Error).message} Tente de novo pela lista abaixo.`); setEnviando(false); await carregar(); return; }
     } catch (x) { setErro((x as Error).message); setEnviando(false); return; }
@@ -111,7 +111,8 @@ export function ContratarDialogo({ empresaId, plano, onFechar }: { empresaId: st
               {Array.from({ length: maxParcelas }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? 'À vista' : `Até ${n}x`}</option>)}
             </select>
           </label>
-          {!plano.pessoa_fisica && (
+          {tipo === 'individual' && <p className="note" style={{ margin: 0 }}>O plano Individual é só para pessoa física (o download em Excel é liberado 7 dias depois do início do plano). Empresas contratam o plano Empresa.</p>}
+          {tipo === 'empresa' && !plano.pessoa_fisica && (
             <label className="row" style={{ gap: 8 }}>
               <input type="checkbox" checked={pessoaFisica} onChange={e => setPessoaFisica(e.target.checked)} />
               <span>Estou contratando como pessoa física <span className="note">(o download em Excel é liberado 7 dias depois do início do plano)</span></span>

@@ -174,14 +174,14 @@ describe('renovação no cartão: Individual e Empresa, automática ou mensal', 
     expect(funcaoAssinatura).toMatch(/jaCanceladaNoMercadoPago\(r\.status, texto\)/);
   });
   it('a primeira cobrança do cartão não pode ficar a mais de 800 dias (a janela do banco): avisa antes de enviar', () => {
-    const agora = Date.parse('2026-12-28T12:00:00Z'), base = { plano: 'individual' as const, padrao: 0, premium: 0, valorCentavos: 149000, email: 'a@b.co', agora };
+    const agora = Date.parse('2026-12-28T12:00:00Z'), base = { plano: 'individual' as const, padrao: 0, premium: 0, valorCentavos: 199000, email: 'a@b.co', agora };
     expect(erroDaRenovacao({ ...base, primeiraCobranca: '2027-12-28T15:00:00Z' })).toBeNull();
     expect(erroDaRenovacao({ ...base, primeiraCobranca: '2028-12-28T15:00:00Z' })).toBeNull();
     expect(erroDaRenovacao({ ...base, primeiraCobranca: '2029-12-28T15:00:00Z' })).toMatch(/mais de 2 anos/);
     expect(erroDaRenovacao({ ...base, primeiraCobranca: null })).toBeNull();
   });
-  it('preços sugeridos: Individual R$ 1.490 (12 meses) e R$ 169,90 (mensal); Empresa como antes', () => {
-    expect(valorDaRenovacao({ plano: 'individual', meses: 12, padrao: 0, premium: 0 })).toBe(149000);
+  it('preços sugeridos: Individual R$ 1.990 (12 meses) e R$ 169,90 (mensal); Empresa como antes', () => {
+    expect(valorDaRenovacao({ plano: 'individual', meses: 12, padrao: 0, premium: 0 })).toBe(199000);
     expect(valorDaRenovacao({ plano: 'individual', meses: 1, padrao: 0, premium: 0 })).toBe(16990);
     expect(valorDaRenovacao({ plano: 'empresa', meses: 1, padrao: 6, premium: 4 })).toBe(470000);
     expect(valorDaRenovacao({ plano: 'empresa', meses: 12, padrao: 6, premium: 4 })).toBe(4700000);

@@ -347,12 +347,13 @@ npm run test:db   # segurança do banco: isolamento, papéis, revisões, tributo
 npm run test:e2e  # 19 roteiros no navegador contra o Supabase local (Docker + Playwright)
 ```
 Roteiros em `e2e/`: principal, codigo, moedas, tributos, fretes, larguras, bdi, maturidade, desfazer, viabilidade, projeto, opex, cronograma, carteira, legal, convite, aceite. Helpers em `e2e/util.cjs` (nav, projeto, aba, capex).
+6c. **Conferir o desconto de 17% do plano Empresa anual (pedido do responsável em 28/12/2026).** Verificar, ponta a ponta e com valores reais, que quem compra o Empresa **anual** paga 10 meses pelo preço de 12 (cerca de 17% de desconto): na tela de Cobrança do operador (valor sugerido), no autoatendimento (Contratar), no link do Mercado Pago (valor e parcelas), no pedido gravado e na renovação automática. Conferir também o texto "cerca de 17%" na página de planos, no FAQ e nos Termos (2 meses grátis em 12 = 16,67%). Hoje o cálculo é `meses pagos = 10` em `src/dominio/precos.ts` e `preco_cobranca` (testado no banco e no Vitest), mas ainda não foi conferido numa compra real.
+6d. **Plano Individual mudou (28/12/2026):** R$ 1.990 por 12 meses (antes R$ 1.490), 4 usuários (um por papel), renovação automática e só para pessoa física. Falta: (a) o responsável aplicar a migração 55 no Supabase (preço no banco); (b) decidir se a mudança nos Termos (Individual com renovação automática, só pessoa física) troca `VERSAO_TERMOS` (obriga todos a aceitar de novo) ou espera a revisão do advogado; (c) o banco ainda não **barra** empresa (CNPJ) no plano Individual: hoje a regra está só nos textos e nas telas.
 
 ## Plano comercial (em pausa, retomar depois)
 Documento com o checklist completo (fases 0 a 5, decisões, preços, custos):
 https://claude.ai/artifact/JYN8UwLNZzY9P8GDnkZHjr
-- Decidido: público-alvo; planos Grátis (1 projeto, 30 linhas por Mapa, 1 usuário), Individual (R$ 1.490 por projeto,
-  12 meses, 1 usuário = 4 pessoas, 1 por papel; sem renovação: 3 meses somente leitura e depois apaga, com avisos por
+- Decidido: público-alvo; planos Grátis (1 projeto, 30 linhas por Mapa, 1 usuário), Individual (R$ 1.990 por projeto desde 28/12/2026 — antes R$ 1.490; só pessoa física; 12 meses, 4 usuários, 1 por papel; renovação automática no cartão (mensal R$ 169,90); sem renovação: 3 meses somente leitura e depois apaga, com avisos por
   e-mail 30/7/1 dias e opção de baixar em Excel) e Empresa (preço atual, decidido em 21/12/2026: usuário padrão R$ 350/mês e premium R$ 650/mês, contrato a partir de 10 usuários;
   mensal ou anual = 10 meses pelo preço de 12; antes eram R$ 400/R$ 350 por faixa).
 - Próximo passo: Fase 1 (Supabase Pro + banco em São Paulo, Vercel Pro, app.fcapex.com.br, homologação, monitoramento,

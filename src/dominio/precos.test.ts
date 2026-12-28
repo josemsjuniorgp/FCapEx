@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { descricaoDaCobranca, emReais, mesesDaCobranca, parcelasMaximas, reaisParaCentavos, valorDaCobranca } from './precos';
 
 describe('preço da cobrança', () => {
-  it('Individual: R$ 1.490 por projeto', () => { expect(valorDaCobranca({ plano: 'individual', ciclo: null, padrao: 0, premium: 0 })).toBe(149000); });
+  it('Individual: R$ 1.990 por projeto', () => { expect(valorDaCobranca({ plano: 'individual', ciclo: null, padrao: 0, premium: 0 })).toBe(199000); });
   it('Empresa mensal: padrão R$ 350 e premium R$ 650 por usuário', () => {
     expect(valorDaCobranca({ plano: 'empresa', ciclo: 'mensal', padrao: 6, premium: 4 })).toBe(6 * 35000 + 4 * 65000);
   });

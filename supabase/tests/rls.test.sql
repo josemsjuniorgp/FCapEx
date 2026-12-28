@@ -2004,7 +2004,7 @@ select pg_temp.confere(not has_table_privilege('authenticated', 'public.platafor
   and has_function_privilege('authenticated', 'public.pode_gerar_link(uuid)', 'execute'), 'privilégios do autoatendimento de cobrança');
 select pg_temp.confere((select valor from public.plataforma_config where chave = 'autoatendimento_cobranca') = 'desligado', 'o autoatendimento nasce desligado');
 select pg_temp.confere(public.preco_cobranca('empresa', 'anual', 6, 5) = 5350000 and public.preco_cobranca('empresa', 'mensal', 6, 5) = 535000
-  and public.preco_cobranca('individual', null, null, null) = 149000 and public.preco_cobranca('empresa', 'anual', 10, 0) = 3500000, 'preço calculado no banco: R$ 350 padrão, R$ 650 premium, ano = 10 meses');
+  and public.preco_cobranca('individual', null, null, null) = 199000 and public.preco_cobranca('empresa', 'anual', 10, 0) = 3500000, 'preço calculado no banco: R$ 350 padrão, R$ 650 premium, ano = 10 meses');
 
 -- desligado: o administrador não contrata; quem opera a plataforma sim
 select pg_temp.como('00000000-0000-0000-0000-000000000232');
@@ -2014,7 +2014,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
 select pg_temp.confere(public.cobranca_disponivel(), 'operador: sempre disponível');
 insert into ids select 'CO', public.criar_pedido_cliente((select v from ids where k='CC'), 'individual', null, null, null, 1);
 reset role;
-select pg_temp.confere((select valor_centavos = 149000 and status = 'aberto' from public.pedidos where id = (select v from ids where k='CO')), 'operador cria pela mesma função');
+select pg_temp.confere((select valor_centavos = 199000 and status = 'aberto' from public.pedidos where id = (select v from ids where k='CO')), 'operador cria pela mesma função');
 update public.pedidos set status = 'cancelado' where id = (select v from ids where k='CO');
 
 -- ligado
@@ -2042,7 +2042,7 @@ reset role;
 select pg_temp.confere((select valor_centavos = 5350000 and parcelas_max = 12 and meses = 12 and usuarios_admin = 1 and usuarios_padrao = 6 and usuarios_premium = 5 and not renovacao
   and criado_por = '00000000-0000-0000-0000-000000000232' from public.pedidos where id = (select v from ids where k='C1')), 'anual: valor do banco (R$ 53.500), 12x, vagas e quem criou');
 select pg_temp.confere((select valor_centavos = 535000 and parcelas_max = 1 and meses = 1 from public.pedidos where id = (select v from ids where k='C2')), 'mensal: valor do banco e parcela única mesmo pedindo 12x');
-select pg_temp.confere((select valor_centavos = 149000 and parcelas_max = 3 and ciclo is null and usuarios_padrao is null from public.pedidos where id = (select v from ids where k='C3')), 'Individual: R$ 1.490, ignora ciclo e vagas enviados');
+select pg_temp.confere((select valor_centavos = 199000 and parcelas_max = 3 and ciclo is null and usuarios_padrao is null from public.pedidos where id = (select v from ids where k='C3')), 'Individual: R$ 1.990, ignora ciclo e vagas enviados');
 select pg_temp.confere((select pessoa_fisica from public.empresas where id = (select v from ids where k='CC')), 'pessoa física declarada pelo contratante liga a marca');
 select pg_temp.confere((select plano from public.empresas where id = (select v from ids where k='CC')) = 'gratis', 'criar a cobrança não muda o plano');
 select pg_temp.confere((select count(*) from public.auditoria_operador where empresa_id = (select v from ids where k='CC') and acao = 'gerar_cobranca') = 0, 'cobrança do cliente não entra na auditoria do operador');
@@ -2510,9 +2510,9 @@ insert into ids values ('RE', public.criar_empresa('Empresa Renovação Empresa'
 reset role;
 
 -- preços e privilégios
-select pg_temp.confere(public.preco_cobranca('individual', null, null, null) = 149000 and public.preco_cobranca('individual', 'anual', null, null) = 149000
+select pg_temp.confere(public.preco_cobranca('individual', null, null, null) = 199000 and public.preco_cobranca('individual', 'anual', null, null) = 199000
   and public.preco_cobranca('individual', 'mensal', null, null) = 16990 and public.preco_cobranca('empresa', 'anual', 6, 4) = 4700000 and public.preco_cobranca('empresa', 'mensal', 6, 4) = 470000,
-  'preços: Individual R$ 1.490 (12 meses) e R$ 169,90 (mensal); Empresa como antes');
+  'preços: Individual R$ 1.990 (12 meses) e R$ 169,90 (mensal); Empresa como antes');
 select pg_temp.confere(has_function_privilege('authenticated', 'public.criar_renovacao(uuid,text,integer,integer,integer,bigint,text,jsonb,timestamptz,integer)', 'execute')
   and not has_function_privilege('anon', 'public.criar_renovacao(uuid,text,integer,integer,integer,bigint,text,jsonb,timestamptz,integer)', 'execute')
   and has_function_privilege('authenticated', 'public.listar_renovacoes(uuid)', 'execute') and not has_function_privilege('anon', 'public.listar_renovacoes(uuid)', 'execute'), 'privilégios de criar_renovacao e listar_renovacoes');
@@ -2536,24 +2536,24 @@ select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individu
 insert into ids select 'R1', public.criar_renovacao((select v from ids where k='RI'), 'individual', 12, null, null, null, ' Pagador@Cartao.co ', null, now() + interval '365 days');
 select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 1, null, null, null, 'b@c.co')$q$, (select v from ids where k='RI')), 'duas renovações em andamento');
 reset role;
-select pg_temp.confere((select valor_centavos = 149000 and plano = 'individual' and meses = 12 and pagador_email = 'pagador@cartao.co' and usuarios_admin = 1 and usuarios_padrao = 0 and usuarios_premium = 0
+select pg_temp.confere((select valor_centavos = 199000 and plano = 'individual' and meses = 12 and pagador_email = 'pagador@cartao.co' and usuarios_admin = 1 and usuarios_padrao = 0 and usuarios_premium = 0
   and inicio_previsto > now() + interval '364 days' and descricao = 'FCapEx Individual · renovação anual' and status = 'aguardando' from public.assinaturas where id = (select v from ids where k='R1')),
   'renovação automática do Individual criada com o preço do banco');
 select pg_temp.confere((select count(*) = 1 from public.auditoria_operador where acao = 'gerar_assinatura' and empresa_id = (select v from ids where k='RI')
   and detalhes ->> 'plano' = 'individual' and (detalhes ->> 'meses')::int = 12 and detalhes::text !~* 'pagador|cartao'), 'auditoria da renovação com plano e período, sem e-mail');
 set role service_role;
-select pg_temp.confere((select r ->> 'resultado' = 'pronto' and r ->> 'plano' = 'individual' and (r ->> 'meses')::int = 12 and (r ->> 'valor_centavos')::bigint = 149000
+select pg_temp.confere((select r ->> 'resultado' = 'pronto' and r ->> 'plano' = 'individual' and (r ->> 'meses')::int = 12 and (r ->> 'valor_centavos')::bigint = 199000
   and (r ->> 'inicio')::timestamptz > now() + interval '364 days' from (select public.preparar_assinatura_link((select v from ids where k='R1')) r) q), 'o link parte da data prevista (fim do primeiro ano)');
 select public.registrar_assinatura_link((select v from ids where k='R1'), 'mp-ren-1', 'https://mp/checkout/ren-1', (now() + interval '365 days'));
-select public.registrar_assinatura_mp((select v from ids where k='R1'), 'mp-ren-1', 'authorized', 149000, now() + interval '365 days');
+select public.registrar_assinatura_mp((select v from ids where k='R1'), 'mp-ren-1', 'authorized', 199000, now() + interval '365 days');
 reset role;
 -- cobrança anual aprovada no dia da renovação: vira pedido do Individual de 12 meses
 update public.empresas set plano = 'individual', ciclo = null, plano_inicio = now() - interval '364 days', plano_fim = now() + interval '1 day' where id = (select v from ids where k='RI');
 create temp table fimri0 as select plano_fim from public.empresas where id = (select v from ids where k='RI');
 set role service_role;
-select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='R1'), 'mp-ren-1', 'pg-r1', 'approved', 149000, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'cobrança anual aprovada aplicada');
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='R1'), 'mp-ren-1', 'pg-r1', 'approved', 199000, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'cobrança anual aprovada aplicada');
 reset role;
-select pg_temp.confere((select count(*) = 1 and bool_and(plano = 'individual' and ciclo is null and meses = 12 and status = 'pago' and valor_centavos = 149000 and renovacao
+select pg_temp.confere((select count(*) = 1 and bool_and(plano = 'individual' and ciclo is null and meses = 12 and status = 'pago' and valor_centavos = 199000 and renovacao
   and usuarios_admin is null and descricao like '%cobrança anual') from public.pedidos where assinatura_id = (select v from ids where k='R1')), 'a cobrança anual vira um pedido pago do Individual de 12 meses');
 select pg_temp.confere((select e.plano = 'individual' and e.plano_fim > (select plano_fim from fimri0) + interval '360 days' and e.plano_fim < (select plano_fim from fimri0) + interval '370 days'
   from public.empresas e where e.id = (select v from ids where k='RI')), 'a renovação soma 12 meses ao fim do plano');

@@ -5,6 +5,7 @@ import { assinaturaValida, emCentavos, hmacHex, idDoManifesto, lerAssinatura, re
 import { decidirEstorno } from '../../supabase/functions/cobranca-estorno/estorno';
 import { montarPreferencia } from '../../supabase/functions/cobranca-link/preferencia';
 import migracao50 from '../../supabase/migrations/20261222000050_cobranca_autoatendimento.sql?raw';
+import migracao55 from '../../supabase/migrations/20261228000055_preco_individual_1990.sql?raw';
 import funcaoLink from '../../supabase/functions/cobranca-link/index.ts?raw';
 
 const PEDIDO = '3f2b8a4e-1c5d-4e6f-8a9b-0c1d2e3f4a5b';
@@ -77,8 +78,11 @@ describe('preferência do Checkout Pro', () => {
 
 describe('preço do autoatendimento: o banco e o navegador usam os mesmos números', () => {
   const sql = migracao50;
+  it('o preço do Individual no banco (migração 55, a mais recente) é o de precos.ts', () => {
+    expect(migracao55).toContain(`else ${PRECO_INDIVIDUAL}::bigint end`);
+    expect(migracao55).toContain(`::bigint * ${PRECO_EMPRESA_PADRAO_MES} +`);
+  });
   it('os valores da função preco_cobranca são os de precos.ts', () => {
-    expect(sql).toContain(`when 'individual' then ${PRECO_INDIVIDUAL}::bigint`);
     expect(sql).toContain(`::bigint * ${PRECO_EMPRESA_PADRAO_MES} +`);
     expect(sql).toContain(`::bigint * ${PRECO_EMPRESA_PREMIUM_MES})`);
     expect(sql).toContain(`when 'anual' then ${MESES_PAGOS_NO_ANO} else 1 end`);

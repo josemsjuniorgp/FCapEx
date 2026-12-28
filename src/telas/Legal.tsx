@@ -54,7 +54,7 @@ export function Termos() {
       <p>O FCapEx tem planos <b>Grátis</b>, <b>Individual</b> e <b>Empresa</b>. Os limites, valores e condições de cada plano estão na página de Planos vigente na data da contratação.</p>
       <ul>
         <li><b>Grátis:</b> para conhecer o sistema, com limites de uso (por exemplo, número de projetos, de linhas por Mapa e de usuários). A conta Grátis sem nenhum acesso por 30 dias é excluída, como explica a seção 5.</li>
-        <li><b>Individual:</b> compra por projeto, com validade de 12 meses, sem renovação automática, para um usuário de cada papel (até 4 pessoas). Pode ser contratado por pessoa física ou por empresa.</li>
+        <li><b>Individual:</b> compra por projeto, com validade de 12 meses, para <b>pessoa física</b>, com 4 usuários (um por papel). A renovação é automática no cartão a cada 12 meses, até você cancelar.</li>
         <li><b>Empresa:</b> assinatura mensal ou anual, com <b>no mínimo 10 usuários</b> (padrão e premium, fora o Administrador). O contrato define as vagas de Administrador, de usuário padrão e de usuário premium (seção 2); cada usuário é uma pessoa.</li>
       </ul>
       <p>Podemos ajustar planos e preços. A mudança não afeta o período já pago e só vale para você a partir da próxima contratação ou renovação, com aviso prévio por e-mail.</p>

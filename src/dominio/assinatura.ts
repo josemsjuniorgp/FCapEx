@@ -67,7 +67,7 @@ export function erroDaRenovacao(o: { plano: PlanoDaRenovacao; padrao: number; pr
     if (o.padrao < 0 || o.premium < 0) return 'Informe as vagas de usuário padrão e premium.';
     if (o.padrao + o.premium < MINIMO_USUARIOS_EMPRESA) return `O plano Empresa precisa de no mínimo ${MINIMO_USUARIOS_EMPRESA} usuários (padrão + premium).`;
   }
-  if (o.valorCentavos === null || o.valorCentavos <= 0) return 'Informe um valor válido (por exemplo 1.490,00).';
+  if (o.valorCentavos === null || o.valorCentavos <= 0) return 'Informe um valor válido (por exemplo 1.990,00).';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email.trim()) || o.email.trim().length > 200) return 'Informe o e-mail da conta do Mercado Pago de quem vai pagar.';
   if (o.primeiraCobranca) {   // a mesma janela do banco: de amanhã até 800 dias
     const dias = (new Date(o.primeiraCobranca).getTime() - (o.agora ?? Date.now())) / 86400000;

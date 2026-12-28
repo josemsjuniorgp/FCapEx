@@ -53,7 +53,7 @@ Gerar e cancelar cobranças ficam no registro de auditoria do operador. Os pagam
 
 O administrador da empresa vê, na página **Plano**, o botão **Contratar ou renovar**. Ele escolhe o plano e as vagas, vê o total, e vai para a página de pagamento do Mercado Pago (cartão, Pix ou boleto). Ao aprovar, o plano é liberado sozinho (mesmo caminho da D1) e ele volta para a página Plano.
 
-- **O preço é calculado no banco** (`preco_cobranca`): o navegador nunca manda valor. Empresa: R$ 350 por usuário padrão e R$ 650 por premium, por mês; administrador não é cobrado; pagando 12 meses de uma vez, 10 meses. Individual: R$ 1.490. Um teste (Vitest) garante que os números do banco e do navegador são os mesmos.
+- **O preço é calculado no banco** (`preco_cobranca`): o navegador nunca manda valor. Empresa: R$ 350 por usuário padrão e R$ 650 por premium, por mês; administrador não é cobrado; pagando 12 meses de uma vez, 10 meses. Individual: R$ 1.990 por 12 meses (R$ 169,90 por mês na renovação mensal), plano só para pessoa física (desde 28/12/2026; antes R$ 1.490). Um teste (Vitest) garante que os números do banco e do navegador são os mesmos.
 - **Quem pode:** só o administrador da empresa (e quem opera a plataforma). Membro comum e estranhos são barrados pelo banco.
 - **Regras:** Empresa com no mínimo 10 usuários (padrão + premium); não dá para ficar abaixo do que a empresa já usa; com o plano em vigor, não reduz vagas nem troca de plano (isso fica com a equipe); no máximo 5 cobranças em aberto. Renovação (mesmo plano em vigor) soma ao fim atual; senão conta a partir do pagamento. Parcelamento no cartão (até 12x) só nos pagamentos de 12 meses.
 - **Pessoa física:** o contratante pode marcar que compra como pessoa física; isso liga o marcador (download em Excel liberado 7 dias depois do início do plano).
@@ -121,7 +121,7 @@ Sem os quatro primeiros (chave, empresa, alíquota e item/código), a função r
 
 ## Renovação no cartão: automática ou mensal (fases D3 e D3b)
 
-No diálogo **Cobrança** da empresa existe **um só formulário**. O operador escolhe o **plano** (Individual: 1 projeto, 12 meses; ou Empresa) e a **renovação**. Não existe mais "pagamento único": toda cobrança nasce com uma das duas renovações abaixo. O cliente não vê nada de novo na página Plano.
+No diálogo **Cobrança** da empresa existe **um só formulário**. O operador escolhe o **plano** (Individual, só pessoa física: 1 projeto, 12 meses, 4 usuários; ou Empresa) e a **renovação**. Não existe mais "pagamento único": toda cobrança nasce com uma das duas renovações abaixo. O cliente não vê nada de novo na página Plano.
 
 | Renovação | O que o cliente recebe | Primeira cobrança do cartão | Valores sugeridos |
 |---|---|---|---|

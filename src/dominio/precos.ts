@@ -1,13 +1,13 @@
 /**
  * Preço de uma cobrança (valores em centavos). O operador vê o valor sugerido, pode ajustar (desconto negociado) e o banco guarda o valor final.
  * Plano Empresa: preço por usuário/mês, diferente para usuário padrão e premium; o administrador não é cobrado (o contrato exige no mínimo
- * 10 usuários padrão + premium). Pagando o ano de uma vez, são 10 meses pelo preço de 12. Individual: R$ 1.490 por projeto, 12 meses.
+ * 10 usuários padrão + premium). Pagando o ano de uma vez, são 10 meses pelo preço de 12. Individual (só pessoa física): R$ 1.990 por projeto, 12 meses.
  */
 import type { Ciclo } from './planos';
 
 export const PRECO_EMPRESA_PADRAO_MES = 35000;
 export const PRECO_EMPRESA_PREMIUM_MES = 65000;
-export const PRECO_INDIVIDUAL = 149000;
+export const PRECO_INDIVIDUAL = 199000;
 export const PRECO_INDIVIDUAL_MES = 16990;   // renovação mensal do Individual
 export const MESES_PAGOS_NO_ANO = 10;
 export const PARCELAS_MAXIMAS = 12;
@@ -22,7 +22,7 @@ export function valorDaCobranca(c: ItemCobranca): number {
   return c.ciclo === 'anual' ? mensal * MESES_PAGOS_NO_ANO : mensal;
 }
 
-/** Valor sugerido da renovação no cartão, em centavos: mensal (Individual R$ 169,90; Empresa por vaga) ou automática anual (R$ 1.490; Empresa 10 meses). */
+/** Valor sugerido da renovação no cartão, em centavos: mensal (Individual R$ 169,90; Empresa por vaga) ou automática anual (R$ 1.990; Empresa 10 meses). */
 export function valorDaRenovacao(c: { plano: PlanoCobranca; meses: 1 | 12; padrao: number; premium: number }): number {
   if (c.plano === 'individual') return c.meses === 1 ? PRECO_INDIVIDUAL_MES : PRECO_INDIVIDUAL;
   return valorDaCobranca({ plano: 'empresa', ciclo: c.meses === 12 ? 'anual' : 'mensal', padrao: c.padrao, premium: c.premium });

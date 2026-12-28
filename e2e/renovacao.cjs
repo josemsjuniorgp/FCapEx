@@ -96,13 +96,13 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     if (psql(`select plano from public.empresas where nome = '${empresa}'`) !== 'individual') throw new Error('a empresa deveria ser Individual');
   });
 
-  await passo('tela simples do Individual: só o plano, a renovação (automática marcada), o valor R$ 1.490,00 e o aviso claro; sem "pagamento único"', async () => {
+  await passo('tela simples do Individual: só o plano, a renovação (automática marcada), o valor R$ 1.990,00 e o aviso claro; sem "pagamento único"', async () => {
     await abrir();
     const f = formulario();
     if (await f.getByLabel('Usuários padrão').count()) throw new Error('o Individual não tem vagas de usuário');
     if (!(await f.getByRole('radio', { name: /Renovação automática/ }).isChecked())) throw new Error('a renovação automática deveria vir marcada');
     if (await f.getByRole('radio', { name: /nico|Sem renovação/i }).count()) throw new Error('não existe mais pagamento único');
-    if ((await f.getByLabel('Valor da cobrança em reais').inputValue()) !== '1.490,00') throw new Error('valor sugerido errado');
+    if ((await f.getByLabel('Valor da cobrança em reais').inputValue()) !== '1.990,00') throw new Error('valor sugerido errado');
     const aviso = f.getByRole('note', { name: 'Aviso da renovação' });
     await aviso.getByText(/2 links/).waitFor();
     await aviso.getByText(/sem parcelas|à vista/).first().waitFor();
@@ -123,7 +123,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     await f.getByRole('button', { name: 'Gerar links do plano e da renovação' }).click();
     await p.getByText('Links gerados. Copie a mensagem e envie ao cliente.').last().waitFor();
     const msg = await dialogo().getByLabel('Texto da mensagem para o cliente').inputValue();
-    if (!/1\.490,00/.test(msg) || !/127\.0\.0\.1:54399\/pagar\//.test(msg) || !/127\.0\.0\.1:54399\/assinar\//.test(msg)) throw new Error('mensagem sem os dois links ou sem o valor: ' + msg.slice(0, 300));
+    if (!/1\.990,00/.test(msg) || !/127\.0\.0\.1:54399\/pagar\//.test(msg) || !/127\.0\.0\.1:54399\/assinar\//.test(msg)) throw new Error('mensagem sem os dois links ou sem o valor: ' + msg.slice(0, 300));
     if (!msg.includes(EMAIL_PAGADOR)) throw new Error('a mensagem deveria citar o e-mail da conta do Mercado Pago');
     const emDoze = psql(`select to_char(((now() at time zone 'America/Sao_Paulo')::date + interval '12 months')::date, 'DD/MM/YYYY')`);
     if (!msg.includes(emDoze) && !psql(`select to_char(plano_fim at time zone 'America/Sao_Paulo', 'DD/MM/YYYY') from public.empresas where nome = '${empresa}'`).split('/').length) throw new Error('mensagem sem data');
@@ -134,34 +134,34 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
   });
 
   let idAss1;
-  await passo('o Mercado Pago recebeu a assinatura anual (frequência 12 meses, R$ 1.490, pendente, 1ª cobrança no fim do 1º ano) e o banco o pedido do 1º ano', async () => {
+  await passo('o Mercado Pago recebeu a assinatura anual (frequência 12 meses, R$ 1.990, pendente, 1ª cobrança no fim do 1º ano) e o banco o pedido do 1º ano', async () => {
     const lista = await assinaturasNoMp();
     if (lista.length !== 1) throw new Error('o Mercado Pago deveria ter 1 assinatura, tem ' + lista.length);
     const a = lista[0]; idAss1 = ass('id');
-    if (a.status !== 'pending' || a.payer_email !== EMAIL_PAGADOR || a.auto_recurring.transaction_amount !== 1490 || a.auto_recurring.frequency !== 12 || a.auto_recurring.frequency_type !== 'months' || a.external_reference !== idAss1)
+    if (a.status !== 'pending' || a.payer_email !== EMAIL_PAGADOR || a.auto_recurring.transaction_amount !== 1990 || a.auto_recurring.frequency !== 12 || a.auto_recurring.frequency_type !== 'months' || a.external_reference !== idAss1)
       throw new Error('corpo enviado ao Mercado Pago errado: ' + JSON.stringify(a).slice(0, 400));
     if (!/Individual/.test(a.reason) || a.reason.length > 60) throw new Error('motivo errado: ' + a.reason);
     const inicio = new Date(a.auto_recurring.start_date).getTime(), dia = 86400000, daqui = inicio - Date.now();
     if (!(daqui > 11.9 * 30 * dia && daqui < 12.1 * 31 * dia)) throw new Error('a 1ª cobrança do cartão deveria ser daqui a ~12 meses: ' + a.auto_recurring.start_date);
-    if (ass("plano || '|' || meses || '|' || valor_centavos || '|' || status") !== 'individual|12|149000|aguardando') throw new Error('assinatura no banco errada: ' + ass("plano || '|' || meses || '|' || valor_centavos"));
+    if (ass("plano || '|' || meses || '|' || valor_centavos || '|' || status") !== 'individual|12|199000|aguardando') throw new Error('assinatura no banco errada: ' + ass("plano || '|' || meses || '|' || valor_centavos"));
     const ped = psql(`select status || '|' || valor_centavos || '|' || plano || '|' || meses from public.pedidos where empresa_nome = '${empresa}' and descricao like 'FCapEx Individual%' order by criado_em desc limit 1`);
-    if (ped !== 'aberto|149000|individual|12') throw new Error('pedido do 1º ano errado: ' + ped);
+    if (ped !== 'aberto|199000|individual|12') throw new Error('pedido do 1º ano errado: ' + ped);
     const prefs = await (await fetch(`${MPFALSO}/_teste/preferencias`)).json();
     const pr = prefs[prefs.length - 1];
-    if (pr.items[0].unit_price !== 1490 || !pr.payment_methods.installments) throw new Error('o link do 1º ano deveria aceitar parcelas: ' + JSON.stringify(pr.payment_methods));
+    if (pr.items[0].unit_price !== 1990 || !pr.payment_methods.installments) throw new Error('o link do 1º ano deveria aceitar parcelas: ' + JSON.stringify(pr.payment_methods));
   });
 
   const mpId = () => ass('mp_assinatura_id');
 
-  await passo('o cliente põe o cartão: a renovação fica ativa; a cobrança anual de R$ 1.490 aprovada soma 12 meses ao plano e vira pedido pago', async () => {
+  await passo('o cliente põe o cartão: a renovação fica ativa; a cobrança anual de R$ 1.990 aprovada soma 12 meses ao plano e vira pedido pago', async () => {
     await post('/_teste/assinatura', { id: mpId(), status: 'authorized', next_payment_date: new Date(Date.now() + 365 * 86400000).toISOString() });
     const r0 = await aviso(mpId(), 'subscription_preapproval');
     if (r0.corpo?.resultado !== 'atualizada' || ass('status') !== 'ativa') throw new Error('deveria estar ativa: ' + JSON.stringify(r0));
     const fim0 = planoFim();
-    const r = await mensalidade(ass('id'), mpId(), { valor: 1490 });
+    const r = await mensalidade(ass('id'), mpId(), { valor: 1990 });
     if (r.status !== 200 || r.corpo?.resultado !== 'aplicado') throw new Error('resposta inesperada: ' + JSON.stringify(r));
     const ped = r.corpo.pedido;
-    if (psql(`select status || '|' || renovacao || '|' || valor_centavos || '|' || meses || '|' || coalesce(ciclo, 'sem') || '|' || plano from public.pedidos where id = '${ped}'`) !== 'pago|true|149000|12|sem|individual') throw new Error('pedido da cobrança anual errado');
+    if (psql(`select status || '|' || renovacao || '|' || valor_centavos || '|' || meses || '|' || coalesce(ciclo, 'sem') || '|' || plano from public.pedidos where id = '${ped}'`) !== 'pago|true|199000|12|sem|individual') throw new Error('pedido da cobrança anual errado');
     if (psql(`select (plano_fim = '${fim0}'::timestamptz + interval '12 months') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar 12 meses');
     await esperar(async () => (await emissoes()).length === 1);
     await reabrir();
@@ -172,7 +172,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
   await passo('cancelar a renovação automática pede confirmação e cancela no Mercado Pago; o formulário volta', async () => {
     await bloco().getByRole('button', { name: 'Cancelar renovação' }).click();
     const c = dialogo().getByRole('group', { name: 'Confirmar cancelamento da renovação' });
-    await c.getByText(/Cancelar a renovação de R\$\s?1\.490,00 por ano\?/).waitFor();
+    await c.getByText(/Cancelar a renovação de R\$\s?1\.990,00 por ano\?/).waitFor();
     await c.getByRole('button', { name: 'Confirmar cancelamento da renovação' }).click();
     await p.getByText('Renovação cancelada.').last().waitFor();
     if ((await assinaturasNoMp())[0].status !== 'cancelled' || ass('status') !== 'cancelada') throw new Error('deveria estar cancelada no Mercado Pago e no banco');

@@ -158,7 +158,7 @@ Cada empresa tem um **plano**, que aparece no item **Plano** do menu, com o que 
 | Plano | Projetos | Linhas por Mapa de Preços | Pessoas |
 |---|---|---|---|
 | **Grátis** | 1 | até 30 | 1 (só você) |
-| **Individual** | 1 | sem limite | até 4, **uma em cada papel** (Administrador, Orçamentista, Gerência e Somente leitura) |
+| **Individual** | 1 | sem limite | 4 usuários, **um em cada papel** (Administrador, Orçamentista, Gerência e Somente leitura) |
 | **Empresa** | sem limite | sem limite | o número de usuários contratados; cada usuário é uma pessoa |
 | **Sem limites** | sem limite | sem limite | sem limite |
 

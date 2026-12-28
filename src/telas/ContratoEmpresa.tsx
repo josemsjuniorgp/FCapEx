@@ -67,7 +67,7 @@ export function ContratoDialogo({ empresa, onFechar, onFeito }: { empresa?: Card
       } else {
         const id = await criarEmpresaContratada(nome.trim(), paraApi(f));
         let avisoPf = '';
-        if (pessoaFisica) { try { await definirPessoaFisica(id, true); } catch (x) { avisoPf = ` Atenção: não consegui marcar pessoa física (${(x as Error).message}).`; } }
+        if (pessoaFisica || f.plano === 'individual') { try { await definirPessoaFisica(id, true); } catch (x) { avisoPf = ` Atenção: não consegui marcar pessoa física (${(x as Error).message}).`; } }
         try {
           await convidarMembro(id, email.trim(), 'admin');
           avisar(`Empresa "${nome.trim()}" criada e convite enviado para ${email.trim()}.${avisoPf}`);
@@ -125,8 +125,8 @@ export function ContratoDialogo({ empresa, onFechar, onFeito }: { empresa?: Card
         )}
         {comDatas && (
           <label className="row" style={{ gap: 8 }}>
-            <input type="checkbox" checked={pessoaFisica} onChange={e => setPessoaFisica(e.target.checked)} />
-            <span>Contratante é pessoa física <span className="note">(o Excel só é liberado 7 dias depois do início do plano, a garantia do consumidor)</span></span>
+            <input type="checkbox" checked={pessoaFisica || (novo && f.plano === 'individual')} disabled={novo && f.plano === 'individual'} onChange={e => setPessoaFisica(e.target.checked)} />
+            <span>Contratante é pessoa física <span className="note">{novo && f.plano === 'individual' ? '(o plano Individual é só para pessoa física; o Excel só é liberado 7 dias depois do início do plano)' : '(o Excel só é liberado 7 dias depois do início do plano, a garantia do consumidor)'}</span></span>
           </label>
         )}
         {problema && <div className="banner" role="alert">{problema}</div>}

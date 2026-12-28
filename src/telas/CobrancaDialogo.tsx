@@ -82,7 +82,7 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   const problemaBase = comRenovacao
     ? erroDaRenovacao({ plano, padrao, premium, valorCentavos: valorRenovacao, email, primeiraCobranca: mensal ? null : primeiraCobranca })
     : plano === 'empresa' ? erroDoContrato({ plano: 'empresa', ciclo: 'anual', inicio: '', fim: '', admin, padrao, premium }) : null;
-  const problema = !mensal && valorCentavos === null ? 'Informe um valor válido (por exemplo 1.490,00).' : problemaBase;
+  const problema = !mensal && valorCentavos === null ? 'Informe um valor válido (por exemplo 1.990,00).' : problemaBase;
   const mostraProblema = problema && (email.trim() !== '' || !/e-mail/.test(problema));
   const erroComprador = compradorEmBranco(comprador) ? null : erroDoComprador(comprador);   // em branco = informa depois, no pedido pago
   const podeEnviar = !enviando && !problema && valorCentavos !== null && !erroComprador;
@@ -163,7 +163,7 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
             {renovacoes === null && <div className="banner" role="note">A renovação no cartão (automática ou mensal) fica disponível depois de atualizar o banco (migração 54). Por enquanto, só o pagamento avulso por link.</div>}
             <label className="fld">Plano
               <select value={plano} onChange={e => { setPlano(e.target.value as PlanoCobranca); setValorTexto(null); setValorRenovTexto(null); }}>
-                <option value="individual">Individual (1 projeto, 12 meses)</option>
+                <option value="individual">Individual (pessoa física, 1 projeto, 12 meses)</option>
                 <option value="empresa">Empresa</option>
               </select>
             </label>

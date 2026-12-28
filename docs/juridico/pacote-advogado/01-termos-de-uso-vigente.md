@@ -24,7 +24,7 @@ O FCapEx é operado por NTEC Educação e Treinamentos Ltda, CNPJ 50.959.187/000
 O FCapEx tem planos **Grátis**, **Individual** e **Empresa**. Os limites, valores e condições de cada plano estão na página de Planos vigente na data da contratação.
 
 - **Grátis:** para conhecer o sistema, com limites de uso (por exemplo, número de projetos, de linhas por Mapa e de usuários). A conta Grátis sem nenhum acesso por 30 dias é excluída, como explica a seção 5.
-- **Individual:** compra por projeto, com validade de 12 meses, sem renovação automática, para um usuário de cada papel (até 4 pessoas). Pode ser contratado por pessoa física ou por empresa.
+- **Individual:** compra por projeto, com validade de 12 meses, para pessoa física, com 4 usuários (um por papel). A renovação é automática no cartão a cada 12 meses, até o cliente cancelar.
 - **Empresa:** assinatura mensal ou anual, com **no mínimo 10 usuários** (padrão e premium, fora o Administrador). O contrato define as vagas de Administrador, de usuário padrão e de usuário premium (seção 2); cada usuário é uma pessoa.
 
 Podemos ajustar planos e preços. A mudança não afeta o período já pago e só vale para você a partir da próxima contratação ou renovação, com aviso prévio por e-mail.

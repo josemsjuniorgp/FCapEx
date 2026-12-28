@@ -13,7 +13,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 | Plano | Para quem | Condição |
 |---|---|---|
 | Grátis | Conhecer o sistema | Limites de uso; conta sem acesso por 30 dias é excluída, com aviso 7 dias antes |
-| Individual | Pessoa física ou empresa, por projeto | R$ 1.490 por projeto, validade 12 meses, sem renovação automática; depois, 3 meses em somente leitura e exclusão |
+| Individual | Só pessoa física, por projeto | R$ 1.990 por projeto, validade 12 meses, com renovação automática no cartão a cada 12 meses até o cliente cancelar; sem renovação, 3 meses em somente leitura e exclusão |
 | Empresa | Empresas | R$ 350 por usuário padrão e R$ 650 por usuário premium, por mês (administrador não cobrado); no pagamento anual, 10 meses pagos de 12; mínimo de 10 usuários |
 
 **Já em produção:** cadastro e uso, cobrança pelo Mercado Pago (links gerados pela equipe; autoatendimento do cliente construído e desligado), devolução de pagamento pelo painel (prazo de desistência de 7 dias), avisos por e-mail de fim de plano e exclusão automática com avisos. **Ainda não existe:** assinatura mensal automática no cartão, emissão integrada de nota fiscal (hoje à mão).
