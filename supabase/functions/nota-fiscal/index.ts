@@ -8,8 +8,8 @@
 // Fluxo de "cancelar": o banco só deixa cancelar nota autorizada (preparar_cancelamento_nota) -> POST /vendas/{id}/cancelar; se o eNotas respondeu ok, a nota fica "cancelada"
 //   (ponto a confirmar no primeiro teste real: se a prefeitura responder depois, ajustar para ficar "cancelando" até a consulta).
 // Falhar aqui NUNCA desfaz o pagamento nem o plano: a nota é uma etapa separada e repetível.
-// Segredos (Edge Functions > Secrets): ENOTAS_API_KEY, ENOTAS_TIPO_NFE (número do tipo serviço em TipoNFe) e ENOTAS_AMBIENTE = producao (o eNotas não tem teste);
-//   opcionais: ENOTAS_ISS_ALIQUOTA, ENOTAS_DESCRICAO_PREFIXO, ENOTAS_SERVICO_EXTRA (JSON), ENOTAS_API_BASE.
+// Segredos (Edge Functions > Secrets): ENOTAS_API_KEY e ENOTAS_AMBIENTE = producao (o eNotas não tem teste);
+//   opcionais: ENOTAS_ISS_ALIQUOTA, ENOTAS_DESCRICAO_PREFIXO, ENOTAS_SERVICO_EXTRA (JSON, vai na venda), ENOTAS_PRODUTO_EXTRA (JSON, vai no produto), ENOTAS_API_BASE.
 // Publique com "Verify JWT" LIGADO.
 
 import { iguaisSemPressa, lerConfig, lerVenda, montarVenda, motivoCurto, type ConfigNota, type PedidoParaNota } from './nota.ts';

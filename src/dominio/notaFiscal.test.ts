@@ -17,7 +17,7 @@ const valido = (): CompradorForm => ({
   endereco: { cep: '30130-160', logradouro: 'Rua Sergipe', numero: '1014', complemento: '7º andar', bairro: 'Funcionários', cidade: 'Belo Horizonte', uf: 'mg' },
 });
 const env = (o: Record<string, string>) => (n: string) => o[n];
-const CONFIG_OK = { ENOTAS_API_KEY: 'chave', ENOTAS_TIPO_NFE: '1', ENOTAS_AMBIENTE: 'producao' };
+const CONFIG_OK = { ENOTAS_API_KEY: 'chave', ENOTAS_AMBIENTE: 'producao' };
 
 describe('CPF e CNPJ', () => {
   it('confere os dígitos do CPF', () => {
@@ -107,8 +107,9 @@ describe('configuração e corpo da venda (eNotas Emissor)', () => {
   it('lista o que falta configurar', () => {
     const f = lerConfig(env({}));
     expect(f.ok).toBe(false);
-    expect(!f.ok && f.faltam.map(x => x.split(' ')[0])).toEqual(['ENOTAS_API_KEY', 'ENOTAS_TIPO_NFE', 'ENOTAS_AMBIENTE']);
-    expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_TIPO_NFE: 'abc' }))).toMatchObject({ ok: false });
+    expect(!f.ok && f.faltam.map(x => x.split(' ')[0])).toEqual(['ENOTAS_API_KEY', 'ENOTAS_AMBIENTE']);
+    expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_PRODUTO_EXTRA: '[1]' }))).toMatchObject({ ok: false });
+    expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_PRODUTO_EXTRA: '{quebrado' }))).toMatchObject({ ok: false });
     expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_ISS_ALIQUOTA: 'abc' }))).toMatchObject({ ok: false });
     expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_SERVICO_EXTRA: '[1]' }))).toMatchObject({ ok: false });
     expect(lerConfig(env({ ...CONFIG_OK, ENOTAS_SERVICO_EXTRA: '{quebrado' }))).toMatchObject({ ok: false });
@@ -120,7 +121,6 @@ describe('configuração e corpo da venda (eNotas Emissor)', () => {
     const p = lerConfig(env({ ...CONFIG_OK, ENOTAS_ISS_ALIQUOTA: '2,5' }));
     expect(p.ok && p.config.ambiente).toBe('producao');
     expect(p.ok && p.config.aliquotaIss).toBe(2.5);
-    expect(p.ok && p.config.tipoNfe).toBe(1);
     expect(p.ok && p.config.apiBase).toBe('https://app.enotas.com.br/api');
   });
   it('a alíquota é opcional (vale a do cadastro da empresa no eNotas)', () => {
@@ -135,7 +135,7 @@ describe('configuração e corpo da venda (eNotas Emissor)', () => {
     expect(c).toMatchObject({ idExterno: `fcapex-${PEDIDO}`, valorTotal: 53500, quandoEmitirNFe: 0, enviarNFeCliente: true, meioPagamento: 0, data: '05/01/2027', vencimento: '05/01/2027', aliquotaIss: 2 });
     expect(c.cliente).toMatchObject({ nome: 'Construtora Exemplo Ltda', cpfCnpj: '11222333000181', email: 'financeiro@exemplo.com.br' });
     expect(c.cliente.endereco).toMatchObject({ pais: 'Brasil', uf: 'MG', codigoIbgeUf: 31, cidade: 'Belo Horizonte', cep: '30130160', numero: '1014', complemento: '7º andar' });
-    expect(c.produto).toEqual({ nome: 'Licenciamento de uso do software FCapEx', idExterno: ID_PRODUTO, valorTotal: 53500, tipoNFe: 1 });
+    expect(c.produto).toEqual({ nome: 'Licenciamento de uso do software FCapEx', idExterno: ID_PRODUTO, valorTotal: 53500, tipoNFe: 0 });
     expect(c.discriminacao).toBe('Licenciamento de uso do software FCapEx — Plano Empresa anual');
   });
   it('sem alíquota configurada ela não vai no corpo; sem complemento também não', () => {
@@ -149,6 +149,13 @@ describe('configuração e corpo da venda (eNotas Emissor)', () => {
     const c = montarVenda(pedido, cfg({ ENOTAS_SERVICO_EXTRA: '{"municipioPrestacao":{"codigoIbge":3106200},"porcentagemIr":1.5}' }), AGORA) as Record<string, any>;
     expect(c.municipioPrestacao).toEqual({ codigoIbge: 3106200 });
     expect(c.porcentagemIr).toBe(1.5);
+  });
+  it('permite mandar o código de tributação do serviço dentro do produto por segredo', () => {
+    const c = montarVenda(pedido, cfg({ ENOTAS_PRODUTO_EXTRA: '{"codigoTributacaoNacional":{"code":"01.05.01","description":"Licenciamento"},"aliquotaIss":2}' }), AGORA) as Record<string, any>;
+    expect(c.produto.codigoTributacaoNacional).toEqual({ code: '01.05.01', description: 'Licenciamento' });
+    expect(c.produto.aliquotaIss).toBe(2);
+    expect(c.produto.tipoNFe).toBe(0);
+    expect(c.produto.valorTotal).toBe(53500);
   });
   it('limita o tamanho da descrição', () => {
     const c = montarVenda({ ...pedido, descricao: 'x'.repeat(900) }, cfg(), AGORA) as Record<string, any>;

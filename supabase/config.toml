@@ -409,7 +409,7 @@ MP_API_BASE = "http://host.docker.internal:54399"
 ENOTAS_API_KEY = "CHAVE-DE-TESTE-ENOTAS"
 ENOTAS_API_BASE = "http://host.docker.internal:54398/api"
 ENOTAS_AMBIENTE = "producao"
-ENOTAS_TIPO_NFE = "1"
+ENOTAS_PRODUTO_EXTRA = "{\"codigoTributacaoMunicipal\":{\"valor\":\"001\",\"descricao\":\"Teste\"}}"
 ENOTAS_ISS_ALIQUOTA = "2"
 ENOTAS_WEBHOOK_TOKEN = "token-de-teste-do-webhook-de-notas"
 

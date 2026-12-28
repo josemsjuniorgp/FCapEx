@@ -1,5 +1,6 @@
 // Regras puras da nota fiscal (NFS-e) pelo eNotas Emissor (API de Vendas): configuração, corpo da venda, leitura da resposta e token.
-// Sem Deno nem rede: o Vitest testa. Usadas pela função nota-fiscal (emitir, consultar e cancelar).
+// Sem Deno nem rede: o Vitest testa.
+// O item da lista de serviços e o código de tributação do município/nacional ficam no PRODUTO (cadastro no eNotas ou ENOTAS_PRODUTO_EXTRA). Usadas pela função nota-fiscal (emitir, consultar e cancelar).
 // API: https://app.enotas.com.br/api (REST, JSON, Authorization: Basic <API Key>). Referência: https://app.enotas.com.br/swagger (precisa de login).
 //   POST /vendas                      cria ou atualiza a venda (cliente e produto vão juntos; o idExterno impede duplicar) -> { vendaId }
 //   GET  /vendas/{vendaId}            situação da venda e da nota (nfe)
@@ -12,13 +13,15 @@ export interface PedidoParaNota { id_externo: string; descricao: string; valor_c
 
 export interface ConfigNota {
   apiBase: string; chave: string; ambiente: 'producao';
-  tipoNfe: number;                 // número do tipo "serviço" (NFS-e) em TipoNFe, no swagger
+  produtoExtra: Record<string, unknown>;   // campos a mais do produto (serviço): codigoTributacaoMunicipal, codigoTributacaoNacional, aliquotaIss…
   aliquotaIss: number | null;      // opcional: se vazio, vale a do cadastro da empresa no eNotas
   prefixoDescricao: string; extra: Record<string, unknown>;
 }
 
 const LIMITE_DESCRICAO = 400;
 const PREFIXO_PADRAO = 'Licenciamento de uso do software FCapEx';
+/** TipoNFe do swagger: 0 = NFS-e (serviço). O FCapEx só emite nota de serviço. */
+export const TIPO_NFE_SERVICO = 0;
 export const ID_PRODUTO = 'fcapex-licenca';   // o produto (serviço) da venda no eNotas: um só, reaproveitado em todas as notas
 
 /** Lê os segredos ENOTAS_*. Devolve o que falta (nomes) ou a configuração pronta. */
@@ -26,8 +29,6 @@ export function lerConfig(get: (nome: string) => string | undefined): { ok: true
   const v = (n: string) => (get(n) ?? '').trim();
   const faltam: string[] = [];
   if (!v('ENOTAS_API_KEY')) faltam.push('ENOTAS_API_KEY');
-  const tipo = Number(v('ENOTAS_TIPO_NFE'));
-  if (v('ENOTAS_TIPO_NFE') === '' || !Number.isInteger(tipo) || tipo < 0) faltam.push('ENOTAS_TIPO_NFE (número do tipo "serviço" em TipoNFe, no swagger)');
   if (!v('ENOTAS_AMBIENTE').toLowerCase().startsWith('prod')) faltam.push('ENOTAS_AMBIENTE (precisa ser "producao": o eNotas não tem teste, toda nota enviada é real)');
   let aliquota: number | null = null;
   if (v('ENOTAS_ISS_ALIQUOTA') !== '') {
@@ -41,12 +42,19 @@ export function lerConfig(get: (nome: string) => string | undefined): { ok: true
       if (j && typeof j === 'object' && !Array.isArray(j)) extra = j as Record<string, unknown>; else faltam.push('ENOTAS_SERVICO_EXTRA (precisa ser um objeto JSON)');
     } catch { faltam.push('ENOTAS_SERVICO_EXTRA (JSON inválido)'); }
   }
+  let produtoExtra: Record<string, unknown> = {};
+  if (v('ENOTAS_PRODUTO_EXTRA')) {
+    try {
+      const j = JSON.parse(v('ENOTAS_PRODUTO_EXTRA'));
+      if (j && typeof j === 'object' && !Array.isArray(j)) produtoExtra = j as Record<string, unknown>; else faltam.push('ENOTAS_PRODUTO_EXTRA (precisa ser um objeto JSON)');
+    } catch { faltam.push('ENOTAS_PRODUTO_EXTRA (JSON inválido)'); }
+  }
   if (faltam.length) return { ok: false, faltam };
   return {
     ok: true,
     config: {
       apiBase: (v('ENOTAS_API_BASE') || 'https://app.enotas.com.br/api').replace(/\/+$/, ''),
-      chave: v('ENOTAS_API_KEY'), ambiente: 'producao', tipoNfe: tipo, aliquotaIss: aliquota,
+      chave: v('ENOTAS_API_KEY'), ambiente: 'producao', produtoExtra, aliquotaIss: aliquota,
       prefixoDescricao: v('ENOTAS_DESCRICAO_PREFIXO') || PREFIXO_PADRAO, extra,
     },
   };
@@ -85,7 +93,7 @@ export function montarVenda(p: PedidoParaNota, c: ConfigNota, agora = new Date()
     },
     data: hoje,
     vencimento: hoje,
-    produto: { nome: c.prefixoDescricao.slice(0, 120), idExterno: ID_PRODUTO, valorTotal: reais, tipoNFe: c.tipoNfe },
+    produto: { nome: c.prefixoDescricao.slice(0, 120), idExterno: ID_PRODUTO, valorTotal: reais, tipoNFe: TIPO_NFE_SERVICO, ...c.produtoExtra },
     valorTotal: reais,
     quandoEmitirNFe: 0,          // 0 = na venda
     enviarNFeCliente: true,      // o eNotas manda o PDF para o e-mail do comprador

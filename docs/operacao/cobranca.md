@@ -91,16 +91,16 @@ Depois de cada pagamento aprovado o sistema envia a venda ao **eNotas Emissor** 
 | Segredo | O que é |
 |---|---|
 | `ENOTAS_API_KEY` | Chave da API (eNotas > **API e Integração**). Gere uma nova e **nunca cole a chave em conversa, e-mail ou imagem**. |
-| `ENOTAS_TIPO_NFE` | Número do tipo "serviço" (NFS-e) na lista `TipoNFe` do swagger. |
 | `ENOTAS_AMBIENTE` | Precisa ser `producao` (a chave de segurança descrita acima). |
 | `ENOTAS_ISS_ALIQUOTA` | Opcional: alíquota de ISS em % (ex.: `2`). Sem ela vale a do cadastro da empresa no eNotas. **Defina com o contador.** |
 | `ENOTAS_DESCRICAO_PREFIXO` | Opcional: início do texto do serviço na nota. Padrão: "Licenciamento de uso do software FCapEx". |
 | `ENOTAS_SERVICO_EXTRA` | Opcional: JSON com campos a mais da venda (ex.: `municipioPrestacao`, retenções `porcentagemIr`…, campos da reforma tributária), sem mexer no código. |
+| `ENOTAS_PRODUTO_EXTRA` | Opcional: JSON com campos a mais do **produto** (o serviço) da venda, como `codigoTributacaoMunicipal` (`{valor, descricao}`), `codigoTributacaoNacional` (`{code, description}`) e `aliquotaIss`. Alternativa: cadastrar o produto no eNotas com o código externo `fcapex-licenca`. **Os códigos vêm do contador.** |
 | `ENOTAS_API_BASE` | Opcional. Só para testes; o padrão é `https://app.enotas.com.br/api`. |
 
-O item da lista de serviços (LC 116), o código do município, o CNAE e o regime ficam no **cadastro da empresa e do produto dentro do eNotas** (a NTEC já emite por lá), não mais aqui.
+O tipo da nota é fixo: **0 = NFS-e (serviço)**. O item da lista de serviços (LC 116), o código de tributação do município/nacional e a alíquota ficam no **produto** (cadastro no eNotas ou `ENOTAS_PRODUTO_EXTRA`); o CNAE e o regime, no cadastro da empresa no eNotas.
 
-Sem `ENOTAS_API_KEY`, `ENOTAS_TIPO_NFE` e `ENOTAS_AMBIENTE=producao`, a função responde "Nota fiscal ainda não configurada" e nada é enviado.
+Sem `ENOTAS_API_KEY` e `ENOTAS_AMBIENTE=producao`, a função responde "Nota fiscal ainda não configurada" e nada é enviado.
 
 ### Como colocar no ar
 
@@ -116,7 +116,7 @@ O swagger não documenta, e a leitura foi escrita para **não errar para o lado 
 
 - o significado dos números de `nfe.situacao` (tabela `SITUACOES_NFE` em `supabase/functions/nota-fiscal/nota.ts`, hoje vazia);
 - onde o eNotas devolve o número, o código de verificação, o PDF e o XML (a leitura procura em `nfe.prefeitura` e em `nfe`);
-- os campos obrigatórios do cliente/endereço (em especial o código IBGE da cidade) e do produto;
+- se a prefeitura exige o código IBGE da cidade do comprador (o swagger não o marca como obrigatório; hoje só o estado vai com código) e se o produto precisa dos códigos de tributação;
 - se o cancelamento responde na hora ou só depois (hoje a nota vira "cancelada" quando o eNotas responde "ok").
 
 ### Limites conhecidos
