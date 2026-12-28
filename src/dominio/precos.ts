@@ -8,6 +8,7 @@ import type { Ciclo } from './planos';
 export const PRECO_EMPRESA_PADRAO_MES = 35000;
 export const PRECO_EMPRESA_PREMIUM_MES = 65000;
 export const PRECO_INDIVIDUAL = 149000;
+export const PRECO_INDIVIDUAL_MES = 16990;   // renovação mensal do Individual
 export const MESES_PAGOS_NO_ANO = 10;
 export const PARCELAS_MAXIMAS = 12;
 
@@ -19,6 +20,12 @@ export function valorDaCobranca(c: ItemCobranca): number {
   if (c.plano === 'individual') return PRECO_INDIVIDUAL;
   const mensal = Math.max(0, c.padrao) * PRECO_EMPRESA_PADRAO_MES + Math.max(0, c.premium) * PRECO_EMPRESA_PREMIUM_MES;
   return c.ciclo === 'anual' ? mensal * MESES_PAGOS_NO_ANO : mensal;
+}
+
+/** Valor sugerido da renovação no cartão, em centavos: mensal (Individual R$ 169,90; Empresa por vaga) ou automática anual (R$ 1.490; Empresa 10 meses). */
+export function valorDaRenovacao(c: { plano: PlanoCobranca; meses: 1 | 12; padrao: number; premium: number }): number {
+  if (c.plano === 'individual') return c.meses === 1 ? PRECO_INDIVIDUAL_MES : PRECO_INDIVIDUAL;
+  return valorDaCobranca({ plano: 'empresa', ciclo: c.meses === 12 ? 'anual' : 'mensal', padrao: c.padrao, premium: c.premium });
 }
 
 /** Parcelamento só no pagamento de 12 meses (Individual e Empresa anual). */

@@ -34,8 +34,8 @@ export const ACOES_AUDITORIA: [AcaoAuditoria, string][] = [
   ['dados_nota', 'Informou os dados da nota fiscal'],
   ['emitir_nota', 'Pediu uma nota fiscal'],
   ['cancelar_nota', 'Cancelou uma nota fiscal'],
-  ['gerar_assinatura', 'Criou uma assinatura mensal'],
-  ['cancelar_assinatura', 'Cancelou uma assinatura mensal'],
+  ['gerar_assinatura', 'Criou uma renovação no cartão'],
+  ['cancelar_assinatura', 'Cancelou uma renovação no cartão'],
 ];
 
 const NOME_PLANO: Record<string, string> = { gratis: 'Grátis', individual: 'Individual', empresa: 'Empresa', ilimitado: 'Sem limites' };
@@ -86,7 +86,8 @@ export function detalhesDaAcao(r: Pick<RegistroAuditoria, 'acao' | 'detalhes'>):
     case 'cancelar_assinatura': {
       const centavos = Number(d.valor_centavos);
       const partes: string[] = [];
-      if (Number.isFinite(centavos) && centavos > 0) partes.push(`${(centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ')} por mês`);
+      if (d.plano) partes.push(`Plano ${valorDoContrato('plano', d.plano)}`);
+      if (Number.isFinite(centavos) && centavos > 0) partes.push(`${(centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ')} ${Number(d.meses) === 12 ? 'por ano' : 'por mês'}`);
       if (r.acao === 'gerar_assinatura' && (Number(d.usuarios_padrao) > 0 || Number(d.usuarios_premium) > 0)) partes.push(`${Number(d.usuarios_padrao) || 0} padrão + ${Number(d.usuarios_premium) || 0} premium`);
       return partes.length ? [partes.join(' · ')] : [];
     }

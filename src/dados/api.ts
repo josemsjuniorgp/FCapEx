@@ -1062,20 +1062,25 @@ export const emitirNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id
 export const cancelarNotaDoPedido = (pedidoId: string) => funcaoDeNota({ pedido_id: pedidoId, acao: 'cancelar' });
 
 
-// ---- assinatura mensal no cartão (migração 53 + função "assinatura"; só o operador)
-/** As assinaturas da empresa. Nulo = o banco ainda não tem a migração 53 (o painel esconde o bloco). */
-export async function listarAssinaturas(empresaId: string): Promise<AssinaturaDoPainel[] | null> {
-  const r = await supabase.rpc('listar_assinaturas', { p_empresa: empresaId });
-  if (r.error && funcaoAusente(r.error.message, 'listar_assinaturas')) return null;
+// ---- renovação no cartão, automática ou mensal (migrações 53 e 54 + função "assinatura"; só o operador)
+/** As renovações da empresa. Nulo = o banco ainda não tem a migração 54 (a tela cai no pagamento avulso, sem renovação). */
+export async function listarRenovacoes(empresaId: string): Promise<AssinaturaDoPainel[] | null> {
+  const r = await supabase.rpc('listar_renovacoes', { p_empresa: empresaId });
+  if (r.error && funcaoAusente(r.error.message, 'listar_renovacoes')) return null;
   return ok(r) as AssinaturaDoPainel[];
 }
-export interface NovaAssinatura { padrao: number; premium: number; valorCentavos: number; pagadorEmail: string; comprador: ReturnType<typeof compradorParaEnvio> | null }
-/** Cria a assinatura (ainda sem link) e devolve o id. O valor padrão do banco é o preço mensal; o operador pode ajustar. */
-export async function criarAssinatura(empresaId: string, a: NovaAssinatura): Promise<string> {
-  const r = await supabase.rpc('criar_assinatura', {
-    emp: empresaId, p_padrao: a.padrao, p_premium: a.premium, p_valor_centavos: a.valorCentavos, p_pagador_email: a.pagadorEmail, p_comprador: a.comprador,
+export interface NovaRenovacao {
+  plano: 'individual' | 'empresa'; meses: 1 | 12; admin: number; padrao: number; premium: number; valorCentavos: number; pagadorEmail: string;
+  comprador: ReturnType<typeof compradorParaEnvio> | null;
+  inicio: string | null;   // renovação automática cujo primeiro ano é pago à parte: quando o cartão passa a ser cobrado (ISO)
+}
+/** Cria a renovação (ainda sem link) e devolve o id. O valor padrão do banco é o preço do plano e do período; o operador pode ajustar. */
+export async function criarRenovacao(empresaId: string, a: NovaRenovacao): Promise<string> {
+  const r = await supabase.rpc('criar_renovacao', {
+    emp: empresaId, p_plano: a.plano, p_meses: a.meses, p_padrao: a.plano === 'empresa' ? a.padrao : null, p_premium: a.plano === 'empresa' ? a.premium : null,
+    p_valor_centavos: a.valorCentavos, p_pagador_email: a.pagadorEmail, p_comprador: a.comprador, p_inicio: a.inicio, p_admin: a.plano === 'empresa' ? a.admin : null,
   });
-  if (r.error && funcaoAusente(r.error.message, 'criar_assinatura')) throw new Error(MSG_SEM_ASSINATURA);
+  if (r.error && funcaoAusente(r.error.message, 'criar_renovacao')) throw new Error(MSG_SEM_ASSINATURA);
   return ok(r) as string;
 }
 export async function definirCompradorDaAssinatura(id: string, c: ReturnType<typeof compradorParaEnvio>): Promise<void> {
@@ -1098,5 +1103,5 @@ export async function gerarLinkDaAssinatura(id: string): Promise<string> {
   if (!r.link) throw new Error('O Mercado Pago não devolveu o link da assinatura.');
   return r.link;
 }
-/** Cancela a assinatura no Mercado Pago: não há novas cobranças (o plano já pago vale até o fim do período). */
+/** Cancela a renovação no Mercado Pago: não há novas cobranças (o plano já pago vale até o fim do período). */
 export const cancelarAssinatura = async (id: string) => { await funcaoDeAssinatura({ assinatura_id: id, acao: 'cancelar' }); };

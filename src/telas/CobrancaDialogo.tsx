@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Dialogo, dataHora, useAviso } from '../app/ui';
-import { cancelarNotaDoPedido, cancelarPedido, criarPedido, definirCompradorDoPedido, devolverPedido, emitirNotaDoPedido, gerarLinkDoPedido, listarPedidos, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
+import { cancelarAssinatura, cancelarNotaDoPedido, cancelarPedido, criarPedido, criarRenovacao, definirCompradorDoPedido, devolverPedido, emitirNotaDoPedido, gerarLinkDaAssinatura, gerarLinkDoPedido, listarPedidos, listarRenovacoes, resolverPendenciaPedido, type CardEmpresa, type PedidoCobranca } from '../dados/api';
+import { avisoDaRenovacao, erroDaRenovacao, mensagemParaCliente, type AssinaturaDoPainel, type TipoDeRenovacao } from '../dominio/assinatura';
 import { compradorDoPedido, compradorEmBranco, compradorParaEnvio, compradorVazio, erroDoComprador, linkAbreviel, podeCancelarNota, podeEmitirNota, situacaoDaNota, type CompradorForm } from '../dominio/notaFiscal';
 import { CompradorCampos } from './CompradorNota';
-import { AssinaturaMensal } from './AssinaturaMensal';
+import { copiarTexto, RenovacaoAtual } from './Renovacao';
 import { erroDoContrato, hojeSP, isoParaData, MINIMO_USUARIOS_EMPRESA, somarMeses } from '../dominio/contrato';
 import type { Ciclo } from '../dominio/planos';
-import { descricaoDaCobranca, emReais, mesesDaCobranca, parcelasMaximas, PRECO_EMPRESA_PADRAO_MES, PRECO_EMPRESA_PREMIUM_MES, PRECO_INDIVIDUAL, reaisParaCentavos, valorDaCobranca, type PlanoCobranca } from '../dominio/precos';
+import { descricaoDaCobranca, emReais, mesesDaCobranca, parcelasMaximas, PRECO_EMPRESA_PADRAO_MES, PRECO_EMPRESA_PREMIUM_MES, PRECO_INDIVIDUAL, reaisParaCentavos, valorDaCobranca, valorDaRenovacao, type PlanoCobranca } from '../dominio/precos';
 
 const ROTULO_PAGAMENTO: Record<string, string> = {
   approved: 'aprovado', pending: 'pendente', in_process: 'em análise', rejected: 'recusado', cancelled: 'cancelado', refunded: 'devolvido', charged_back: 'contestado',
@@ -33,16 +34,20 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   const avisar = useAviso();
   const [pedidos, setPedidos] = useState<PedidoCobranca[] | null>(null);
   const [erroLista, setErroLista] = useState<string | null>(null);
+  const [renovacoes, setRenovacoes] = useState<AssinaturaDoPainel[] | null | undefined>(undefined);   // undefined = carregando; null = banco sem a migração 54
   const [plano, setPlano] = useState<PlanoCobranca>(empresa.plano === 'individual' ? 'individual' : 'empresa');
-  const [ciclo, setCiclo] = useState<Ciclo>(empresa.ciclo ?? 'anual');
+  const [tipo, setTipo] = useState<TipoDeRenovacao>('automatica');
   const [admin, setAdmin] = useState(empresa.usuarios_admin ?? 1);
   const [padrao, setPadrao] = useState(empresa.usuarios_padrao ?? 5);
   const [premium, setPremium] = useState(empresa.usuarios_premium ?? 5);
   const [valorTexto, setValorTexto] = useState<string | null>(null);          // nulo = acompanha o valor sugerido
+  const [valorRenovTexto, setValorRenovTexto] = useState<string | null>(null); // renovação automática: nulo = igual ao do primeiro ano
   const [parcelasEscolhidas, setParcelasEscolhidas] = useState(12);
   const [somar, setSomar] = useState(true);                                 // renovação: soma ao fim do plano vigente
+  const [email, setEmail] = useState('');                                    // e-mail da conta do Mercado Pago de quem vai pagar a renovação
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState<string | null>(null);              // texto pronto para o cliente, depois de gerar os links
   const [ocupado, setOcupado] = useState<string | null>(null);                // pedido com uma ação em andamento
   const [devolvendo, setDevolvendo] = useState<string | null>(null);        // pedido com a confirmação de devolução aberta
   const [encerrarPlano, setEncerrarPlano] = useState(true);
@@ -54,44 +59,86 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
   const [agora] = useState(() => Date.now());
   const [erroAcao, setErroAcao] = useState<string | null>(null);              // motivo da última ação que falhou (fica na tela, não some)
 
-  const item = { plano, ciclo: plano === 'empresa' ? ciclo : null, padrao, premium };
-  const sugerido = valorDaCobranca(item);
+  // sem a migração 54 não há renovação no cartão: a tela cai no pagamento avulso de antes
+  const comRenovacao = renovacoes !== null;
+  const emAndamento = renovacoes?.find(a => a.status !== 'cancelada') ?? null;
+  const mensal = comRenovacao && tipo === 'mensal';
+  const meses: 1 | 12 = mensal ? 1 : 12;
+  const item = { plano, ciclo: plano === 'empresa' ? ('anual' as Ciclo) : null, padrao, premium };   // o pagamento por link é sempre o de 12 meses
+  const sugerido = mensal ? valorDaRenovacao({ plano, meses: 1, padrao, premium }) : valorDaCobranca(item);
   const valorCentavos = valorTexto === null ? sugerido : reaisParaCentavos(valorTexto);
+  const valorRenovacao = mensal ? valorCentavos : valorRenovTexto === null ? valorCentavos : reaisParaCentavos(valorRenovTexto);
   const maxParcelas = parcelasMaximas(item);
   const parcelas = Math.min(parcelasEscolhidas, maxParcelas);
-  const problema = plano === 'empresa'
-    ? erroDoContrato({ plano: 'empresa', ciclo, inicio: '', fim: '', admin, padrao, premium })
-    : null;
   // o plano vigente (mesmo plano, ainda dentro do prazo) pode ser renovado; senão a contagem começa no pagamento
   const fimAtual = empresa.plano === plano && empresa.plano_fim && new Date(empresa.plano_fim).getTime() > agora ? isoParaData(empresa.plano_fim) : '';
   const renovacao = !!fimAtual && somar;
   const fimPrevisto = somarMeses(renovacao ? fimAtual : hojeSP(), mesesDaCobranca(item));
   const dataBr = (d: string) => d.split('-').reverse().join('/');
+  // quando o cartão passa a ser cobrado: automática = no fim do primeiro ano; mensal = no fim do plano em vigor, senão ao confirmar o cartão
+  const primeiraCobranca = comRenovacao
+    ? (mensal ? (fimAtual ? empresa.plano_fim : null) : new Date(`${fimPrevisto}T12:00:00-03:00`).toISOString())
+    : null;
+  const problemaBase = comRenovacao
+    ? erroDaRenovacao({ plano, padrao, premium, valorCentavos: valorRenovacao, email, primeiraCobranca: mensal ? null : primeiraCobranca })
+    : plano === 'empresa' ? erroDoContrato({ plano: 'empresa', ciclo: 'anual', inicio: '', fim: '', admin, padrao, premium }) : null;
+  const problema = !mensal && valorCentavos === null ? 'Informe um valor válido (por exemplo 1.490,00).' : problemaBase;
+  const mostraProblema = problema && (email.trim() !== '' || !/e-mail/.test(problema));
   const erroComprador = compradorEmBranco(comprador) ? null : erroDoComprador(comprador);   // em branco = informa depois, no pedido pago
   const podeEnviar = !enviando && !problema && valorCentavos !== null && !erroComprador;
+  const aviso = comRenovacao ? avisoDaRenovacao({ plano, tipo, valorPrimeiroAno: mensal ? null : valorCentavos, parcelas, valorRenovacao, primeiraCobranca }) : null;
 
-  const carregar = useCallback(async () => {
+  const carregarPedidos = useCallback(async () => {
     try { setPedidos(await listarPedidos(empresa.id)); setErroLista(null); }
     catch (e) { setErroLista(e instanceof Error ? e.message : String(e)); }
   }, [empresa.id]);
+  const carregarRenovacoes = useCallback(async () => {
+    try { setRenovacoes(await listarRenovacoes(empresa.id)); }
+    catch (e) { setErroLista(e instanceof Error ? e.message : String(e)); setRenovacoes(undefined); }
+  }, [empresa.id]);
+  const carregar = useCallback(async () => { await Promise.all([carregarPedidos(), carregarRenovacoes()]); }, [carregarPedidos, carregarRenovacoes]);
   useEffect(() => { carregar(); }, [carregar]);
 
   async function gerar(e: FormEvent) {
-    e.preventDefault(); setErro(null);
+    e.preventDefault(); setErro(null); setErroAcao(null); setMensagem(null);
     if (valorCentavos === null || problema) return;
     setEnviando(true);
-    let id: string;
-    try {
-      id = await criarPedido(empresa.id, { plano, ciclo: item.ciclo, admin, padrao, premium, valorCentavos, parcelas, descricao: descricaoDaCobranca(item), renovacao });
-    } catch (x) { setErro((x as Error).message); setEnviando(false); return; }
-    setErroAcao(null);
-    if (!compradorEmBranco(comprador)) {
-      try { await definirCompradorDoPedido(id, compradorParaEnvio(comprador)); setComprador(compradorVazio()); }
-      catch (x) { setErroAcao(`Cobrança criada, mas os dados da nota fiscal não foram salvos: ${(x as Error).message} Use "Dados para a nota" na cobrança depois de paga.`); }
+    const compradorEnvio = compradorEmBranco(comprador) ? null : compradorParaEnvio(comprador);
+    let renovId: string | null = null;
+    // 1) a renovação primeiro: as conferências dela (e-mail, vagas, uma por empresa) falham antes de existir qualquer cobrança
+    if (comRenovacao) {
+      try {
+        renovId = await criarRenovacao(empresa.id, { plano, meses, admin, padrao, premium, valorCentavos: valorRenovacao ?? valorCentavos, pagadorEmail: email.trim(), comprador: compradorEnvio, inicio: mensal ? null : primeiraCobranca });
+      } catch (x) { setErro((x as Error).message); setEnviando(false); return; }
     }
-    try { await gerarLinkDoPedido(id); avisar('Cobrança criada. Copie o link e envie ao cliente.'); }
-    catch (x) { setErroAcao(`Cobrança criada, mas o link de pagamento não saiu: ${(x as Error).message} Use "Gerar link" na lista para tentar de novo.`); }
-    setValorTexto(null); setEnviando(false);
+    // 2) o pagamento do primeiro ano, por link (cartão parcelado, Pix ou boleto); na renovação mensal não há esse passo
+    let pedidoId: string | null = null;
+    let linkPedido: string | null = null;
+    if (!mensal) {
+      try {
+        pedidoId = await criarPedido(empresa.id, { plano, ciclo: item.ciclo, admin, padrao, premium, valorCentavos, parcelas, descricao: descricaoDaCobranca(item), renovacao });
+      } catch (x) {
+        if (renovId) { try { await cancelarAssinatura(renovId); } catch { /* a renovação sem link não cobra nada; o operador a vê e cancela */ } }
+        setErro(`${(x as Error).message}${renovId ? ' A renovação que tinha sido criada foi desfeita.' : ''}`); setEnviando(false); await carregar(); return;
+      }
+      if (compradorEnvio) {
+        try { await definirCompradorDoPedido(pedidoId, compradorEnvio); setComprador(compradorVazio()); }
+        catch (x) { setErroAcao(`Cobrança criada, mas os dados da nota fiscal não foram salvos: ${(x as Error).message} Use "Dados para a nota" na cobrança depois de paga.`); }
+      }
+      try { linkPedido = await gerarLinkDoPedido(pedidoId); }
+      catch (x) { setErroAcao(`Cobrança criada, mas o link de pagamento não saiu: ${(x as Error).message} Use "Gerar link" na lista para tentar de novo.`); }
+    }
+    // 3) o link em que o cliente cadastra o cartão
+    let linkRenov: string | null = null;
+    if (renovId) {
+      try { linkRenov = await gerarLinkDaAssinatura(renovId); }
+      catch (x) { setErroAcao(a => `${a ? a + ' ' : ''}Renovação criada, mas o link do cartão não saiu: ${(x as Error).message} Use "Gerar link da renovação" abaixo para tentar de novo.`); }
+    }
+    if (comRenovacao && (linkRenov || linkPedido)) {
+      setMensagem(mensagemParaCliente({ plano, tipo, valorPrimeiroAno: mensal ? null : valorCentavos, parcelas, valorRenovacao, primeiraCobranca, linkPrimeiroAno: linkPedido, linkRenovacao: linkRenov, emailMercadoPago: email.trim() }));
+      avisar('Links gerados. Copie a mensagem e envie ao cliente.');
+    } else if (linkPedido) avisar('Cobrança criada. Copie o link e envie ao cliente.');
+    setValorTexto(null); setValorRenovTexto(null); setEmail(''); setEnviando(false);
     await carregar(); onFeito();
   }
 
@@ -101,84 +148,116 @@ export function CobrancaDialogo({ empresa, onFechar, onFeito }: { empresa: CardE
     catch (x) { setErroAcao((x as Error).message); await carregar(); onFeito(); }   // a ação pode ter feito parte do trabalho
     finally { setOcupado(null); }
   }
-  async function copiar(link: string, campo: HTMLInputElement | null) {
-    try { await navigator.clipboard.writeText(link); avisar('Link copiado.'); return; } catch { /* tenta o plano B */ }
-    try {
-      campo?.focus(); campo?.select();
-      if (document.execCommand('copy')) { avisar('Link copiado.'); return; }
-    } catch { /* cai na mensagem */ }
-    avisar('Não consegui copiar sozinho. O link está selecionado: use Ctrl+C, ou clique em "Abrir link".');
-  }
+  const copiar = (link: string, campo: HTMLInputElement | null) => copiarTexto(link, campo, avisar);
 
   return (
     <Dialogo titulo={`Cobrança · ${empresa.nome}`} onFechar={onFechar}>
       <div className="stack" style={{ minWidth: 'min(640px, 88vw)', gap: 14 }}>
-        <form className="stack" onSubmit={gerar} style={{ gap: 10 }}>
-          <h3 style={{ margin: 0, fontSize: 15 }}>Nova cobrança</h3>
-          <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-            <label className="fld" style={{ flex: '1 1 180px' }}>Plano
-              <select value={plano} onChange={e => { setPlano(e.target.value as PlanoCobranca); setValorTexto(null); }}>
-                <option value="empresa">Empresa</option>
+        {renovacoes && <RenovacaoAtual lista={renovacoes} recarregar={carregarRenovacoes} onFeito={() => { carregarPedidos(); onFeito(); }} />}
+
+        {emAndamento ? (
+          <p className="note">Esta empresa já tem uma renovação em andamento (acima). Para gerar uma nova cobrança, cancele a renovação antes.</p>
+        ) : (
+          <form className="stack" onSubmit={gerar} style={{ gap: 10 }} aria-label="Nova cobrança">
+            <h3 style={{ margin: 0, fontSize: 15 }}>Nova cobrança</h3>
+            {renovacoes === null && <div className="banner" role="note">A renovação no cartão (automática ou mensal) fica disponível depois de atualizar o banco (migração 54). Por enquanto, só o pagamento avulso por link.</div>}
+            <label className="fld">Plano
+              <select value={plano} onChange={e => { setPlano(e.target.value as PlanoCobranca); setValorTexto(null); setValorRenovTexto(null); }}>
                 <option value="individual">Individual (1 projeto, 12 meses)</option>
+                <option value="empresa">Empresa</option>
               </select>
             </label>
             {plano === 'empresa' && (
-              <label className="fld" style={{ flex: '1 1 180px' }}>Pagamento
-                <select value={ciclo} onChange={e => { setCiclo(e.target.value as Ciclo); setValorTexto(null); }}>
-                  <option value="anual">12 meses de uma vez (paga 10 meses)</option>
-                  <option value="mensal">1 mês</option>
-                </select>
+              <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+                <label className="fld" style={{ flex: '1 1 120px' }}>Administradores
+                  <input className="in" type="number" min={1} max={50} inputMode="numeric" value={admin} onChange={e => setAdmin(num(e.target.value))} /></label>
+                <label className="fld" style={{ flex: '1 1 120px' }}>Usuários padrão
+                  <input className="in" type="number" min={0} max={5000} inputMode="numeric" value={padrao} onChange={e => { setPadrao(num(e.target.value)); setValorTexto(null); setValorRenovTexto(null); }} /></label>
+                <label className="fld" style={{ flex: '1 1 120px' }}>Usuários premium
+                  <input className="in" type="number" min={0} max={5000} inputMode="numeric" value={premium} onChange={e => { setPremium(num(e.target.value)); setValorTexto(null); setValorRenovTexto(null); }} /></label>
+              </div>
+            )}
+            {comRenovacao && (
+              <fieldset className="stack" style={{ gap: 6, border: 'none', margin: 0, padding: 0 }}>
+                <legend style={{ fontWeight: 600, marginBottom: 4 }}>Renovação</legend>
+                <label className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+                  <input type="radio" name="renovacao" checked={tipo === 'automatica'} onChange={() => { setTipo('automatica'); setValorTexto(null); }} />
+                  <span><b>Renovação automática</b> <span className="note">(renova por mais 12 meses, e assim por diante, até cancelar)</span></span>
+                </label>
+                <label className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+                  <input type="radio" name="renovacao" checked={tipo === 'mensal'} onChange={() => { setTipo('mensal'); setValorTexto(null); }} />
+                  <span><b>Renovação mensal</b> <span className="note">(o cartão é cobrado todo mês, até cancelar)</span></span>
+                </label>
+              </fieldset>
+            )}
+            <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+              <label className="fld" style={{ flex: '1 1 180px' }}>{mensal ? 'Valor por mês (R$)' : comRenovacao ? 'Valor do primeiro ano (R$)' : 'Valor (R$)'}
+                <input className="in" inputMode="decimal" aria-label={mensal ? 'Valor mensal em reais' : 'Valor da cobrança em reais'} value={valorTexto ?? (sugerido / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  onChange={e => setValorTexto(e.target.value)} />
+              </label>
+              {!mensal && (
+                <label className="fld" style={{ flex: '1 1 180px' }}>Parcelas no cartão
+                  <select value={parcelas} disabled={maxParcelas === 1} onChange={e => setParcelasEscolhidas(Number(e.target.value))}>
+                    {Array.from({ length: maxParcelas }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? 'À vista' : `Até ${n}x`}</option>)}
+                  </select>
+                </label>
+              )}
+              {comRenovacao && !mensal && (
+                <label className="fld" style={{ flex: '1 1 180px' }}>Valor de cada renovação (R$)
+                  <input className="in" inputMode="decimal" aria-label="Valor de cada renovação em reais" value={valorRenovTexto ?? ((valorCentavos ?? 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    onChange={e => setValorRenovTexto(e.target.value)} />
+                </label>
+              )}
+            </div>
+            {comRenovacao && (
+              <label className="fld">E-mail da conta do Mercado Pago de quem vai pagar
+                <input className="in" type="email" autoComplete="off" maxLength={200} value={email} onChange={e => setEmail(e.target.value)} /></label>
+            )}
+            {!mensal && fimAtual && (
+              <label className="row" style={{ gap: 8 }}>
+                <input type="checkbox" checked={somar} onChange={e => setSomar(e.target.checked)} />
+                <span>Renovação: somar ao plano atual, que vai até {dataBr(fimAtual)} <span className="note">(desmarque se o plano atual ainda não foi pago e deve contar a partir do pagamento)</span></span>
               </label>
             )}
-          </div>
-          {plano === 'empresa' && (
-            <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-              <label className="fld" style={{ flex: '1 1 120px' }}>Administradores
-                <input className="in" type="number" min={1} max={50} inputMode="numeric" value={admin} onChange={e => setAdmin(num(e.target.value))} /></label>
-              <label className="fld" style={{ flex: '1 1 120px' }}>Usuários padrão
-                <input className="in" type="number" min={0} max={5000} inputMode="numeric" value={padrao} onChange={e => { setPadrao(num(e.target.value)); setValorTexto(null); }} /></label>
-              <label className="fld" style={{ flex: '1 1 120px' }}>Usuários premium
-                <input className="in" type="number" min={0} max={5000} inputMode="numeric" value={premium} onChange={e => { setPremium(num(e.target.value)); setValorTexto(null); }} /></label>
+            {aviso && (
+              <div className="banner" role="note" aria-label="Aviso da renovação">
+                <b>{aviso.titulo}</b>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{aviso.linhas.map(l => <li key={l}>{l}</li>)}</ul>
+              </div>
+            )}
+            {!mensal && (
+              <span className="note"><b>Depois do pagamento o plano vai até {dataBr(fimPrevisto)}.</b>{' '}
+                {plano === 'empresa'
+                  ? <>Sugerido: {emReais(sugerido)} ({emReais(PRECO_EMPRESA_PADRAO_MES)} por usuário padrão e {emReais(PRECO_EMPRESA_PREMIUM_MES)} por premium, por mês; paga 10 meses no ano; o administrador não é cobrado; mínimo {MINIMO_USUARIOS_EMPRESA} usuários). Pode ajustar o valor.</>
+                  : <>Sugerido: {emReais(PRECO_INDIVIDUAL)} por projeto, 12 meses. Pode ajustar o valor.</>}
+                {' '}O cliente paga por cartão, Pix ou boleto; ao aprovar, o plano é liberado sozinho. O link vale por 30 dias.
+              </span>
+            )}
+            {mensal && (
+              <span className="note">Sugerido: {emReais(sugerido)} por mês{plano === 'empresa' ? ` (${emReais(PRECO_EMPRESA_PADRAO_MES)} por usuário padrão e ${emReais(PRECO_EMPRESA_PREMIUM_MES)} por premium; mínimo ${MINIMO_USUARIOS_EMPRESA} usuários)` : ''}. Pode ajustar o valor.</span>
+            )}
+            <details>
+              <summary style={{ cursor: 'pointer' }}><b>Dados para a nota fiscal</b> <span className="note">(CPF ou CNPJ e endereço de quem paga; pode deixar para depois do pagamento)</span></summary>
+              <div style={{ marginTop: 8 }}><CompradorCampos valor={comprador} onMudar={setComprador} prefixo="nova cobrança" /></div>
+            </details>
+            {mostraProblema && <div className="banner" role="alert">{problema}</div>}
+            {erroComprador && <div className="banner" role="alert">{erroComprador}</div>}
+            {erro && <div className="banner" role="alert">{erro}</div>}
+            <div className="row">
+              <span className="spacer" />
+              <button className="btn primary" disabled={!podeEnviar}>{enviando ? 'Gerando…' : mensal ? `Criar renovação mensal de ${valorCentavos ? emReais(valorCentavos) : ''}` : comRenovacao ? 'Gerar links do plano e da renovação' : `Gerar link de ${valorCentavos ? emReais(valorCentavos) : 'pagamento'}`}</button>
             </div>
-          )}
-          <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-            <label className="fld" style={{ flex: '1 1 180px' }}>Valor (R$)
-              <input className="in" inputMode="decimal" aria-label="Valor da cobrança em reais" value={valorTexto ?? (sugerido / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                onChange={e => setValorTexto(e.target.value)} />
-            </label>
-            <label className="fld" style={{ flex: '1 1 180px' }}>Parcelas no cartão
-              <select value={parcelas} disabled={maxParcelas === 1} onChange={e => setParcelasEscolhidas(Number(e.target.value))}>
-                {Array.from({ length: maxParcelas }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? 'À vista' : `Até ${n}x`}</option>)}
-              </select>
-            </label>
-          </div>
-          {fimAtual && (
-            <label className="row" style={{ gap: 8 }}>
-              <input type="checkbox" checked={somar} onChange={e => setSomar(e.target.checked)} />
-              <span>Renovação: somar ao plano atual, que vai até {dataBr(fimAtual)} <span className="note">(desmarque se o plano atual ainda não foi pago e deve contar a partir do pagamento)</span></span>
-            </label>
-          )}
-          <span className="note"><b>Depois do pagamento o plano vai até {dataBr(fimPrevisto)}.</b>{' '}
-            {plano === 'empresa'
-              ? <>Sugerido: {emReais(sugerido)} ({emReais(PRECO_EMPRESA_PADRAO_MES)} por usuário padrão e {emReais(PRECO_EMPRESA_PREMIUM_MES)} por premium, por mês; o administrador não é cobrado; mínimo {MINIMO_USUARIOS_EMPRESA} usuários). Pode ajustar o valor para um desconto combinado.</>
-              : <>Sugerido: {emReais(PRECO_INDIVIDUAL)} por projeto, 12 meses. Pode ajustar o valor.</>}
-            {' '}O cliente paga por cartão, Pix ou boleto; ao aprovar, o plano é liberado sozinho. O link vale por 30 dias.
-          </span>
-          <details>
-            <summary style={{ cursor: 'pointer' }}><b>Dados para a nota fiscal</b> <span className="note">(CPF ou CNPJ e endereço de quem paga; pode deixar para depois do pagamento)</span></summary>
-            <div style={{ marginTop: 8 }}><CompradorCampos valor={comprador} onMudar={setComprador} prefixo="nova cobrança" /></div>
-          </details>
-          {problema && <div className="banner" role="alert">{problema}</div>}
-          {erroComprador && <div className="banner" role="alert">{erroComprador}</div>}
-          {valorCentavos === null && <div className="banner" role="alert">Informe um valor válido (por exemplo 1.490,00).</div>}
-          {erro && <div className="banner" role="alert">{erro}</div>}
-          <div className="row">
-            <span className="spacer" />
-            <button className="btn primary" disabled={!podeEnviar}>{enviando ? 'Gerando…' : `Gerar link de ${valorCentavos ? emReais(valorCentavos) : 'pagamento'}`}</button>
-          </div>
-        </form>
+          </form>
+        )}
 
-        <AssinaturaMensal empresa={empresa} onFeito={() => { carregar(); onFeito(); }} />
+        {mensagem && (
+          <div className="stack" style={{ gap: 6 }} role="group" aria-label="Mensagem para o cliente">
+            <b>Mensagem para o cliente</b>
+            <span className="note">Copie e envie por e-mail ou WhatsApp. Ela traz os links e explica como e quando o cliente será cobrado.</span>
+            <textarea className="in" readOnly rows={10} aria-label="Texto da mensagem para o cliente" value={mensagem} onFocus={e => e.currentTarget.select()} />
+            <div className="row"><button className="btn small primary" onClick={ev => copiarTexto(mensagem, ev.currentTarget.parentElement?.previousElementSibling as HTMLTextAreaElement | null, avisar, 'Mensagem copiada.')}>Copiar mensagem para o cliente</button></div>
+          </div>
+        )}
 
         <div className="stack" style={{ gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 15 }}>Cobranças desta empresa</h3>

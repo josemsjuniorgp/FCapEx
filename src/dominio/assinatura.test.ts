@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { assinaturaEmAndamento, erroDaAssinatura, podeCancelarAssinatura, podeGerarLinkAssinatura, situacaoDaAssinatura } from './assinatura';
+import { assinaturaEmAndamento, avisoDaRenovacao, erroDaAssinatura, erroDaRenovacao, mensagemParaCliente, nomeDaRenovacao, periodoDaAssinatura, podeCancelarAssinatura, podeGerarLinkAssinatura, situacaoDaAssinatura } from './assinatura';
+import { valorDaRenovacao } from './precos';
 // as regras do Mercado Pago moram nas funções de servidor, mas não dependem de Deno: dá para testar aqui
 import { idDeAssinaturaValido, registroDaAssinatura, registroDaCobranca } from '../../supabase/functions/cobranca-webhook/assinatura';
-import { iguaisSemPressa, montarAssinatura, motivoCurto } from '../../supabase/functions/assinatura/mp';
+import { iguaisSemPressa, montarAssinatura, motivoCurto, motivoDaAssinatura } from '../../supabase/functions/assinatura/mp';
 import migracao53 from '../../supabase/migrations/20261222000053_assinatura_mensal.sql?raw';
+import migracao54 from '../../supabase/migrations/20261227000054_renovacao_individual_e_anual.sql?raw';
 import funcaoAssinatura from '../../supabase/functions/assinatura/index.ts?raw';
 import funcaoAviso from '../../supabase/functions/cobranca-webhook/index.ts?raw';
 
@@ -159,5 +161,101 @@ describe('o que a migração e as funções de assinatura garantem', () => {
   it('a mensalidade aprovada também pede a nota fiscal, só quando é a primeira vez', () => {
     expect(funcaoAviso).toMatch(/pedirNotaSePreciso\(res\.resultado, res\.pedido\)/);
     expect(funcaoAviso).toMatch(/\['aplicado', 'pago_sem_contrato', 'pago_apos_cancelar'\]/);
+  });
+});
+
+describe('renovação no cartão: Individual e Empresa, automática ou mensal', () => {
+  it('a primeira cobrança do cartão não pode ficar a mais de 800 dias (a janela do banco): avisa antes de enviar', () => {
+    const agora = Date.parse('2026-12-28T12:00:00Z'), base = { plano: 'individual' as const, padrao: 0, premium: 0, valorCentavos: 149000, email: 'a@b.co', agora };
+    expect(erroDaRenovacao({ ...base, primeiraCobranca: '2027-12-28T15:00:00Z' })).toBeNull();
+    expect(erroDaRenovacao({ ...base, primeiraCobranca: '2028-12-28T15:00:00Z' })).toBeNull();
+    expect(erroDaRenovacao({ ...base, primeiraCobranca: '2029-12-28T15:00:00Z' })).toMatch(/mais de 2 anos/);
+    expect(erroDaRenovacao({ ...base, primeiraCobranca: null })).toBeNull();
+  });
+  it('preços sugeridos: Individual R$ 1.490 (12 meses) e R$ 169,90 (mensal); Empresa como antes', () => {
+    expect(valorDaRenovacao({ plano: 'individual', meses: 12, padrao: 0, premium: 0 })).toBe(149000);
+    expect(valorDaRenovacao({ plano: 'individual', meses: 1, padrao: 0, premium: 0 })).toBe(16990);
+    expect(valorDaRenovacao({ plano: 'empresa', meses: 1, padrao: 6, premium: 4 })).toBe(470000);
+    expect(valorDaRenovacao({ plano: 'empresa', meses: 12, padrao: 6, premium: 4 })).toBe(4700000);
+  });
+  it('o Mercado Pago cobra a cada 12 meses na automática e todo mês na mensal, e o cliente lê o motivo', () => {
+    const a = { id: ASS, valor_centavos: 149000, pagador_email: 'c@e.com', inicio: '2027-12-27T15:00:00.000Z' };
+    expect(montarAssinatura({ ...a, plano: 'individual', meses: 12 }, { site: 'https://x/' }).auto_recurring).toEqual({ frequency: 12, frequency_type: 'months', transaction_amount: 1490, currency_id: 'BRL', start_date: '2027-12-27T15:00:00.000Z' });
+    expect((montarAssinatura({ ...a, plano: 'individual', meses: 1, valor_centavos: 16990, inicio: null }, { site: 'https://x/' }).auto_recurring as Record<string, unknown>).frequency).toBe(1);
+    expect((montarAssinatura({ ...a, inicio: null }, { site: 'https://x/' }).auto_recurring as Record<string, unknown>).frequency).toBe(1);   // sem plano e período (banco antigo): mensal
+    expect(motivoDaAssinatura('individual', 12)).toBe('FCapEx Individual · renovação anual no cartão');
+    expect(motivoDaAssinatura('individual', 1)).toBe('FCapEx Individual · mensal no cartão');
+    expect(motivoDaAssinatura('empresa', 12)).toBe('FCapEx Empresa · renovação anual no cartão');
+    expect(motivoDaAssinatura()).toBe('FCapEx Empresa · mensal');
+    for (const p of ['individual', 'empresa'] as const) for (const m of [1, 12] as const) expect(motivoDaAssinatura(p, m).length).toBeLessThanOrEqual(60);
+  });
+  it('confere o pedido: vagas só contam no Empresa; valor e e-mail sempre', () => {
+    const ok = { plano: 'individual' as const, padrao: 0, premium: 0, valorCentavos: 149000, email: 'cliente@empresa.com' };
+    expect(erroDaRenovacao(ok)).toBeNull();
+    expect(erroDaRenovacao({ ...ok, plano: 'empresa', padrao: 5, premium: 4 })).toMatch(/no mínimo 10 usuários/);
+    expect(erroDaRenovacao({ ...ok, plano: 'empresa', padrao: 6, premium: 4 })).toBeNull();
+    expect(erroDaRenovacao({ ...ok, valorCentavos: null })).toMatch(/valor válido/);
+    expect(erroDaRenovacao({ ...ok, email: 'sem-arroba' })).toMatch(/e-mail da conta do Mercado Pago/);
+  });
+  it('nome e período da renovação', () => {
+    expect(nomeDaRenovacao({ meses: 12 })).toBe('Renovação automática');
+    expect(nomeDaRenovacao({ meses: 1 })).toBe('Renovação mensal');
+    expect(periodoDaAssinatura({ meses: 12 })).toBe('por ano');
+    expect(periodoDaAssinatura({ meses: 1 })).toBe('por mês');
+  });
+  it('o aviso da renovação automática deixa claro: 2 links, renovação à vista e sem parcelas, data e cancelamento', () => {
+    const a = avisoDaRenovacao({ plano: 'individual', tipo: 'automatica', valorPrimeiroAno: 149000, parcelas: 12, valorRenovacao: 149000, primeiraCobranca: '2027-12-27T15:00:00.000Z' });
+    const texto = [a.titulo, ...a.linhas].join(' ');
+    expect(texto).toMatch(/2 links/);
+    expect(texto).toMatch(/até 12x/);
+    expect(texto).toMatch(/R\$ 1\.490,00 À VISTA/);
+    expect(texto).toMatch(/sem parcelas/);
+    expect(texto).toMatch(/27\/12\/2027/);
+    expect(texto).toMatch(/a cada 12 meses/);
+    expect(texto).toMatch(/até cancelar/);
+  });
+  it('o aviso da renovação mensal diz que o cartão é cobrado todo mês, sem parcelas', () => {
+    const a = avisoDaRenovacao({ plano: 'individual', tipo: 'mensal', valorPrimeiroAno: null, parcelas: 1, valorRenovacao: 16990, primeiraCobranca: null });
+    const texto = [a.titulo, ...a.linhas].join(' ');
+    expect(texto).toMatch(/R\$ 169,90 por mês/);
+    expect(texto).toMatch(/assim que o cliente confirmar o cartão/);
+    expect(texto).toMatch(/Não há parcelamento/);
+    expect(avisoDaRenovacao({ plano: 'empresa', tipo: 'mensal', valorPrimeiroAno: null, parcelas: 1, valorRenovacao: 470000, primeiraCobranca: '2027-02-10T15:00:00.000Z' }).linhas.join(' ')).toMatch(/em 10\/02\/2027/);
+  });
+  it('a mensagem ao cliente traz os links, os valores, a data e como cancelar', () => {
+    const m = mensagemParaCliente({ plano: 'individual', tipo: 'automatica', valorPrimeiroAno: 149000, parcelas: 12, valorRenovacao: 149000, primeiraCobranca: '2027-12-27T15:00:00.000Z',
+      linkPrimeiroAno: 'https://mp/pagar/1', linkRenovacao: 'https://mp/assinar/2', emailMercadoPago: 'cliente@empresa.com' });
+    expect(m).toContain('https://mp/pagar/1'); expect(m).toContain('https://mp/assinar/2');
+    expect(m).toMatch(/R\$ 1\.490,00/); expect(m).toMatch(/em até 12x/); expect(m).toMatch(/à vista \(sem parcelas\)/);
+    expect(m).toMatch(/27\/12\/2027/); expect(m).toMatch(/cliente@empresa\.com/); expect(m).toMatch(/até você cancelar/); expect(m).toMatch(/avisar a nossa equipe/);
+    const mensal = mensagemParaCliente({ plano: 'individual', tipo: 'mensal', valorPrimeiroAno: null, parcelas: 1, valorRenovacao: 16990, primeiraCobranca: null, linkPrimeiroAno: null, linkRenovacao: 'https://mp/assinar/3', emailMercadoPago: 'c@e.com' });
+    expect(mensal).toContain('https://mp/assinar/3'); expect(mensal).toMatch(/R\$ 169,90 por mês/); expect(mensal).not.toMatch(/Pagamento do primeiro ano/);
+  });
+});
+
+describe('o que a migração 54 garante', () => {
+  it('as funções novas ficam abertas só ao operador logado e as internas só à chave de serviço', () => {
+    expect(migracao54).toMatch(/revoke execute on function public\.criar_renovacao\([^)]*\) from public, anon;\s*grant execute on function public\.criar_renovacao\([^)]*\) to authenticated/);
+    expect(migracao54).toMatch(/revoke execute on function public\.listar_renovacoes\([^)]*\) from public, anon;\s*grant execute on function public\.listar_renovacoes\([^)]*\) to authenticated/);
+    for (const f of ['preparar_assinatura_link', 'registrar_cobranca_assinatura']) {
+      expect(migracao54).toMatch(new RegExp(`revoke execute on function public\\.${f}\\([^)]*\\) from public, anon, authenticated;\\s*grant execute on function public\\.${f}\\([^)]*\\) to service_role`));
+    }
+    expect(migracao54).toMatch(/if not public\.eh_operador\(\) then raise exception 'Sem permissão'/);
+  });
+  it('não deixa trocar de plano com o outro em vigor, nem criar duas renovações em andamento', () => {
+    expect(migracao54).toMatch(/e\.plano <> p_plano and e\.plano_fim is not null and e\.plano_fim > now\(\)/);
+    expect(migracao54).toMatch(/status in \('aguardando', 'ativa', 'pausada'\)\) then\s*raise exception 'Esta empresa já tem uma renovação em andamento/);
+  });
+  it('a auditoria não leva o e-mail do pagador nem os dados do comprador', () => {
+    const i = migracao54.indexOf("registrar_auditoria('gerar_assinatura'");
+    expect(migracao54.slice(i, i + 260)).not.toMatch(/email|comprador/);
+  });
+  it('o valor das renovações vem do banco; recusada ainda não cria pedido (a regra da 53 segue valendo)', () => {
+    expect(migracao54).toMatch(/16990::bigint/);
+    expect(migracao54).toMatch(/if p_status <> 'approved' then[\s\S]*'tentativa_registrada'/);
+  });
+  it('a função assinatura repassa plano e período do banco ao Mercado Pago', () => {
+    expect(funcaoAssinatura).toMatch(/meses: prep\.meses === 12 \? 12 : 1/);
+    expect(funcaoAssinatura).toMatch(/plano: prep\.plano === 'individual' \? 'individual' : 'empresa'/);
   });
 });

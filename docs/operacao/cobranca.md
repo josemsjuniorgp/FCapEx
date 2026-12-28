@@ -1,4 +1,4 @@
-# Cobrança pelo Mercado Pago e nota fiscal pelo eNotas (fases D1, D2, D3, D4 e D5)
+# Cobrança pelo Mercado Pago e nota fiscal pelo eNotas (fases D1, D2, D3, D3b, D4 e D5)
 
 Como o dinheiro vira plano no FCapEx, o que precisa estar configurado e o que fazer quando algo foge do normal.
 
@@ -45,7 +45,7 @@ Gerar e cancelar cobranças ficam no registro de auditoria do operador. Os pagam
 
 ## Testes
 
-- Banco: blocos 52 (cobrança), 54 (devolução), 55 (nota fiscal) e 56 (assinatura mensal) de `supabase/tests/rls.test.sql`.
+- Banco: blocos 52 (cobrança), 54 (devolução), 55 (nota fiscal), 56 (assinatura mensal) e 57 (renovação Individual/Empresa) de `supabase/tests/rls.test.sql`.
 - Regras puras (assinatura, leitura do pagamento, link): `src/dominio/cobranca.test.ts` e `precos.test.ts`.
 - Ponta a ponta: `bash e2e/rodar.sh cobranca`, com um Mercado Pago de mentira (`e2e/mercadopago-falso.cjs`). Os segredos de teste são falsos e ficam em `[edge_runtime.secrets]` do `supabase/config.toml`, só para o ambiente local.
 
@@ -119,36 +119,43 @@ Sem os quatro primeiros (chave, empresa, alíquota e item/código), a função r
 - A nota é um registro fiscal: não é apagada junto com a empresa (como as cobranças).
 - Testes: bloco 55 do `rls.test.sql`, Vitest `notaFiscal.test.ts` (corpo da nota, configuração, avisos, CPF/CNPJ) e roteiro e2e `notafiscal`, com um eNotas de mentira (`e2e/enotas-falso.cjs`).
 
-## Assinatura mensal no cartão (fase D3)
+## Renovação no cartão: automática ou mensal (fases D3 e D3b)
 
-O plano **Empresa mensal** pode ser cobrado todo mês, sozinho, no cartão do cliente, pelas "Assinaturas" do Mercado Pago. No diálogo **Cobrança** da empresa, o bloco **Assinatura mensal no cartão** cuida de tudo. Só o operador usa; o cliente não vê nada de novo na página Plano.
+No diálogo **Cobrança** da empresa existe **um só formulário**. O operador escolhe o **plano** (Individual: 1 projeto, 12 meses; ou Empresa) e a **renovação**. Não existe mais "pagamento único": toda cobrança nasce com uma das duas renovações abaixo. O cliente não vê nada de novo na página Plano.
+
+| Renovação | O que o cliente recebe | Primeira cobrança do cartão | Valores sugeridos |
+|---|---|---|---|
+| **Automática** | **2 links**: (1) o **primeiro ano**, pago como sempre (cartão em até 12x, Pix ou boleto); (2) o link em que **cadastra o cartão**. | No **fim do primeiro ano**, e a cada 12 meses depois, até cancelar. É sempre **à vista** (o Mercado Pago não parcela cobrança recorrente). | Individual R$ 1.490,00 por ano; Empresa: 10 meses de (R$ 350 por usuário padrão + R$ 650 por premium), mínimo 10 usuários |
+| **Mensal** | Só o link em que **cadastra o cartão**; não há primeiro ano por link nem parcelas. | No **fim do plano em vigor**; sem plano em vigor, ao confirmar o cartão. Depois, todo mês. | Individual **R$ 169,90** por mês; Empresa R$ 350/R$ 650 por usuário, por mês |
+
+A tela mostra um **aviso claro** (quantos links, quando o cartão é cobrado, que a renovação é à vista e que continua até cancelar) e, depois de gerar, uma **mensagem pronta para enviar ao cliente** com os links, os valores, a data e o e-mail da conta do Mercado Pago (botão "Copiar mensagem para o cliente"). Explique sempre ao cliente que a renovação é automática e como cancelar (avisar a nossa equipe).
 
 ### Como funciona
 
-1. **Criar:** informe as vagas (padrão + premium, mínimo 10), o valor por mês (o sugerido segue a tabela de preços; dá para ajustar) e o **e-mail da conta do Mercado Pago de quem vai pagar**. Esse e-mail precisa ser o da conta do cliente no Mercado Pago: com outro e-mail o Mercado Pago recusa o pagamento. Os dados da nota (CPF/CNPJ e endereço) são opcionais aqui e podem ser trocados depois.
-2. **Link:** o painel pede à função `assinatura` o link do Mercado Pago. Envie ao cliente. Ele abre, entra na conta do Mercado Pago e confirma o cartão; o aviso `subscription_preapproval` muda a assinatura para **ativa**. O pedido pendente que ninguém confirma é cancelado pelo Mercado Pago depois de 3 meses.
-3. **Cada mês:** o Mercado Pago cobra e avisa (`subscription_authorized_payment`). A função `cobranca-webhook` consulta a cobrança e o pagamento na API, e o banco cria um **pedido normal** da mensalidade (aparece em "Cobranças desta empresa"): o plano soma 1 mês, a nota fiscal sai sozinha (se os dados do comprador estiverem na assinatura) e a devolução funciona como em qualquer pagamento.
-4. **Primeira cobrança:** se a empresa já tem plano Empresa em vigor, a primeira mensalidade é cobrada no **fim do plano** (nada é cobrado em dobro). Sem plano em vigor, é cobrada ao confirmar o cartão.
-5. **Cobrança recusada:** não cria pedido nem estende o plano; o painel mostra "Atenção: …" com a data. O Mercado Pago tenta de novo sozinho e pode pausar a assinatura (aparece "Assinatura pausada"); o cliente atualiza o cartão no Mercado Pago. Se nada der certo, o plano termina pelo fluxo normal de fim de plano (não existe estado novo).
-6. **Cancelar:** botão **Cancelar assinatura** (com confirmação). O Mercado Pago deixa de cobrar e o plano já pago continua até o fim do período, sem devolução por aqui. Cancelada é definitivo: para voltar é preciso criar outra assinatura. Só existe uma assinatura em andamento por empresa.
-7. **Valor diferente:** o valor combinado é decidido no banco. Se o Mercado Pago cobrar outro valor, nada é aplicado: aparece uma pendência ("Já resolvi" depois de conferir).
+1. **Criar:** escolha plano e renovação, confira o valor (sugerido pela tabela; dá para ajustar), informe o **e-mail da conta do Mercado Pago de quem vai pagar** (precisa ser o da conta do cliente: com outro e-mail o Mercado Pago recusa) e, se quiser, os dados da nota fiscal. Gerar cria, na ordem: a renovação (as conferências falham antes de existir qualquer cobrança), o pedido do primeiro ano (só na automática) e os links. Se o pedido do primeiro ano falhar, a renovação recém-criada é desfeita.
+2. **Cartão:** o cliente abre o link, entra na conta do Mercado Pago e confirma o cartão; o aviso `subscription_preapproval` muda a renovação para **ativa**. O pedido que ninguém confirma é cancelado pelo Mercado Pago depois de 3 meses.
+3. **A cada cobrança:** o Mercado Pago cobra e avisa (`subscription_authorized_payment`). A função `cobranca-webhook` consulta a cobrança e o pagamento na API, e o banco cria um **pedido normal** (aparece em "Cobranças desta empresa"): o plano soma 12 meses (automática) ou 1 mês (mensal), a nota fiscal sai sozinha (se os dados do comprador estiverem na renovação) e a devolução funciona como em qualquer pagamento.
+4. **Cobrança recusada:** não cria pedido nem estende o plano; o painel mostra "Atenção: …". O Mercado Pago tenta de novo e pode pausar (aparece "Assinatura pausada"); o cliente atualiza o cartão no Mercado Pago.
+5. **Cancelar:** botão **Cancelar renovação** (com confirmação). O Mercado Pago deixa de cobrar e o plano já pago vale até o fim do período, sem devolução por aqui. Cancelada é definitivo. Só existe **uma renovação em andamento por empresa**; com uma em andamento o formulário some até ela ser cancelada.
+6. **Valor diferente:** o valor combinado é decidido no banco. Se o Mercado Pago cobrar outro valor, nada é aplicado: aparece uma pendência ("Já resolvi" depois de conferir).
+7. **Atenção (automática):** se o cliente **nunca pagar o primeiro ano** mas já tiver posto o cartão, a renovação ficaria cobrando no fim do primeiro ano mesmo assim. Se o primeiro ano não for pago, **cancele a renovação**. Também não dá para criar renovação de um plano com o outro plano pago em vigor, nem com a primeira cobrança a mais de 800 dias (a tela avisa: desmarque "somar ao plano atual").
 
 ### Como colocar no ar
 
-1. **Código:** é tolerante. Num banco sem a migração 53 o bloco da assinatura nem aparece.
-2. **Banco:** aplicar a migração 53 (`20261222000053_assinatura_mensal.sql`).
-3. **Funções:** publicar `assinatura` (**Verify JWT LIGADO**) e a nova versão de `cobranca-webhook` (**Verify JWT DESLIGADO**, como hoje).
-4. **Mercado Pago > Suas integrações > a aplicação do FCapEx > Webhooks:** além de **Pagamentos**, ative o evento **Planos e assinaturas** (a mesma URL do `cobranca-webhook`). A assinatura é criada com as credenciais da aplicação; os avisos chegam a ela.
+1. **Código:** é tolerante. Num banco sem a migração 54 o painel mostra um aviso e só oferece o link avulso do primeiro ano (sem renovação).
+2. **Banco:** aplicar a migração 54 (`20261227000054_renovacao_individual_e_anual.sql`; antes dela, a 53). Ela mantém as assinaturas antigas (viram Empresa mensal) e os pedidos antigos.
+3. **Funções:** publicar a nova versão de `assinatura` (**Verify JWT LIGADO**; manda frequência 12 meses e a data da primeira cobrança). `cobranca-webhook` **não precisa** de nova versão.
+4. **Mercado Pago > Suas integrações > a aplicação do FCapEx > Webhooks:** além de **Pagamentos**, ative o evento **Planos e assinaturas** (a mesma URL do `cobranca-webhook`).
 5. **A conta vendedora** precisa ter a identidade verificada.
-6. **Teste de verdade:** as Assinaturas **não têm credenciais de teste**. Use as credenciais de produção, crie uma assinatura pequena (por exemplo R$ 5,00) para uma empresa de teste, com uma conta de comprador de teste, confirme o cartão, veja o primeiro aviso, cancele em seguida e confirme que o Mercado Pago deixou a assinatura "cancelada".
+6. **Teste de verdade:** as Assinaturas **não têm credenciais de teste**. Use as de produção, crie uma renovação mensal pequena para uma empresa de teste, com uma conta de comprador diferente da vendedora, confirme o cartão, veja o primeiro aviso, cancele e confirme que o Mercado Pago deixou a renovação "cancelada".
 
 ### Limites conhecidos
 
-- Só Empresa mensal, e só pelo operador (o autoatendimento não cria assinatura).
-- Os **Termos de Uso** ainda não têm a cláusula de renovação automática (cobrança recorrente, como cancelar, aviso de reajuste): decidir o texto antes da primeira venda por assinatura.
-- Reajuste de preço: crie outra assinatura (a antiga fica cancelada); o painel não altera o valor de uma assinatura ativa.
+- Só o operador cria renovação (o autoatendimento não cria).
+- Os **Termos de Uso** ainda não têm a cláusula de renovação automática (cobrança recorrente, como cancelar, aviso de reajuste): decidir o texto antes da primeira venda.
+- Reajuste de preço: crie outra renovação (a antiga fica cancelada); o painel não altera o valor de uma ativa.
 - Dados novos guardados: e-mail da conta do Mercado Pago do pagador (e os dados da nota); ver `docs/juridico/pacote-advogado/03-mapa-de-dados.md`.
-- Testes: bloco 56 do `rls.test.sql`, Vitest `assinatura.test.ts` e roteiro e2e `assinatura`, com o Mercado Pago de mentira (`e2e/mercadopago-falso.cjs`).
+- Testes: blocos 56 e 57 do `rls.test.sql`, Vitest `assinatura.test.ts` e roteiros e2e `assinatura` (Empresa mensal), `renovacao` (Individual automática e mensal) e `cobranca`, com o Mercado Pago de mentira (`e2e/mercadopago-falso.cjs`).
 
 ## Ir para produção (cobrar de verdade)
 

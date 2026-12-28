@@ -2,6 +2,8 @@
 // aprovado, o servidor libera o plano sozinho. Usa o Mercado Pago de mentira (e2e/mercadopago-falso.cjs, porta 54399, ligado pelo rodar.sh).
 // Cobre: link gerado e guardado, aviso sem/ com assinatura errada recusado, pagamento aprovado aplica o contrato uma única vez,
 // aviso repetido não estende de novo, cobrança cancelada paga depois vira pendência, cliente comum não gera cobrança.
+// Desde a fase D3b a tela só oferece cobrança com renovação (automática ou mensal): cada pedido nasce junto com a renovação no cartão,
+// que este roteiro cancela entre um pedido e outro para liberar o formulário. O pagamento aprovado é o mesmo de sempre.
 // REGRA DO PRODUTO: nada nas telas nem nas requisições pode revelar o perfil de operação.
 const { chromium } = require('playwright');
 const crypto = require('crypto');
@@ -45,6 +47,22 @@ const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST'
   const pedidoId = desc => psql(`select id from public.pedidos where empresa_nome = '${empresa}' and descricao like '${desc}%' order by criado_em desc limit 1`);
   const cb = (campo, id) => psql(`select ${campo} from public.pedidos where id = '${id}'`);
   const emp = campo => psql(`select ${campo} from public.empresas where nome = '${empresa}'`);
+  const EMAIL_PAGADOR = `pagador${t}@cliente.com.br`;
+  const valorForm = () => dialogo().getByLabel('Valor da cobrança em reais').inputValue();
+  // gera o plano e a renovação automática pela tela (o e-mail da conta do Mercado Pago é obrigatório)
+  const gerarPlano = async (d, { somar = true } = {}) => {
+    if (!somar) await d.getByLabel(/^Renovação: somar ao plano atual/).uncheck().catch(() => {});
+    await d.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill(EMAIL_PAGADOR);
+    await d.getByRole('button', { name: 'Gerar links do plano e da renovação' }).click();
+    await p.getByText('Links gerados. Copie a mensagem e envie ao cliente.').last().waitFor();
+  };
+  // a renovação anterior sai do caminho (cancelada direto no banco) e o diálogo é reaberto com o formulário livre
+  const liberarFormulario = async () => {
+    psql(`update public.assinaturas set status = 'cancelada', cancelada_em = now() where empresa_nome = '${empresa}' and status <> 'cancelada'`);
+    await p.reload(); await acharCard();
+    await card().getByRole('button', { name: 'Cobrança', exact: true }).click();
+    await dialogo().getByRole('heading', { name: 'Nova cobrança' }).waitFor();
+  };
 
   await nova();
   await passo('operador cai no painel e cria a empresa contratada (Empresa anual, 5 padrão + 5 premium)', async () => {
@@ -70,20 +88,24 @@ const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST'
   await passo('o botão Cobrança abre o diálogo com o valor sugerido pelo contrato (5 padrão × R$ 350 + 5 premium × R$ 650, 10 meses)', async () => {
     await card().getByRole('button', { name: 'Cobrança', exact: true }).click();
     await dialogo().getByText('Nenhuma cobrança ainda.').waitFor();
-    await dialogo().getByRole('button', { name: 'Gerar link de R$ 50.000,00' }).waitFor();
+    await dialogo().getByLabel('Valor da cobrança em reais').waitFor();
+    if (await valorForm() !== '50.000,00') throw new Error('valor sugerido errado: ' + await valorForm());
+    await dialogo().getByRole('radio', { name: /Renovação automática/ }).waitFor();
+    await dialogo().getByRole('note', { name: 'Aviso da renovação' }).getByText(/2 links/).waitFor();
     await dialogo().getByText(/o administrador não é cobrado/).waitFor();
     await p.screenshot({ path: `${S}/shots/cobranca-1-dialogo.png` });
     await semPerfil('diálogo de cobrança');
   });
   await passo('mais um usuário padrão muda o valor sugerido; menos de 10 usuários bloqueia', async () => {
     const d = dialogo();
+    await d.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill(EMAIL_PAGADOR);
     await d.getByLabel('Usuários padrão').fill('6');
-    await d.getByRole('button', { name: 'Gerar link de R$ 53.500,00' }).waitFor();
+    if (await valorForm() !== '53.500,00') throw new Error('valor sugerido errado: ' + await valorForm());
     await d.getByLabel('Usuários premium').fill('3');
     await d.getByText(/no mínimo 10 usuários/).waitFor();
-    if (await d.getByRole('button', { name: /Gerar link/ }).isEnabled()) throw new Error('com 9 usuários o botão deveria estar desligado');
+    if (await d.getByRole('button', { name: /Gerar links/ }).isEnabled()) throw new Error('com 9 usuários o botão deveria estar desligado');
     await d.getByLabel('Usuários premium').fill('5');
-    await d.getByRole('button', { name: 'Gerar link de R$ 53.500,00' }).waitFor();
+    if (await valorForm() !== '53.500,00') throw new Error('valor sugerido errado: ' + await valorForm());
   });
   let pedido;
   await passo('o operador ajusta o valor (desconto combinado) e gera o link de pagamento: aparece na lista, copiável', async () => {
@@ -93,8 +115,8 @@ const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST'
     await d.getByLabel(/^Renovação: somar ao plano atual/).uncheck();
     await d.getByText(`Depois do pagamento o plano vai até ${emDoze}.`).waitFor();
     await d.getByLabel('Valor da cobrança em reais').fill('50.000,00');
-    await d.getByRole('button', { name: 'Gerar link de R$ 50.000,00' }).click();
-    await p.getByText('Cobrança criada. Copie o link e envie ao cliente.').waitFor();
+    await gerarPlano(d);
+    await d.getByRole('group', { name: 'Mensagem para o cliente' }).waitFor();
     const l = d.getByLabel('Link de pagamento');
     await l.waitFor();
     pedido = pedidoId('FCapEx Empresa · 12 meses');
@@ -103,7 +125,7 @@ const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST'
     if (v !== `http://127.0.0.1:54399/pagar/${pedido}`) throw new Error('link inesperado: ' + v);
     await d.getByText('Aguardando pagamento').waitFor();
     await d.getByText(/até 12x no cartão/).first().waitFor();
-    await d.getByRole('button', { name: 'Copiar link' }).waitFor();
+    await d.getByRole('button', { name: 'Copiar link', exact: true }).waitFor();
     await p.screenshot({ path: `${S}/shots/cobranca-2-link.png` });
     await semPerfil('cobrança gerada');
   });
@@ -167,11 +189,12 @@ const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST'
     await semPerfil('cobrança paga');
   });
   await passo('renovação: a nova cobrança soma 12 meses ao fim do plano vigente e o aviso mostra a nova data', async () => {
+    await liberarFormulario();
     const d = dialogo();
     const esperado = psql(`select to_char((plano_fim at time zone 'America/Sao_Paulo')::date + interval '12 months', 'DD/MM/YYYY') from public.empresas where nome = '${empresa}'`);
     await d.getByLabel(/^Renovação: somar ao plano atual/).waitFor();
     await d.getByText(`Depois do pagamento o plano vai até ${esperado}.`).waitFor();
-    await d.getByRole('button', { name: 'Gerar link de R$ 53.500,00' }).click();
+    await gerarPlano(d);
     await d.getByText('FCapEx Empresa · 12 meses · 6 padrão + 5 premium').nth(0).waitFor();
     const ren = pedidoId('FCapEx Empresa · 12 meses');
     if (cb('renovacao', ren) !== 't') throw new Error('o pedido deveria ser renovação');
@@ -183,16 +206,15 @@ const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST'
     if (fim !== dobro) throw new Error(`renovação: fim ${fim}, esperado ${dobro}`);
   });
   await passo('cobrança cancelada pelo operador; se alguém pagar depois, vira pendência e o contrato não muda', async () => {
+    await liberarFormulario();
     const d = dialogo();
-    await d.getByRole('combobox').first().selectOption('individual');
-    await d.getByRole('button', { name: 'Gerar link de R$ 1.490,00' }).click();
-    await d.getByText('FCapEx Individual · 12 meses').waitFor();
-    const ind = pedidoId('FCapEx Individual');
+    await gerarPlano(d, { somar: false });
+    const ind = pedidoId('FCapEx Empresa · 12 meses');
     await d.getByRole('button', { name: 'Cancelar cobrança' }).click();
     await p.getByText('Cobrança cancelada.').waitFor();
     await d.getByText('Cancelada', { exact: true }).waitFor();
     const fim = fimAntes();
-    await pagamentoNoMp({ id: ID + 3, status: 'approved', transaction_amount: 1490, external_reference: ind, payment_type_id: 'bank_transfer', installments: 1 });
+    await pagamentoNoMp({ id: ID + 3, status: 'approved', transaction_amount: 53500, external_reference: ind, payment_type_id: 'bank_transfer', installments: 1 });
     const a = await aviso(ID + 3);
     if (a.corpo?.resultado !== 'pago_apos_cancelar') throw new Error('resposta inesperada: ' + JSON.stringify(a));
     if (fimAntes() !== fim || emp('plano') !== 'empresa') throw new Error('o contrato não podia mudar');
@@ -203,11 +225,11 @@ const pagamentoNoMp = p => fetch(`${MPFALSO}/_teste/pagamento`, { method: 'POST'
     await dialogo().getByText(/Pago depois de a cobrança ser cancelada/).waitFor({ state: 'detached' });
   });
   await passo('valor pago diferente do pedido não libera o plano', async () => {
+    await liberarFormulario();
     const d = dialogo();
-    await d.getByRole('combobox').first().selectOption('individual');
-    await d.getByRole('button', { name: 'Gerar link de R$ 1.490,00' }).click();
+    await gerarPlano(d, { somar: false });
     await d.getByRole('button', { name: 'Cancelar cobrança' }).waitFor();
-    const ind = pedidoId('FCapEx Individual');
+    const ind = pedidoId('FCapEx Empresa · 12 meses');
     await pagamentoNoMp({ id: ID + 4, status: 'approved', transaction_amount: 1000, external_reference: ind, payment_type_id: 'credit_card', installments: 1 });
     const a = await aviso(ID + 4);
     if (a.corpo?.resultado !== 'valor_divergente') throw new Error('resposta inesperada: ' + JSON.stringify(a));

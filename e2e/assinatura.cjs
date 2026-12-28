@@ -1,4 +1,4 @@
-// Assinatura mensal no cartão (fase D3): o operador cria a assinatura, o Mercado Pago de mentira (porta 54399) guarda o cartão e cobra todo mês;
+// Renovação mensal no cartão do plano Empresa (fase D3, agora na tela única de Cobrança): o operador cria a renovação, o Mercado Pago de mentira (porta 54399) guarda o cartão e cobra todo mês;
 // cada mensalidade aprovada vira um pedido pago (+1 mês no plano, nota fiscal pelo eNotas de mentira); recusada não estende; cancelar vale no Mercado Pago.
 // Cobre: conferências do formulário, corpo enviado ao Mercado Pago, avisos assinados (e recusa de assinatura errada), situação ativa/pausada/cancelada,
 // mensalidades repetidas, dados da nota trocados para os próximos meses, cobrança recusada e de valor diferente, cancelamento (confirmação, auditoria),
@@ -19,7 +19,8 @@ async function aviso(dataId, tipo, segredo = SEGREDO) {
   return { status: r.status, corpo: await r.json().catch(() => null) };
 }
 const post = (caminho, corpo) => fetch(`${MPFALSO}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-const assinaturasNoMp = async () => (await (await fetch(`${MPFALSO}/_teste/assinaturas`)).json());
+let idsDaEmpresa = () => [];   // o Mercado Pago de mentira guarda as assinaturas de todos os roteiros: aqui só valem as desta empresa
+const assinaturasNoMp = async () => (await (await fetch(`${MPFALSO}/_teste/assinaturas`)).json()).filter(a => idsDaEmpresa().includes(a.external_reference));
 const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).json());
 
 (async () => {
@@ -40,16 +41,18 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
   const t = Date.now(), ID = t * 10, operadora = `assinatura${t}@teste.dev`, adm = `admassin${t}@teste.dev`, comum = `comumassin${t}@teste.dev`;
   const empresa = `Com Assinatura ${t}`;
   const EMAIL_PAGADOR = `pagador${t}@cliente.com.br`;
+  idsDaEmpresa = () => psql(`select id from public.assinaturas where empresa_nome = '${empresa}' order by criado_em`).split('\n').filter(Boolean);
   const card = () => p.locator('article[data-empresa]', { hasText: empresa });
   const dialogo = () => p.getByRole('dialog', { name: `Cobrança · ${empresa}` });
-  const bloco = () => dialogo().getByRole('region', { name: 'Assinatura mensal' });
+  const bloco = () => dialogo().getByRole('region', { name: 'Renovação no cartão' });
+  const formulario = () => dialogo().getByRole('form', { name: 'Nova cobrança' });
   const acharCard = async () => {
     await p.getByRole('heading', { name: 'Painel de empresas' }).waitFor();
     await p.getByRole('searchbox', { name: 'Buscar empresa' }).fill(empresa);
     await p.getByText('1 empresa com este filtro').waitFor();
     await card().waitFor();
   };
-  const abrir = async () => { await acharCard(); await card().getByRole('button', { name: 'Cobrança', exact: true }).click(); await dialogo().waitFor(); await bloco().waitFor(); };
+  const abrir = async () => { await acharCard(); await card().getByRole('button', { name: 'Cobrança', exact: true }).click(); await dialogo().waitFor(); await dialogo().getByRole('heading', { name: 'Cobranças desta empresa' }).waitFor(); };
   const reabrir = async () => { await dialogo().getByRole('button', { name: 'Fechar' }).click(); await abrir(); };
   const ass = campo => psql(`select ${campo} from public.assinaturas where empresa_nome = '${empresa}' order by criado_em desc limit 1`);
   const planoFim = () => psql(`select plano_fim from public.empresas where nome = '${empresa}'`);
@@ -96,34 +99,36 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
 
   await passo('formulário: menos de 10 usuários ou e-mail ruim trava o botão e mostra o motivo; o valor sugerido é R$ 5.000,00', async () => {
     await abrir();
-    const f = bloco().getByRole('form', { name: 'Nova assinatura mensal' });
-    const botao = f.getByRole('button', { name: /^Criar assinatura de/ });
+    const f = formulario();
+    await f.getByRole('radio', { name: /Renovação mensal/ }).check();
+    const botao = f.getByRole('button', { name: /^Criar renovação mensal de/ });
     await botao.waitFor();
     if (!(await botao.isDisabled())) throw new Error('sem e-mail do pagador o botão deveria ficar desligado');
     await f.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill('sem-arroba');
     await f.getByText('Informe o e-mail da conta do Mercado Pago de quem vai pagar.').waitFor();
     await f.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill(EMAIL_PAGADOR);
     if (await botao.isDisabled()) throw new Error('com e-mail certo e 5+5 usuários o botão deveria liberar');
-    if (!/R\$\s?5\.000,00 por mês/.test(await botao.innerText())) throw new Error('valor sugerido errado: ' + await botao.innerText());
-    await f.getByLabel('Vagas padrão (assinatura)', { exact: true }).fill('3');
-    await f.getByLabel('Vagas premium (assinatura)', { exact: true }).fill('3');
+    if (!/R\$\s?5\.000,00/.test(await botao.innerText())) throw new Error('valor sugerido errado: ' + await botao.innerText());
+    await f.getByLabel('Usuários padrão', { exact: true }).fill('3');
+    await f.getByLabel('Usuários premium', { exact: true }).fill('3');
     await f.getByText(/no mínimo 10 usuários/).waitFor();
     if (!(await botao.isDisabled())) throw new Error('com 6 usuários o botão deveria ficar desligado');
     await p.screenshot({ path: `${S}/shots/assinatura-1-formulario.png` });
-    await f.getByLabel('Vagas padrão (assinatura)', { exact: true }).fill('5');
-    await f.getByLabel('Vagas premium (assinatura)', { exact: true }).fill('5');
+    await f.getByLabel('Usuários padrão', { exact: true }).fill('5');
+    await f.getByLabel('Usuários premium', { exact: true }).fill('5');
   });
 
   await passo('cria a assinatura com os dados da nota: o link sai, o Mercado Pago recebe o corpo certo (pendente, mensal, e-mail do pagador)', async () => {
-    const f = bloco().getByRole('form', { name: 'Nova assinatura mensal' });
+    const f = formulario();
     await f.locator('summary').click();
-    await preencherComprador(f, 'nova assinatura', 'Construtora Teste Ltda', '11.222.333/0001-81');
-    await f.getByRole('button', { name: /^Criar assinatura de/ }).click();
-    await p.getByText('Assinatura criada. Copie o link e envie ao cliente.').last().waitFor();
+    await preencherComprador(f, 'nova cobrança', 'Construtora Teste Ltda', '11.222.333/0001-81');
+    await f.getByRole('button', { name: /^Criar renovação mensal de/ }).click();
+    await p.getByText('Links gerados. Copie a mensagem e envie ao cliente.').last().waitFor();
+    await dialogo().getByRole('group', { name: 'Mensagem para o cliente' }).waitFor();
     await bloco().getByText('Aguardando o cartão do cliente').waitFor();
-    const link = await bloco().getByLabel('Link da assinatura').inputValue();
+    const link = await bloco().getByLabel('Link da renovação').inputValue();
     if (!/^http:\/\/127\.0\.0\.1:54399\/assinar\/assfalsa[0-9a-z]+$/.test(link)) throw new Error('link inesperado: ' + link);
-    if (await bloco().getByRole('form', { name: 'Nova assinatura mensal' }).count()) throw new Error('com uma assinatura em andamento não pode haver outra');
+    if (await formulario().count()) throw new Error('com uma renovação em andamento não pode haver outra');
     const lista = await assinaturasNoMp();
     if (lista.length !== 1) throw new Error('o Mercado Pago deveria ter 1 assinatura, tem ' + lista.length);
     const a = lista[0], id = ass('id');
@@ -158,7 +163,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     await reabrir();
     await bloco().getByText('Assinatura ativa').waitFor();
     await bloco().getByText(/Próxima cobrança em/).waitFor();
-    if (await bloco().getByLabel('Link da assinatura').count()) throw new Error('assinatura ativa não mostra mais o link');
+    if (await bloco().getByLabel('Link da renovação').count()) throw new Error('renovação ativa não mostra mais o link');
     await p.screenshot({ path: `${S}/shots/assinatura-3-ativa.png` });
   });
 
@@ -178,7 +183,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     await new Promise(r => setTimeout(r, 2000));
     if (pedidosDaAss() !== '1' || (await emissoes()).length !== 1) throw new Error('repetido não podia criar outro pedido nem outra nota');
     await reabrir();
-    await bloco().getByText(/1 mensalidade paga/).waitFor();
+    await bloco().getByText(/1 cobrança paga/).waitFor();
     await p.screenshot({ path: `${S}/shots/assinatura-4-mensalidade.png` });
   });
 
@@ -193,11 +198,11 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
 
   await passo('dados da nota trocados para os próximos meses: a 3ª nota sai para o novo comprador (CPF); as anteriores não mudam', async () => {
     await reabrir();
-    await bloco().getByRole('button', { name: 'Dados para a nota (assinatura)' }).click();
-    const f = bloco().getByRole('form', { name: 'Dados para a nota da assinatura' });
-    await preencherComprador(f, 'assinatura', 'Maria da Silva', '529.982.247-25');
+    await bloco().getByRole('button', { name: 'Dados para a nota (renovação)' }).click();
+    const f = bloco().getByRole('form', { name: 'Dados para a nota da renovação' });
+    await preencherComprador(f, 'renovação', 'Maria da Silva', '529.982.247-25');
     await f.getByRole('button', { name: 'Salvar dados' }).click();
-    await p.getByText('Dados da nota salvos para as próximas mensalidades.').waitFor();
+    await p.getByText('Dados da nota salvos para as próximas cobranças.').waitFor();
     if (ass("comprador ->> 'documento'") !== '52998224725') throw new Error('dados novos não gravados');
     const r = await mensalidade(idAss(), mpId());
     if (r.corpo?.resultado !== 'aplicado') throw new Error('resposta inesperada: ' + JSON.stringify(r));
@@ -240,19 +245,19 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
   });
 
   await passo('cancelar: "Voltar" não cancela; "Confirmar" cancela no Mercado Pago, registra a auditoria e libera criar outra', async () => {
-    await bloco().getByRole('button', { name: 'Cancelar assinatura' }).click();
-    const c = dialogo().getByRole('group', { name: 'Confirmar cancelamento da assinatura' });
-    await c.getByText(/Cancelar a assinatura de R\$\s?5\.000,00 por mês\?/).waitFor();
+    await bloco().getByRole('button', { name: 'Cancelar renovação' }).click();
+    const c = dialogo().getByRole('group', { name: 'Confirmar cancelamento da renovação' });
+    await c.getByText(/Cancelar a renovação de R\$\s?5\.000,00 por mês\?/).waitFor();
     await p.screenshot({ path: `${S}/shots/assinatura-7-confirmar.png` });
     await c.getByRole('button', { name: 'Voltar' }).click();
     if ((await assinaturasNoMp())[0].status !== 'authorized') throw new Error('Voltar não podia cancelar');
-    await bloco().getByRole('button', { name: 'Cancelar assinatura' }).click();
-    await dialogo().getByRole('group', { name: 'Confirmar cancelamento da assinatura' }).getByRole('button', { name: 'Confirmar cancelamento da assinatura' }).click();
-    await p.getByText('Assinatura cancelada.').last().waitFor();
+    await bloco().getByRole('button', { name: 'Cancelar renovação' }).click();
+    await dialogo().getByRole('group', { name: 'Confirmar cancelamento da renovação' }).getByRole('button', { name: 'Confirmar cancelamento da renovação' }).click();
+    await p.getByText('Renovação cancelada.').last().waitFor();
     if ((await assinaturasNoMp())[0].status !== 'cancelled') throw new Error('o Mercado Pago deveria estar com a assinatura cancelada');
     if (ass('status') !== 'cancelada') throw new Error('deveria estar cancelada no banco');
-    await bloco().getByRole('form', { name: 'Nova assinatura mensal' }).waitFor();
-    await bloco().getByText('Assinaturas canceladas (1)').waitFor();
+    await formulario().waitFor();
+    await bloco().getByText('Renovações canceladas (1)').waitFor();
   });
 
   await passo('aviso atrasado de "autorizada" não reabre uma assinatura cancelada (cancelada é definitivo)', async () => {
@@ -265,24 +270,25 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
 
   await passo('assinatura nova depois de cancelar: o Mercado Pago recusa criar o link; a assinatura fica e "Gerar link" funciona depois', async () => {
     await post('/_teste/falha-assinatura', { codigo: 400 });
-    const f = bloco().getByRole('form', { name: 'Nova assinatura mensal' });
+    const f = formulario();
+    await f.getByRole('radio', { name: /Renovação mensal/ }).check();
     await f.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill(EMAIL_PAGADOR);
-    await f.getByLabel('Valor mensal da assinatura em reais').fill('4.500,00');
-    await f.getByRole('button', { name: /^Criar assinatura de R\$\s?4\.500,00 por mês/ }).click();
-    await dialogo().getByText(/Assinatura criada, mas o link não saiu/).waitFor();
+    await f.getByLabel('Valor mensal em reais').fill('4.500,00');
+    await f.getByRole('button', { name: /^Criar renovação mensal de R\$\s?4\.500,00/ }).click();
+    await dialogo().getByText(/Renovação criada, mas o link do cartão não saiu/).waitFor();
     await bloco().getByText('Falta gerar o link').waitFor();
     if (ass("status || '|' || valor_centavos || '|' || coalesce(link_assinatura, 'sem')") !== 'aguardando|450000|sem') throw new Error('assinatura nova errada: ' + ass("status || '|' || valor_centavos"));
-    await bloco().getByRole('button', { name: 'Gerar link da assinatura' }).click();
+    await bloco().getByRole('button', { name: 'Gerar link da renovação' }).click();
     await p.getByText('Link gerado.').last().waitFor();
-    await bloco().getByLabel('Link da assinatura').waitFor();
+    await bloco().getByLabel('Link da renovação').waitFor();
     const lista = await assinaturasNoMp();
     if (lista.length !== 2 || lista[1].auto_recurring.transaction_amount !== 4500) throw new Error('o Mercado Pago deveria ter a 2ª assinatura de R$ 4.500: ' + JSON.stringify(lista[1]?.auto_recurring));
   });
 
   await passo('cancelar uma assinatura que ainda aguarda o cartão: cancela no Mercado Pago também', async () => {
-    await bloco().getByRole('button', { name: 'Cancelar assinatura' }).click();
-    await dialogo().getByRole('group', { name: 'Confirmar cancelamento da assinatura' }).getByRole('button', { name: 'Confirmar cancelamento da assinatura' }).click();
-    await bloco().getByText('Assinaturas canceladas (2)').waitFor();
+    await bloco().getByRole('button', { name: 'Cancelar renovação' }).click();
+    await dialogo().getByRole('group', { name: 'Confirmar cancelamento da renovação' }).getByRole('button', { name: 'Confirmar cancelamento da renovação' }).click();
+    await bloco().getByText('Renovações canceladas (2)').waitFor();
     const lista = await assinaturasNoMp();
     if (lista[1].status !== 'cancelled') throw new Error('a 2ª assinatura deveria estar cancelada no Mercado Pago');
     await semPerfil('assinaturas canceladas');
@@ -299,8 +305,8 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     if ((await chama(tok, { assinatura_id: id, acao: 'link' })).status !== 403) throw new Error('cliente deveria levar 403 ao pedir link');
     const rpc = (nome, corpo) => fetch(`${API}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: `Bearer ${tok}` }, body: JSON.stringify(corpo) });
     const emp = psql(`select id from public.empresas where nome = '${empresa}'`);
-    if ((await rpc('criar_assinatura', { emp, p_padrao: 5, p_premium: 5, p_valor_centavos: 100, p_pagador_email: 'x@y.com' })).ok) throw new Error('cliente não deveria criar assinatura');
-    if ((await rpc('listar_assinaturas', { p_empresa: emp })).ok) throw new Error('cliente não deveria listar assinaturas');
+    if ((await rpc('criar_renovacao', { emp, p_plano: 'empresa', p_meses: 1, p_padrao: 5, p_premium: 5, p_valor_centavos: 100, p_pagador_email: 'x@y.com' })).ok) throw new Error('cliente não deveria criar assinatura');
+    if ((await rpc('listar_renovacoes', { p_empresa: emp })).ok) throw new Error('cliente não deveria listar assinaturas');
     if ((await rpc('registrar_cobranca_assinatura', { p_assinatura: id, p_mp_assinatura_id: 'x', p_mp_pagamento_id: '1', p_status: 'approved', p_valor_centavos: 500000, p_metodo: null, p_parcelas: 1 })).ok) throw new Error('cliente não deveria registrar cobrança');
     if ((await rpc('registrar_assinatura_mp', { p_assinatura: id, p_mp_id: 'x', p_status: 'authorized' })).ok) throw new Error('cliente não deveria registrar situação');
     const lista = await fetch(`${API}/rest/v1/assinaturas?select=*`, { headers: { apikey: ANON, Authorization: `Bearer ${tok}` } });

@@ -55,11 +55,23 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
   };
   const abrir = async () => { await acharCard(); await card().getByRole('button', { name: 'Cobrança', exact: true }).click(); await dialogo().waitFor(); };
   const reabrir = async () => { await dialogo().getByRole('button', { name: 'Fechar' }).click(); await abrir(); };
+  const EMAIL_PAGADOR = `pagador${t}@cliente.com.br`;
+  // com uma renovação em andamento o formulário some: para a próxima cobrança do roteiro, a anterior é cancelada direto no banco e o diálogo reaberto
+  const garantirForm = async () => {
+    if (await dialogo().getByRole('form', { name: 'Nova cobrança' }).count()) return;
+    psql(`update public.assinaturas set status = 'cancelada', cancelada_em = now() where empresa_nome = '${empresa}' and status <> 'cancelada'`);
+    if (await dialogo().count()) await dialogo().getByRole('button', { name: 'Fechar' }).click();
+    await abrir();
+    await dialogo().getByRole('form', { name: 'Nova cobrança' }).waitFor();
+  };
   const ultimoPedido = () => psql(`select id from public.pedidos where empresa_nome = '${empresa}' order by criado_em desc limit 1`);
   const nota = (campo, ped) => psql(`select ${campo} from public.notas_fiscais where pedido_id = '${ped}'`);
   const preencher = async (nome, doc) => {
+    await garantirForm();
     const d = dialogo();
-    if (!(await d.locator('details').first().evaluate(e => e.open))) await d.locator('summary').first().click();
+    await d.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill(EMAIL_PAGADOR);
+    const f = d.getByRole('form', { name: 'Nova cobrança' });
+    if (!(await f.locator('details').first().evaluate(e => e.open))) await f.locator('summary').first().click();
     await d.getByLabel('Nome ou razão social (nova cobrança)', { exact: true }).fill(nome);
     await d.getByLabel('CPF ou CNPJ (nova cobrança)', { exact: true }).fill(doc);
     await d.getByLabel('E-mail para receber a nota (nova cobrança)', { exact: true }).fill('financeiro@cliente.com.br');
@@ -71,10 +83,12 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     await d.getByLabel('Estado (nova cobrança)', { exact: true }).selectOption('MG');
   };
   const gerar = async () => {
-    const antes = dialogo().getByRole('button', { name: 'Gerar link de R$ 50.000,00' });
-    await dialogo().getByLabel(/^Renovação: somar ao plano atual/).uncheck().catch(() => {});
-    await antes.click();
-    await p.getByText('Cobrança criada. Copie o link e envie ao cliente.').last().waitFor();
+    await garantirForm();
+    const d = dialogo();
+    await d.getByLabel(/^Renovação: somar ao plano atual/).uncheck().catch(() => {});
+    await d.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill(EMAIL_PAGADOR);
+    await d.getByRole('button', { name: 'Gerar links do plano e da renovação' }).click();
+    await p.getByText('Links gerados. Copie a mensagem e envie ao cliente.').last().waitFor();
     return ultimoPedido();
   };
   const pagar = async (ped, n) => {
@@ -109,7 +123,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     await abrir();
     await preencher('Construtora Teste Ltda', '11.222.333/0001-82');
     await dialogo().getByText('CPF ou CNPJ inválido. Confira os números.').waitFor();
-    if (!(await dialogo().getByRole('button', { name: 'Gerar link de R$ 50.000,00' }).isDisabled())) throw new Error('com CNPJ inválido o botão deveria ficar desligado');
+    if (!(await dialogo().getByRole('button', { name: 'Gerar links do plano e da renovação' }).isDisabled())) throw new Error('com CNPJ inválido o botão deveria ficar desligado');
     await p.screenshot({ path: `${S}/shots/notafiscal-1-cnpj-invalido.png` });
     await dialogo().getByLabel('CPF ou CNPJ (nova cobrança)', { exact: true }).fill('11.222.333/0001-81');
     ped1 = await gerar();
@@ -198,7 +212,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     if (e.length !== 2 || e[1].corpo.cliente.tipoPessoa !== 'F' || e[1].corpo.cliente.cpfCnpj !== '52998224725') throw new Error('segunda emissão errada: ' + JSON.stringify(e[1]?.corpo?.cliente));
     await avisoNota({ tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeIdExterno: `fcapex-${ped2}`, nfeStatus: 'Autorizada', nfeNumero: '124', nfeLinkPdf: 'https://api.notagateway.com.br/file/y/pdf' });
     await reabrir();
-    const art = dialogo().getByRole('article').first();
+    const art = dialogo().getByRole('article', { name: /^Cobrança / }).first();
     await art.getByText('Nota fiscal nº 124 emitida').waitFor();
     await art.getByRole('button', { name: 'Devolver pagamento' }).click();
     const c = dialogo().getByRole('group', { name: 'Confirmar devolução' });
@@ -224,7 +238,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     if ((await emissoes()).length !== antes) throw new Error('sem dados do comprador não podia emitir');
     if (psql(`select count(*) from public.notas_fiscais where pedido_id = '${ped3}'`) !== '0') throw new Error('sem dados não deveria existir nota');
     await reabrir();
-    const art = dialogo().getByRole('article').first();
+    const art = dialogo().getByRole('article', { name: /^Cobrança / }).first();
     await art.getByText('Nota fiscal: faltam os dados do comprador').waitFor();
     if (await art.getByRole('button', { name: 'Emitir nota fiscal' }).count()) throw new Error('sem dados não oferece emitir');
     await art.getByRole('button', { name: 'Informar dados para a nota' }).click();
@@ -243,7 +257,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     await f.getByLabel('Estado (nota)', { exact: true }).selectOption('SP');
     await f.getByRole('button', { name: 'Salvar dados' }).click();
     await p.getByText('Dados da nota salvos.').waitFor();
-    await dialogo().getByRole('article').first().getByRole('button', { name: 'Emitir nota fiscal' }).click();
+    await dialogo().getByRole('article', { name: /^Cobrança / }).first().getByRole('button', { name: 'Emitir nota fiscal' }).click();
     await p.getByText('Nota enviada. A prefeitura responde em instantes').waitFor();
     const e = await emissoes();
     if (e.length !== antes + 1 || e[e.length - 1].corpo.cliente.cpfCnpj !== '12ABC34501DE35' || e[e.length - 1].corpo.cliente.tipoPessoa !== 'J') throw new Error('emissão com CNPJ alfanumérico errada: ' + JSON.stringify(e[e.length - 1]?.corpo?.cliente));
@@ -253,7 +267,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
   await passo('a prefeitura nega a nota: o motivo aparece e dá para tentar de novo', async () => {
     await avisoNota({ tipo: 'NFS-e', empresaId: 'empresa-de-teste', nfeIdExterno: `fcapex-${ped3}`, nfeStatus: 'Negada', nfeMotivoStatus: 'Inscrição municipal do prestador inválida' });
     await reabrir();
-    const art = dialogo().getByRole('article').first();
+    const art = dialogo().getByRole('article', { name: /^Cobrança / }).first();
     await art.getByText('Nota fiscal negada').waitFor();
     await art.getByText('Inscrição municipal do prestador inválida').waitFor();
     await art.getByRole('button', { name: 'Tentar de novo' }).waitFor();
@@ -270,7 +284,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     if (psql(`select status from public.pedidos where id = '${ped4}'`) !== 'pago') throw new Error('o pagamento não podia ser afetado');
     if (!/500/.test(nota('motivo', ped4))) throw new Error('motivo deveria citar o erro 500: ' + nota('motivo', ped4));
     await reabrir();
-    const art = dialogo().getByRole('article').first();
+    const art = dialogo().getByRole('article', { name: /^Cobrança / }).first();
     await art.getByText('Nota fiscal não enviada').waitFor();
     await modoEnotas({ emitir: 'ok' });
     const antes = (await emissoes()).length;

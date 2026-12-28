@@ -2491,3 +2491,155 @@ reset role;
 delete from public.pagamentos; delete from public.pedidos; delete from public.assinaturas;
 delete from public.empresas where id = (select v from ids where k='AS');
 delete from auth.users where id = '00000000-0000-0000-0000-000000000237';
+
+-- ---------------------------------------------------------------------------
+-- 57) Renovação no cartão para Individual e Empresa, automática (12 meses) ou mensal (migração 20261227000054)
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000238', 'renova-cliente@x.com'), ('00000000-0000-0000-0000-000000000239', 'renova-mensal@x.com'),
+  ('00000000-0000-0000-0000-00000000023a', 'renova-empresa@x.com');
+select pg_temp.como('00000000-0000-0000-0000-000000000238');
+insert into ids values ('RI', public.criar_empresa('Empresa Renovação Individual'));
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-000000000239');
+insert into ids values ('RM', public.criar_empresa('Empresa Renovação Mensal'));
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000023a');
+insert into ids values ('RE', public.criar_empresa('Empresa Renovação Empresa'));
+reset role;
+
+-- preços e privilégios
+select pg_temp.confere(public.preco_cobranca('individual', null, null, null) = 149000 and public.preco_cobranca('individual', 'anual', null, null) = 149000
+  and public.preco_cobranca('individual', 'mensal', null, null) = 16990 and public.preco_cobranca('empresa', 'anual', 6, 4) = 4700000 and public.preco_cobranca('empresa', 'mensal', 6, 4) = 470000,
+  'preços: Individual R$ 1.490 (12 meses) e R$ 169,90 (mensal); Empresa como antes');
+select pg_temp.confere(has_function_privilege('authenticated', 'public.criar_renovacao(uuid,text,integer,integer,integer,bigint,text,jsonb,timestamptz,integer)', 'execute')
+  and not has_function_privilege('anon', 'public.criar_renovacao(uuid,text,integer,integer,integer,bigint,text,jsonb,timestamptz,integer)', 'execute')
+  and has_function_privilege('authenticated', 'public.listar_renovacoes(uuid)', 'execute') and not has_function_privilege('anon', 'public.listar_renovacoes(uuid)', 'execute'), 'privilégios de criar_renovacao e listar_renovacoes');
+select pg_temp.como('00000000-0000-0000-0000-000000000238');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 12, null, null, null, 'a@b.co')$q$, (select v from ids where k='RI')), 'cliente criar renovação');
+select pg_temp.deve_falhar(format($q$select public.listar_renovacoes(%L)$q$, (select v from ids where k='RI')), 'cliente listar renovações');
+reset role;
+
+-- regras do operador
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'gratis', 12, null, null, null, 'a@b.co')$q$, (select v from ids where k='RI')), 'plano inválido');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 6, null, null, null, 'a@b.co')$q$, (select v from ids where k='RI')), 'período inválido');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 12, null, null, null, 'sem-arroba')$q$, (select v from ids where k='RI')), 'e-mail do pagador inválido na renovação');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 12, null, null, 0, 'a@b.co')$q$, (select v from ids where k='RI')), 'valor zero na renovação');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 12, null, null, null, 'a@b.co', null, now() - interval '5 days')$q$, (select v from ids where k='RI')), 'primeira cobrança no passado');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 12, null, null, null, 'a@b.co', null, now() + interval '900 days')$q$, (select v from ids where k='RI')), 'primeira cobrança longe demais');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'empresa', 12, 5, 4, null, 'a@b.co')$q$, (select v from ids where k='RE')), 'Empresa com menos de 10 usuários');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 12, null, null, null, 'a@b.co')$q$, gen_random_uuid()), 'empresa inexistente na renovação');
+
+-- Individual: renovação automática (primeiro ano pago à parte; a cobrança do cartão começa no fim dele)
+insert into ids select 'R1', public.criar_renovacao((select v from ids where k='RI'), 'individual', 12, null, null, null, ' Pagador@Cartao.co ', null, now() + interval '365 days');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 1, null, null, null, 'b@c.co')$q$, (select v from ids where k='RI')), 'duas renovações em andamento');
+reset role;
+select pg_temp.confere((select valor_centavos = 149000 and plano = 'individual' and meses = 12 and pagador_email = 'pagador@cartao.co' and usuarios_admin = 1 and usuarios_padrao = 0 and usuarios_premium = 0
+  and inicio_previsto > now() + interval '364 days' and descricao = 'FCapEx Individual · renovação anual' and status = 'aguardando' from public.assinaturas where id = (select v from ids where k='R1')),
+  'renovação automática do Individual criada com o preço do banco');
+select pg_temp.confere((select count(*) = 1 from public.auditoria_operador where acao = 'gerar_assinatura' and empresa_id = (select v from ids where k='RI')
+  and detalhes ->> 'plano' = 'individual' and (detalhes ->> 'meses')::int = 12 and detalhes::text !~* 'pagador|cartao'), 'auditoria da renovação com plano e período, sem e-mail');
+set role service_role;
+select pg_temp.confere((select r ->> 'resultado' = 'pronto' and r ->> 'plano' = 'individual' and (r ->> 'meses')::int = 12 and (r ->> 'valor_centavos')::bigint = 149000
+  and (r ->> 'inicio')::timestamptz > now() + interval '364 days' from (select public.preparar_assinatura_link((select v from ids where k='R1')) r) q), 'o link parte da data prevista (fim do primeiro ano)');
+select public.registrar_assinatura_link((select v from ids where k='R1'), 'mp-ren-1', 'https://mp/checkout/ren-1', (now() + interval '365 days'));
+select public.registrar_assinatura_mp((select v from ids where k='R1'), 'mp-ren-1', 'authorized', 149000, now() + interval '365 days');
+reset role;
+-- cobrança anual aprovada no dia da renovação: vira pedido do Individual de 12 meses
+update public.empresas set plano = 'individual', ciclo = null, plano_inicio = now() - interval '364 days', plano_fim = now() + interval '1 day' where id = (select v from ids where k='RI');
+create temp table fimri0 as select plano_fim from public.empresas where id = (select v from ids where k='RI');
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='R1'), 'mp-ren-1', 'pg-r1', 'approved', 149000, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'cobrança anual aprovada aplicada');
+reset role;
+select pg_temp.confere((select count(*) = 1 and bool_and(plano = 'individual' and ciclo is null and meses = 12 and status = 'pago' and valor_centavos = 149000 and renovacao
+  and usuarios_admin is null and descricao like '%cobrança anual') from public.pedidos where assinatura_id = (select v from ids where k='R1')), 'a cobrança anual vira um pedido pago do Individual de 12 meses');
+select pg_temp.confere((select e.plano = 'individual' and e.plano_fim > (select plano_fim from fimri0) + interval '360 days' and e.plano_fim < (select plano_fim from fimri0) + interval '370 days'
+  from public.empresas e where e.id = (select v from ids where k='RI')), 'a renovação soma 12 meses ao fim do plano');
+-- valor diferente do combinado não renova
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='R1'), 'mp-ren-1', 'pg-r2', 'approved', 100, 'credit_card', 1) ->> 'resultado' = 'valor_divergente', 'valor diferente do combinado na renovação anual');
+reset role;
+-- a lista do operador traz plano, período e data prevista
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((select x ->> 'plano' = 'individual' and (x ->> 'meses')::int = 12 and x ->> 'inicio_previsto' is not null and (x ->> 'mensalidades_pagas')::int = 1
+  from jsonb_array_elements(public.listar_renovacoes((select v from ids where k='RI'))) x limit 1), 'listar_renovacoes traz plano, período e data prevista');
+reset role;
+
+-- data prevista que já passou: vale a regra do plano em vigor
+update public.assinaturas set status = 'cancelada', cancelada_em = now() where id = (select v from ids where k='R1');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'R1b', public.criar_renovacao((select v from ids where k='RI'), 'individual', 12, null, null, null, 'novo@cartao.co', null, now() + interval '3 days');
+reset role;
+update public.assinaturas set inicio_previsto = now() - interval '2 days' where id = (select v from ids where k='R1b');
+set role service_role;
+select pg_temp.confere((select (r ->> 'inicio')::timestamptz = (select plano_fim from public.empresas where id = (select v from ids where k='RI')) from (select public.preparar_assinatura_link((select v from ids where k='R1b')) r) q),
+  'data prevista vencida: a primeira cobrança é no fim do plano em vigor');
+reset role;
+-- com o Individual em vigor não dá para criar renovação do Empresa
+update public.assinaturas set status = 'cancelada', cancelada_em = now() where id = (select v from ids where k='R1b');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'empresa', 12, 6, 4, null, 'x@y.co')$q$, (select v from ids where k='RI')), 'renovar o Empresa com o Individual em vigor');
+reset role;
+
+-- Individual mensal: R$ 169,90 por mês, sem plano em vigor cobra ao contratar
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'R2', public.criar_renovacao((select v from ids where k='RM'), 'individual', 1, null, null, null, 'mensal@cartao.co', null, now() + interval '30 days');
+reset role;
+select pg_temp.confere((select valor_centavos = 16990 and meses = 1 and inicio_previsto is null and descricao = 'FCapEx Individual · renovação mensal' from public.assinaturas where id = (select v from ids where k='R2')),
+  'Individual mensal: R$ 169,90 e a data de início é ignorada no mensal');
+set role service_role;
+select pg_temp.confere((select r ->> 'resultado' = 'pronto' and r -> 'inicio' = 'null'::jsonb and (r ->> 'meses')::int = 1 from (select public.preparar_assinatura_link((select v from ids where k='R2')) r) q), 'mensal sem plano em vigor: cobra ao contratar');
+select public.registrar_assinatura_link((select v from ids where k='R2'), 'mp-ren-2', 'https://mp/checkout/ren-2', null);
+select public.registrar_assinatura_mp((select v from ids where k='R2'), 'mp-ren-2', 'authorized', 16990, now() + interval '30 days');
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='R2'), 'mp-ren-2', 'pg-m1', 'approved', 16990, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'primeira mensalidade do Individual aplicada');
+reset role;
+select pg_temp.confere((select e.plano = 'individual' and e.plano_fim > now() + interval '27 days' and e.plano_fim < now() + interval '32 days' from public.empresas e where e.id = (select v from ids where k='RM')), 'o Individual mensal vale por um mês');
+select pg_temp.confere((select count(*) = 1 and bool_and(plano = 'individual' and ciclo is null and meses = 1 and valor_centavos = 16990 and descricao like '%mensalidade') from public.pedidos where assinatura_id = (select v from ids where k='R2')), 'a mensalidade vira um pedido pago do Individual de 1 mês');
+create temp table fimrm1 as select plano_fim from public.empresas where id = (select v from ids where k='RM');
+set role service_role;
+select public.registrar_cobranca_assinatura((select v from ids where k='R2'), 'mp-ren-2', 'pg-m2', 'approved', 16990, 'credit_card', 1);
+reset role;
+select pg_temp.confere((select e.plano_fim > (select plano_fim from fimrm1) + interval '27 days' from public.empresas e where e.id = (select v from ids where k='RM')), 'a segunda mensalidade soma mais um mês');
+-- devolução do Individual mensal
+set role service_role;
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='R2'), 'mp-ren-2', 'pg-m2', 'refunded', 16990, 'credit_card', 1) ->> 'resultado' = 'estornado', 'devolução da mensalidade do Individual');
+reset role;
+
+-- Empresa: renovação automática anual = 10 meses de preço, contrato de 12 meses
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'R3', public.criar_renovacao((select v from ids where k='RE'), 'empresa', 12, 6, 4, null, 'empresa@cartao.co', null, now() + interval '365 days');
+reset role;
+select pg_temp.confere((select valor_centavos = 4700000 and plano = 'empresa' and meses = 12 and usuarios_admin = 1 and usuarios_padrao = 6 and usuarios_premium = 4 and descricao like 'FCapEx Empresa · renovação anual%' from public.assinaturas where id = (select v from ids where k='R3')), 'Empresa anual: preço de 10 meses');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'empresa', 12, 6, 4, null, 'x@y.co', null, null, 0)$q$, (select v from ids where k='RE')), 'zero administradores');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'empresa', 12, 6, 4, null, 'x@y.co', null, null, 51)$q$, (select v from ids where k='RE')), 'administradores demais');
+reset role;
+set role service_role;
+select public.registrar_assinatura_link((select v from ids where k='R3'), 'mp-ren-3', 'https://mp/checkout/ren-3', now() + interval '365 days');
+select public.registrar_assinatura_mp((select v from ids where k='R3'), 'mp-ren-3', 'authorized', 4700000, now() + interval '365 days');
+select pg_temp.confere(public.registrar_cobranca_assinatura((select v from ids where k='R3'), 'mp-ren-3', 'pg-e1', 'approved', 4700000, 'credit_card', 1) ->> 'resultado' = 'aplicado', 'cobrança anual do Empresa aplicada');
+reset role;
+select pg_temp.confere((select e.plano = 'empresa' and e.ciclo = 'anual' and e.plano_fim > now() + interval '360 days' and e.usuarios_padrao = 6 and e.usuarios_premium = 4 from public.empresas e where e.id = (select v from ids where k='RE')), 'o Empresa passa ao contrato anual de 12 meses');
+select pg_temp.confere((select count(*) = 1 and bool_and(plano = 'empresa' and ciclo = 'anual' and meses = 12 and usuarios_admin = 1) from public.pedidos where assinatura_id = (select v from ids where k='R3')), 'a cobrança anual vira pedido anual do Empresa');
+-- com o Empresa em vigor não dá para criar renovação do Individual
+update public.assinaturas set status = 'cancelada', cancelada_em = now() where id = (select v from ids where k='R3');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.criar_renovacao(%L, 'individual', 1, null, null, null, 'x@y.co')$q$, (select v from ids where k='RE')), 'renovar o Individual com o Empresa em vigor');
+reset role;
+-- a assinatura mensal do Empresa da migração 53 continua valendo (plano e período padrão)
+update public.empresas set plano = 'gratis', ciclo = null, plano_inicio = null, plano_fim = null, usuarios_admin = null, usuarios_padrao = null, usuarios_premium = null, usuarios_contratados = null where id = (select v from ids where k='RE');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'R5', public.criar_renovacao((select v from ids where k='RE'), 'empresa', 1, 6, 4, null, 'dois-admins@cartao.co', null, null, 2);
+reset role;
+update public.assinaturas set status = 'cancelada', cancelada_em = now() where id = (select v from ids where k='R5');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+insert into ids select 'R4', public.criar_assinatura((select v from ids where k='RE'), 6, 4, null, 'velha@cartao.co');
+reset role;
+select pg_temp.confere((select plano = 'empresa' and meses = 1 and inicio_previsto is null from public.assinaturas where id = (select v from ids where k='R4')), 'criar_assinatura da migração 53 segue funcionando (Empresa mensal)');
+select pg_temp.confere((select usuarios_admin = 2 from public.assinaturas where id = (select v from ids where k='R5')), 'a renovação do Empresa respeita o número de administradores informado');
+
+delete from public.pagamentos; delete from public.pedidos; delete from public.assinaturas;
+delete from public.empresas where id in (select v from ids where k in ('RI', 'RM', 'RE'));
+delete from auth.users where id in ('00000000-0000-0000-0000-000000000238', '00000000-0000-0000-0000-000000000239', '00000000-0000-0000-0000-00000000023a');

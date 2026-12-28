@@ -1,4 +1,4 @@
-// Função de servidor: cria o link da assinatura mensal no Mercado Pago e cancela a assinatura. SÓ para quem opera a plataforma.
+// Função de servidor: cria o link da renovação no cartão (mensal ou automática anual) no Mercado Pago e cancela a assinatura. SÓ para quem opera a plataforma.
 //   * acao "link": o banco confirma que a assinatura ainda aguarda (preparar_assinatura_link) -> POST /preapproval (pendente) -> guarda o link.
 //     O cliente abre o link, escolhe o cartão no Mercado Pago e a assinatura passa a "ativa" pelo aviso (cobranca-webhook). Repetir devolve o mesmo link.
 //   * acao "cancelar": PUT /preapproval/{id} com status cancelled; só se o Mercado Pago aceitar a assinatura vira "cancelada" (e a auditoria registra quem).
@@ -70,13 +70,14 @@ Deno.serve(async req => {
   // link
   const pr = await rpc('preparar_assinatura_link', { p_assinatura: id });
   if (!pr.ok) return resposta(500, { erro: 'Não consegui preparar a assinatura. Tente de novo.' });
-  const prep = (await pr.json()) as { resultado: string; link?: string; status?: string; valor_centavos?: number; pagador_email?: string; inicio?: string | null };
+  const prep = (await pr.json()) as { resultado: string; link?: string; status?: string; valor_centavos?: number; pagador_email?: string; inicio?: string | null; plano?: 'individual' | 'empresa'; meses?: number };
   if (prep.resultado === 'assinatura_desconhecida') return resposta(404, { erro: 'Assinatura não encontrada.' });
   if (prep.resultado === 'ja_tem_link' && prep.link) return resposta(200, { link: prep.link });
   if (prep.resultado === 'nao_aguardando') return resposta(409, { erro: 'Esta assinatura não está aguardando o cartão do cliente.' });
   if (prep.resultado !== 'pronto' || !prep.pagador_email) return resposta(500, { erro: 'Resposta inesperada do banco.' });
 
-  const corpo = montarAssinatura({ id, valor_centavos: Number(prep.valor_centavos), pagador_email: prep.pagador_email, inicio: prep.inicio ?? null }, { site });
+  const corpo = montarAssinatura({ id, valor_centavos: Number(prep.valor_centavos), pagador_email: prep.pagador_email, inicio: prep.inicio ?? null,
+    plano: prep.plano === 'individual' ? 'individual' : 'empresa', meses: prep.meses === 12 ? 12 : 1 }, { site });
   let criada: { id?: string; init_point?: string };
   try {
     const r = await fetch(`${apiBase}/preapproval`, { method: 'POST', headers: { ...cabecalho, 'X-Idempotency-Key': id }, body: JSON.stringify(corpo) });
