@@ -43,3 +43,9 @@ export function iguaisSemPressa(a: string, b: string): boolean {
 export function motivoCurto(v: unknown, limite = 300): string {
   return String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, limite);
 }
+
+/** O Mercado Pago responde 400 "You can not modify a cancelled preapproval" quando a assinatura já está cancelada lá (ele mesmo cancela, por exemplo,
+ *  depois de recusar o cartão). Para quem quer cancelar o resultado é o desejado: a situação deve ficar "cancelada" aqui também. */
+export function jaCanceladaNoMercadoPago(status: number, texto: string): boolean {
+  return status === 400 && /cancell?ed preapproval/i.test(texto);
+}

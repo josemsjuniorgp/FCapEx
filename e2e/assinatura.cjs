@@ -322,6 +322,23 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     await p.goto(SITE + '/'); await p.getByRole('heading', { name: 'Painel de empresas' }).waitFor();
   });
 
+  await passo('o Mercado Pago já cancelou a assinatura por conta própria (ex.: cartão recusado): cancelar no painel não trava e deixa "cancelada" aqui também', async () => {
+    await abrir();
+    const f = formulario();
+    await f.getByRole('radio', { name: /Renovação mensal/ }).check();
+    await f.getByLabel('E-mail da conta do Mercado Pago de quem vai pagar').fill(EMAIL_PAGADOR);
+    await f.getByRole('button', { name: /^Criar renovação mensal de/ }).click();
+    await bloco().getByLabel('Link da renovação').waitFor();
+    const mp = idsDaEmpresa().length, ultimo = (await assinaturasNoMp()).at(-1);
+    await post('/_teste/assinatura', { id: ultimo.id, status: 'cancelled' });   // cancelada lá, sem aviso aqui
+    if (ass('status') !== 'aguardando') throw new Error('o banco ainda não sabe do cancelamento');
+    await bloco().getByRole('button', { name: 'Cancelar renovação' }).click();
+    await dialogo().getByRole('group', { name: 'Confirmar cancelamento da renovação' }).getByRole('button', { name: 'Confirmar cancelamento da renovação' }).click();
+    await p.getByText('Renovação cancelada.').last().waitFor();
+    if (ass('status') !== 'cancelada' || idsDaEmpresa().length !== mp) throw new Error('deveria ficar cancelada no banco');
+    await formulario().waitFor();
+  });
+
   if (vazou.length) { console.log('✘ o perfil de operação vazou em requisições:', vazou.join(', ')); process.exit(1); }
   await b.close();
 })().catch(e => { console.log('✘ erro geral -', e.message); process.exit(1); });

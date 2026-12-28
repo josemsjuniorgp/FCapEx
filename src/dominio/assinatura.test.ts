@@ -3,7 +3,7 @@ import { assinaturaEmAndamento, avisoDaRenovacao, erroDaAssinatura, erroDaRenova
 import { valorDaRenovacao } from './precos';
 // as regras do Mercado Pago moram nas funções de servidor, mas não dependem de Deno: dá para testar aqui
 import { idDeAssinaturaValido, registroDaAssinatura, registroDaCobranca } from '../../supabase/functions/cobranca-webhook/assinatura';
-import { iguaisSemPressa, montarAssinatura, motivoCurto, motivoDaAssinatura } from '../../supabase/functions/assinatura/mp';
+import { iguaisSemPressa, jaCanceladaNoMercadoPago, montarAssinatura, motivoCurto, motivoDaAssinatura } from '../../supabase/functions/assinatura/mp';
 import migracao53 from '../../supabase/migrations/20261222000053_assinatura_mensal.sql?raw';
 import migracao54 from '../../supabase/migrations/20261227000054_renovacao_individual_e_anual.sql?raw';
 import funcaoAssinatura from '../../supabase/functions/assinatura/index.ts?raw';
@@ -165,6 +165,14 @@ describe('o que a migração e as funções de assinatura garantem', () => {
 });
 
 describe('renovação no cartão: Individual e Empresa, automática ou mensal', () => {
+  it('assinatura que o Mercado Pago já cancelou (400 "cancelled preapproval") conta como cancelada; outros erros continuam recusando', () => {
+    expect(jaCanceladaNoMercadoPago(400, '{"message":"You can not modify a cancelled preapproval.","status":400}')).toBe(true);
+    expect(jaCanceladaNoMercadoPago(400, 'You can not modify a canceled preapproval')).toBe(true);
+    expect(jaCanceladaNoMercadoPago(400, '{"message":"Invalid request"}')).toBe(false);
+    expect(jaCanceladaNoMercadoPago(500, 'cancelled preapproval')).toBe(false);
+    expect(jaCanceladaNoMercadoPago(404, 'Preapproval not found')).toBe(false);
+    expect(funcaoAssinatura).toMatch(/jaCanceladaNoMercadoPago\(r\.status, texto\)/);
+  });
   it('a primeira cobrança do cartão não pode ficar a mais de 800 dias (a janela do banco): avisa antes de enviar', () => {
     const agora = Date.parse('2026-12-28T12:00:00Z'), base = { plano: 'individual' as const, padrao: 0, premium: 0, valorCentavos: 149000, email: 'a@b.co', agora };
     expect(erroDaRenovacao({ ...base, primeiraCobranca: '2027-12-28T15:00:00Z' })).toBeNull();

@@ -6,7 +6,7 @@
 // Segredos: MP_ACCESS_TOKEN, MP_API_BASE (opcional), SITE_URL (opcional; padrão https://www.fcapex.com.br).
 // Publique com "Verify JWT" LIGADO.
 
-import { iguaisSemPressa, montarAssinatura, motivoCurto } from './mp.ts';
+import { iguaisSemPressa, jaCanceladaNoMercadoPago, montarAssinatura, motivoCurto } from './mp.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -59,7 +59,11 @@ Deno.serve(async req => {
       if (!/^[0-9a-zA-Z]{8,64}$/.test(mpId)) return resposta(500, { erro: 'Identificador da assinatura inválido.' });
       try {
         const r = await fetch(`${apiBase}/preapproval/${mpId}`, { method: 'PUT', headers: cabecalho, body: JSON.stringify({ status: 'cancelled' }) });
-        if (!r.ok) return resposta(502, { erro: `O Mercado Pago recusou o cancelamento (${r.status}): ${motivoCurto(await r.text())}` });
+        if (!r.ok) {
+          const texto = await r.text();
+          // já cancelada no Mercado Pago (ele cancela sozinho, por exemplo depois de recusar o cartão): segue e cancela aqui também
+          if (!jaCanceladaNoMercadoPago(r.status, texto)) return resposta(502, { erro: `O Mercado Pago recusou o cancelamento (${r.status}): ${motivoCurto(texto)}` });
+        }
       } catch (e) { return resposta(502, { erro: `Falha ao falar com o Mercado Pago: ${motivoCurto(e, 200)}` }); }
     }
     const rg = await rpc('registrar_assinatura_mp', { p_assinatura: id, p_mp_id: mpId, p_status: 'cancelled', p_operador: usuario.id });
