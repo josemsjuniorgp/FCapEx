@@ -172,14 +172,26 @@ Quando a empresa chega a um limite, o sistema avisa e **impede só o que passari
 
 Chegar a um limite **não apaga nada**: o sistema só impede de incluir mais. Para ampliar, use **Pedir contratação ou upgrade** na página **Plano**.
 
+### A renovação automática no cartão
+
+Os planos **Individual** e **Empresa** podem ter **renovação automática no cartão de crédito**. Ela é opcional e combinada com a nossa equipe:
+
+- **Antes de você cadastrar o cartão**, informamos por escrito o plano, o **valor de cada cobrança**, a **periodicidade** (a cada 12 meses ou todo mês) e a **data da primeira cobrança**.
+- O **primeiro período** é pago como combinado na contratação (por exemplo, cartão em até 12 parcelas, Pix ou boleto). A partir daí, a renovação é cobrada **à vista** no cartão que você cadastrou no provedor de pagamento (o FCapEx não guarda o número do cartão), no fim de cada período, **até você cancelar**.
+- **Para cancelar a renovação**, escreva para **contato@fcapex.com.br**; cancelamos e confirmamos por e-mail. O plano continua até o fim do período já pago e nenhuma nova cobrança é feita. A desistência em até 7 dias, para quem contratou como consumidor, também cancela a renovação.
+- **Cobrança indevida:** se a renovação for cobrada depois do seu pedido de cancelamento, ou por valor diferente do informado, devolvemos o valor cobrado.
+- **Cartão recusado:** o plano **não é estendido**. Você pode trocar o cartão ou pagar a renovação por um link de pagamento; sem a renovação, vale o fim do plano descrito a seguir.
+- Se preferir, o administrador também pode **renovar à parte**, a qualquer momento, por link de pagamento, sem renovação automática.
+- Se o preço mudar, o novo valor só vale a partir da próxima renovação e avisamos antes por e-mail.
+
 ### O fim do plano
 
-Quando o plano tem **data de término** (o plano Individual, por exemplo, dura 12 meses), o sistema avisa com antecedência:
+Quando o plano tem **data de término** (o plano Individual, por exemplo, dura 12 meses por período; com renovação automática, o fim só chega se ela for cancelada ou a cobrança for recusada), o sistema avisa com antecedência:
 
 - **30 dias antes**, uma faixa amarela no alto de todas as telas informa a data e quantos dias faltam. O **administrador** da empresa também recebe e-mails **30, 7 e 1 dia antes**.
 - **Depois da data**, a empresa passa a **somente leitura**: todas as pessoas continuam consultando tudo e baixando os orçamentos em **Excel**, mas ninguém edita nem cria nada (os botões de edição somem e o servidor recusa qualquer gravação). A faixa fica vermelha e a página **Plano** mostra as datas.
-- **No plano Individual**, os dados ficam **3 meses** em somente leitura e depois são **excluídos**. Antes da exclusão o administrador recebe novos e-mails, **30, 7 e 1 dia antes**. A exclusão é **automática**, acontece no dia seguinte à data informada nos e-mails e **só** se o aviso foi enviado; ela leva os projetos, os Mapas, os estudos, os arquivos da biblioteca e as contas de acesso que não pertencem a outra empresa, e **não tem volta**. Renovar o plano antes da data cancela a exclusão. No plano **Empresa** não há exclusão automática: nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de baixá-lo.
-- Para **renovar**, escreva para **contato@fcapex.com.br** (ou use **Pedir contratação ou upgrade** na página **Plano**). Assim que o novo prazo é registrado, a edição volta, sem perder nada.
+- **No plano Individual**, se a renovação não ocorrer (renovação automática cancelada ou cobrança recusada), os dados ficam **3 meses** em somente leitura e depois são **excluídos**. Antes da exclusão o administrador recebe novos e-mails, **30, 7 e 1 dia antes**. A exclusão é **automática**, acontece no dia seguinte à data informada nos e-mails e **só** se o aviso foi enviado; ela leva os projetos, os Mapas, os estudos, os arquivos da biblioteca e as contas de acesso que não pertencem a outra empresa, e **não tem volta**. Renovar o plano antes da data cancela a exclusão. No plano **Empresa** não há exclusão automática: nenhum dado é apagado sem aviso prévio por e-mail e sem a chance de baixá-lo.
+- Se a renovação automática está ligada, o plano **renova sozinho** no cartão. Para **renovar à parte** (ou depois de uma cobrança recusada), escreva para **contato@fcapex.com.br** (ou use **Pedir contratação ou upgrade** na página **Plano**). Assim que o novo prazo é registrado, a edição volta, sem perder nada.
 
 Planos **Grátis** e **Sem limites** não têm data de término.
 
