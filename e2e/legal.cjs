@@ -1,10 +1,11 @@
 // Termos de Uso e Política de Privacidade: páginas públicas (sem login), links na entrada e no sistema, e o aceite obrigatório no cadastro.
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 800)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   await passo('Termos e Privacidade abrem sem login, com os pontos principais', async () => {
     await p.goto(SITE + '/termos');
@@ -37,7 +38,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     const caixa = p.getByLabel('Li e aceito os Termos de Uso e a Política de Privacidade');
     if (await caixa.isChecked()) throw new Error('a caixa deveria começar desmarcada');
     await p.getByRole('button', { name: 'Criar conta' }).click();
-    await p.waitForTimeout(600);
+    await U.assentar(p);
     // sem aceitar, o navegador barra o envio: continua no formulário de cadastro
     await p.getByRole('heading', { name: 'Criar conta' }).waitFor();
     if (await p.getByText(/Conta criada/).count()) throw new Error('criou a conta sem o aceite');

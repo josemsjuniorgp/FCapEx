@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { dataHora, useAviso } from '../app/ui';
-import { cancelarAssinatura, definirCompradorDaAssinatura, gerarLinkDaAssinatura, resolverPendenciaDaAssinatura } from '../dados/api';
-import { nomeDaRenovacao, periodoDaAssinatura, podeCancelarAssinatura, podeGerarLinkAssinatura, situacaoDaAssinatura, type AssinaturaDoPainel } from '../dominio/assinatura';
+import { atualizarSituacaoDaAssinatura, cancelarAssinatura, definirCompradorDaAssinatura, gerarLinkDaAssinatura, resolverPendenciaDaAssinatura } from '../dados/api';
+import { nomeDaRenovacao, periodoDaAssinatura, podeAtualizarSituacao, podeCancelarAssinatura, podeGerarLinkAssinatura, situacaoDaAssinatura, type AssinaturaDoPainel } from '../dominio/assinatura';
 import { compradorDoPedido, compradorParaEnvio, compradorVazio, erroDoComprador, type CompradorForm } from '../dominio/notaFiscal';
 import { emReais } from '../dominio/precos';
 import { CompradorCampos } from './CompradorNota';
@@ -32,7 +32,7 @@ export function RenovacaoAtual({ lista, recarregar, onFeito }: { lista: Assinatu
 
   async function agir(a: AssinaturaDoPainel, fn: () => Promise<unknown>, ok: string) {
     setOcupado(a.id); setErroAcao(null);
-    try { await fn(); avisar(ok); await recarregar(); onFeito(); }
+    try { await fn(); if (ok) avisar(ok); await recarregar(); onFeito(); }
     catch (x) { setErroAcao((x as Error).message); await recarregar(); onFeito(); }
     finally { setOcupado(null); }
   }
@@ -71,6 +71,8 @@ export function RenovacaoAtual({ lista, recarregar, onFeito }: { lista: Assinatu
             )}
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               {podeGerarLinkAssinatura(a) && <button className="btn small primary" disabled={ocupado === a.id} onClick={() => agir(a, () => gerarLinkDaAssinatura(a.id), 'Link gerado.')}>Gerar link da renovação</button>}
+              {podeAtualizarSituacao(a) && <button className="btn small" disabled={ocupado === a.id} title="Pergunta ao Mercado Pago agora qual é a situação desta renovação"
+                onClick={() => agir(a, async () => avisar(await atualizarSituacaoDaAssinatura(a.id)), '')}>Atualizar situação</button>}
               <button className="btn small" disabled={ocupado === a.id}
                 onClick={() => { setEditandoDados(editandoDados === a.id ? null : a.id); setDadosEdicao(compradorDoPedido((a.comprador as Parameters<typeof compradorDoPedido>[0]) ?? null)); setErroAcao(null); }}>
                 {a.comprador ? 'Dados para a nota (renovação)' : 'Informar dados para a nota (renovação)'}</button>

@@ -6,7 +6,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1500, height: 1100 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 900)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   const linha = i => p.locator('table.t').filter({ has: p.getByText('Horas/ano') }).locator('tbody tr').nth(i);
   const campo = async (el, v) => { await el.fill(v); await el.press('Enter'); await p.waitForTimeout(450); };
@@ -95,7 +95,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await U.aba(p, 'OpEx');
     await p.locator('.px-card', { hasText: 'Frota e equipamentos' }).getByRole('button', { name: 'Abrir' }).click();
     await p.getByRole('heading', { name: 'Frota e equipamentos' }).waitFor();
-    await linha(1).getByRole('button', { name: 'Excluir' }).click(); await p.waitForTimeout(600);
+    await linha(1).getByRole('button', { name: 'Excluir' }).click(); await U.assentar(p);
     const tot = await kpi('Custo anual'); if (!/R\$ 2,39 mi/.test(tot)) throw new Error('total: ' + tot);
     await p.reload(); await p.getByRole('heading', { name: 'Frota e equipamentos' }).waitFor();
     if ((await kpi('Equipamentos')) !== '2') throw new Error('não persistiu');

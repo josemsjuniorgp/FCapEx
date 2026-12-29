@@ -5,7 +5,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1700, height: 1000 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 900)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   let cab;
   const lerCab = async () => { cab = (await p.locator('table.grid thead tr.h th').allInnerTexts()).map(x => x.replace(/fx$/, '').trim()); };
@@ -29,7 +29,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await abrirProjecao();
     const campo = p.getByLabel('Câmbio previsto por ano de GBP');
     await campo.fill(texto); await campo.blur();
-    await p.getByText('Câmbio previsto de GBP salvo.').waitFor(); await p.waitForTimeout(600);
+    await p.getByText('Câmbio previsto de GBP salvo.').waitFor(); await U.assentar(p);
   };
 
   await passo('conta, empresa, cliente, projeto e a Libra a R$ 7', async () => {
@@ -92,9 +92,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('button', { name: 'Emitir Rev 0' }).click();
     await p.locator('.px-cab', { hasText: 'PX-CMB-01' }).filter({ hasText: 'Rev 1' }).waitFor();
     await salvarProjecao('2027  7,70\n2029  9,80');
-    await p.goto(urlPx); await linha(0).waitFor(); await lerCab(); await p.waitForTimeout(600);
+    await p.goto(urlPx); await linha(0).waitFor(); await lerCab(); await U.assentar(p);
     confere('Rev 1 usa a projeção nova', await valor('Efeito cambial (R$)'), ger0 * (9.8 / 7 - 1));
-    await p.goto(urlPx + '?rev=0'); await linha(0).waitFor(); await lerCab(); await p.waitForTimeout(600);
+    await p.goto(urlPx + '?rev=0'); await linha(0).waitFor(); await lerCab(); await U.assentar(p);
     confere('Rev 0 mantém a projeção da emissão', await valor('Efeito cambial (R$)'), camv0);
   });
 

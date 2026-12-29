@@ -5,7 +5,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1700, height: 1000 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 900)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   const novaTaxa = p.getByRole('region', { name: 'Nova taxa de escalation' });
   let cab;
@@ -92,9 +92,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await U.aba(p, 'CPU');
     await p.getByLabel('Escalation do insumo 1').selectOption({ label: 'Civil 5% (5,00% a.a.)' });
     await p.getByRole('button', { name: 'Salvar' }).click(); await p.getByText('Laje salva.').waitFor(); await p.waitForTimeout(800);
-    await p.goto(urlPx); await linha(0).waitFor(); await lerCab(); await p.waitForTimeout(600);
+    await p.goto(urlPx); await linha(0).waitFor(); await lerCab(); await U.assentar(p);
     confere('Rev 1 usa a taxa nova do insumo (nenhum insumo na taxa 10%)', await valor('Escalation (R$)'), g0 * (fator(0.05, '2026-01-01', '2028-01-01') * 0.75 + 0.25 - 1));
-    await p.goto(urlPx + '?rev=0'); await linha(0).waitFor(); await lerCab(); await p.waitForTimeout(600);
+    await p.goto(urlPx + '?rev=0'); await linha(0).waitFor(); await lerCab(); await U.assentar(p);
     confere('Rev 0 mantém a composição da emissão', await valor('Escalation (R$)'), esc0);
   });
 

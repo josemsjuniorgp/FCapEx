@@ -5,7 +5,7 @@ const num = t => parseFloat(t.replace(/[^\d,-]/g, '').replace(',', '.'));
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 600)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   await passo('conta, empresa, cliente, projeto e PX', async () => {
     await p.goto(SITE + '/entrar');
@@ -45,7 +45,7 @@ const num = t => parseFloat(t.replace(/[^\d,-]/g, '').replace(',', '.'));
     await U.capex(p); await p.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await p.getByRole('button', { name: 'Gerenciar colunas' }).click();
     await p.locator('.side-panel').getByLabel('ISS (R$)').first().check(); await p.getByText('Coluna inserida.').waitFor();
-    await p.locator('.side-panel').getByLabel('CSLL (R$)').first().check(); await p.waitForTimeout(600);
+    await p.locator('.side-panel').getByLabel('CSLL (R$)').first().check(); await U.assentar(p);
     await p.getByRole('button', { name: 'Fechar' }).click();
     const cab = await lerCab();
     if (colIss < 0 || colCsll < 0) throw new Error('colunas não apareceram: ' + cab.join('|'));
@@ -89,12 +89,12 @@ const num = t => parseFloat(t.replace(/[^\d,-]/g, '').replace(',', '.'));
   });
   await passo('ligar ICMS manualmente num serviço (regra não aplicaria)', async () => {
     await p.getByRole('button', { name: 'Gerenciar colunas' }).click();
-    await p.locator('.side-panel').getByLabel('ICMS (R$)').first().check(); await p.waitForTimeout(600);
+    await p.locator('.side-panel').getByLabel('ICMS (R$)').first().check(); await U.assentar(p);
     await p.getByRole('button', { name: 'Fechar' }).click();
     const cab = await lerCab(); const colIcms = cab.indexOf('ICMS (R$)');
     linha = p.locator('table.grid tbody tr').first();
     if (await td(colIcms).locator('input[type=checkbox]').isChecked()) throw new Error('ICMS não deveria começar ligado em serviço');
-    await td(colIcms).locator('input[type=checkbox]').check(); await p.waitForTimeout(600);
+    await td(colIcms).locator('input[type=checkbox]').check(); await U.assentar(p);
     if ((await td(colIcms).locator('span').last().innerText()).trim() !== '0,00') throw new Error('ICMS (0%) ligado deveria mostrar 0,00: ' + await td(colIcms).innerText());
   });
   await p.evaluate(() => { const g = document.querySelector('.gridwrap'); const th = [...document.querySelectorAll('table.grid thead tr.h th')].find(t => t.textContent.startsWith('Preço unit')); g.scrollLeft = th.offsetLeft - 60; });

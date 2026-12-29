@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { assinaturaEmAndamento, avisoDaRenovacao, erroDaAssinatura, erroDaRenovacao, mensagemParaCliente, nomeDaRenovacao, periodoDaAssinatura, podeCancelarAssinatura, podeGerarLinkAssinatura, situacaoDaAssinatura } from './assinatura';
+import { assinaturaEmAndamento, avisoDaRenovacao, erroDaAssinatura, erroDaRenovacao, mensagemParaCliente, nomeDaRenovacao, periodoDaAssinatura, podeAtualizarSituacao, podeCancelarAssinatura, podeGerarLinkAssinatura, situacaoDaAssinatura } from './assinatura';
 import { valorDaRenovacao } from './precos';
 // as regras do Mercado Pago moram nas funções de servidor, mas não dependem de Deno: dá para testar aqui
 import { idDeAssinaturaValido, registroDaAssinatura, registroDaCobranca } from '../../supabase/functions/cobranca-webhook/assinatura';
-import { iguaisSemPressa, jaCanceladaNoMercadoPago, montarAssinatura, motivoCurto, motivoDaAssinatura } from '../../supabase/functions/assinatura/mp';
+import { iguaisSemPressa, jaCanceladaNoMercadoPago, montarAssinatura, motivoCurto, motivoDaAssinatura, registroDaAssinatura as leitorDaFuncaoAssinatura, resumoDaAtualizacao, idDeAssinaturaValido as idValidoDaFuncao } from '../../supabase/functions/assinatura/mp';
 import migracao53 from '../../supabase/migrations/20261222000053_assinatura_mensal.sql?raw';
 import migracao54 from '../../supabase/migrations/20261227000054_renovacao_individual_e_anual.sql?raw';
 import funcaoAssinatura from '../../supabase/functions/assinatura/index.ts?raw';
@@ -148,7 +148,7 @@ describe('o que a migração e as funções de assinatura garantem', () => {
     expect(funcaoAssinatura).toMatch(/Verify JWT" LIGADO/);
   });
   it('a assinatura só é cancelada aqui depois de o Mercado Pago aceitar', () => {
-    const i = funcaoAssinatura.indexOf("method: 'PUT'"), j = funcaoAssinatura.indexOf("registrar_assinatura_mp");
+    const i = funcaoAssinatura.indexOf("method: 'PUT'"), j = funcaoAssinatura.indexOf("registrar_assinatura_mp", i);   // o registro que vem DEPOIS do PUT (o de "atualizar" fica antes)
     expect(i).toBeGreaterThan(0); expect(j).toBeGreaterThan(i);
     expect(funcaoAssinatura).toMatch(/recusou o cancelamento[\s\S]*return resposta\(502/);
   });
@@ -265,5 +265,51 @@ describe('o que a migração 54 garante', () => {
   it('a função assinatura repassa plano e período do banco ao Mercado Pago', () => {
     expect(funcaoAssinatura).toMatch(/meses: prep\.meses === 12 \? 12 : 1/);
     expect(funcaoAssinatura).toMatch(/plano: prep\.plano === 'individual' \? 'individual' : 'empresa'/);
+  });
+});
+
+describe('atualizar a situação da renovação na hora (botão "Atualizar situação")', () => {
+  it('o botão só aparece quando a assinatura já existe no Mercado Pago e não está cancelada', () => {
+    expect(podeAtualizarSituacao({ status: 'aguardando', link_assinatura: null })).toBe(false);   // ainda sem link: nada a consultar
+    expect(podeAtualizarSituacao({ status: 'aguardando', link_assinatura: 'https://mp/x' })).toBe(true);
+    expect(podeAtualizarSituacao({ status: 'ativa', link_assinatura: 'https://mp/x' })).toBe(true);
+    expect(podeAtualizarSituacao({ status: 'pausada', link_assinatura: 'https://mp/x' })).toBe(true);
+    expect(podeAtualizarSituacao({ status: 'cancelada', link_assinatura: 'https://mp/x' })).toBe(false);
+  });
+  const amostras = [
+    { id: '2c938084726fca480172750000000000', status: 'authorized', external_reference: ASS, next_payment_date: '2027-01-28T12:00:00.000-03:00', auto_recurring: { transaction_amount: 169.9, currency_id: 'BRL' } },
+    { id: 'abcdef1234567890', status: 'paused', external_reference: ASS.toUpperCase(), auto_recurring: { transaction_amount: 5, currency_id: 'BRL' } },
+    { id: 'abcdef1234567890', status: 'pending', external_reference: 'nao-e-uuid', next_payment_date: 'ontem' },
+    { id: 'abcdef1234567890', status: 'authorized', auto_recurring: { currency_id: 'USD', transaction_amount: 9 } },
+    { status: 'authorized' }, { id: 'x' },
+  ];
+  it('a função assinatura lê a situação exatamente como o aviso automático (cópia conferida)', () => {
+    for (const a of amostras) expect(leitorDaFuncaoAssinatura(a)).toEqual(registroDaAssinatura(a));
+    for (const t of ['2c938084726fca480172750000000000', 'curto', '../etc', 'a b c d e f g h', 'x'.repeat(65)]) expect(idValidoDaFuncao(t)).toBe(idDeAssinaturaValido(t));
+  });
+  it('as frases dizem o que aconteceu, sem prometer o que não foi feito', () => {
+    expect(resumoDaAtualizacao('atualizada', 'ativa')).toBe('Situação atualizada: assinatura ativa.');
+    expect(resumoDaAtualizacao('atualizada', 'pausada')).toMatch(/pausada/);
+    expect(resumoDaAtualizacao('atualizada', 'cancelada')).toMatch(/cancelada/);
+    expect(resumoDaAtualizacao('ja_cancelada')).toMatch(/já estava cancelada/);
+    for (const r of ['fora_de_ordem', 'assinatura_de_outra', 'situacao_sem_tratamento']) expect(resumoDaAtualizacao(r)).toMatch(/Nada foi alterado/);
+    expect(resumoDaAtualizacao('qualquer-outra')).toMatch(/Não consegui/);
+  });
+  it('a função só lê a assinatura no Mercado Pago (GET) e registra pela mesma regra do aviso; só quem opera, nunca a chave de serviço', () => {
+    const i = funcaoAssinatura.indexOf("if (acao === 'atualizar')");
+    const bloco = funcaoAssinatura.slice(i, funcaoAssinatura.indexOf("if (acao === 'cancelar')"));
+    expect(bloco).toMatch(/fetch\(`\$\{apiBase\}\/preapproval\/\$\{mpId\}`, \{ headers: cabecalho \}\)/);
+    expect(bloco).not.toMatch(/method: 'PUT'|method: 'POST'/);
+    expect(bloco).toMatch(/preparar_cancelamento_assinatura/);          // só leitura: devolve o identificador
+    expect(bloco).toMatch(/rpc\('registrar_assinatura_mp'/);
+    expect(bloco).not.toMatch(/p_operador/);                             // não é cancelamento: nada de auditoria de cancelar
+    expect(bloco).toMatch(/reg\.mp_id !== mpId/);                        // a resposta precisa ser da assinatura pedida
+    expect(i).toBeGreaterThan(funcaoAssinatura.indexOf('eh_operador'));  // depois da conferência de quem chama
+    expect(funcaoAssinatura.indexOf('iguaisSemPressa(auth')).toBeLessThan(i);
+  });
+  it('não renova plano nem emite nota por este caminho', () => {
+    const i = funcaoAssinatura.indexOf("if (acao === 'atualizar')");
+    const bloco = funcaoAssinatura.slice(i, funcaoAssinatura.indexOf("if (acao === 'cancelar')"));
+    expect(bloco).not.toMatch(/registrar_cobranca_assinatura|registrar_pagamento_mp|nota/);
   });
 });

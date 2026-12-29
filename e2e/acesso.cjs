@@ -1,12 +1,13 @@
 // Acesso por projeto (plano Empresa): cada pessoa só vê e edita os projetos liberados pelo administrador.
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 const sufixo = Date.now();
 const email = n => `${n}${sufixo}@teste.dev`;
 const SENHA = 'senha-acesso-1';
 (async () => {
   const b = await chromium.launch();
-  const nova = async () => { const c = await b.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }); const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('  [erro de página]', e.message)); return p; };
+  const nova = async () => { const c = await b.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }); const p = await c.newPage(); p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('  [erro de página]', e.message)); return p; };
   let p;
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); process.exitCode = 1; await p.screenshot({ path: `${S}/shots/erro-acesso.png` }).catch(() => {}); } };
   const nav = () => p.getByRole('navigation', { name: 'Navegação' });
@@ -26,7 +27,7 @@ const SENHA = 'senha-acesso-1';
   };
   // projetos de TODOS os clientes que a pessoa enxerga (a tela mostra um cliente por vez)
   const projetosVisiveis = async () => {
-    await nav().getByRole('link', { name: 'Projetos', exact: true }).click(); await p.waitForTimeout(600);
+    await nav().getByRole('link', { name: 'Projetos', exact: true }).click(); await U.assentar(p);
     const nomes = [], n = await p.locator('.cli-btn').count();
     for (let i = 0; i < n; i++) { await p.locator('.cli-btn').nth(i).click(); await p.waitForTimeout(250); nomes.push(...await p.locator('.proj-nome').allTextContents()); }
     return nomes;

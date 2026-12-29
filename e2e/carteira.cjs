@@ -7,7 +7,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1700, height: 1000 }, deviceScaleFactor: 2, acceptDownloads: true })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 1200)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   const abrir = async nome => { await U.nav(p).getByRole('link', { name: 'Projetos', exact: true }).click(); await p.locator('.proj-card', { hasText: nome }).getByRole('button', { name: 'Abrir projeto' }).click(); await p.getByRole('tab', { name: 'CapEx' }).waitFor(); };
   const inserir = async vals => {
@@ -114,12 +114,12 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   });
   await passo('taxa única para comparar todos nas mesmas condições', async () => {
     await p.getByLabel('Taxa de comparação').selectOption('unica');
-    const t = p.getByLabel('Taxa única (% a.a.)'); await t.fill('18'); await t.press('Enter'); await p.waitForTimeout(600);
+    const t = p.getByLabel('Taxa única (% a.a.)'); await t.fill('18'); await t.press('Enter'); await U.assentar(p);
     await p.locator('.ct-rk thead th[title="TIR à taxa única de 18,0%"]').waitFor();
     await linha('Alfa único').getByText('3,4', { exact: true }).waitFor();                  // VPL do Alfa a 18%: R$ 3,4 mi (a 10% era 11,6)
     await p.reload(); await p.locator('.ct-rk tbody tr:not(.total)').first().waitFor();
     if (await p.getByLabel('Taxa única (% a.a.)').inputValue() !== '18,0') throw new Error('taxa única não ficou salva');
-    await p.getByLabel('Taxa de comparação').selectOption('cada'); await p.waitForTimeout(600);
+    await p.getByLabel('Taxa de comparação').selectOption('cada'); await U.assentar(p);
     await linha('Alfa único').getByText('11,6', { exact: true }).waitFor();
   });
   await passo('Excel da carteira', async () => {

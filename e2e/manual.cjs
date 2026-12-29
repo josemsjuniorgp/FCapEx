@@ -1,6 +1,7 @@
 // Gera as capturas de tela do manual (docs/manual/img). Não faz parte da suíte padrão: rode com  npm run test:e2e -- manual
 // Para cada capítulo há um bloco; quando uma tela mudar, rode de novo e as imagens do manual se atualizam.
 const { chromium } = require('playwright');
+const U = require('./util.cjs');
 const fs = require('fs');
 const ExcelJS = require('exceljs');
 const path = require('path');
@@ -12,7 +13,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   // idioma brasileiro também na interface do navegador: o campo de data nativo passa a mostrar dd/mm/aaaa
   const b = await chromium.launch({ args: ['--lang=pt-BR'], env: { ...process.env, LANGUAGE: 'pt_BR', LANG: 'pt_BR.UTF-8' } });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
-  const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  const p = await ctx.newPage(); p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('.estudo-kpis').innerText().catch(() => '')).replace(/\s+/g, ' ')); await p.screenshot({ path: '/tmp/manual-erro.png', fullPage: true }).catch(() => {}); process.exit(1); } };
   // troca o e-mail real (com carimbo de tempo) pelo e-mail de exemplo nos textos da página, para as imagens ficarem limpas
   const limpa = real => p.evaluate(([r, ex]) => {
@@ -71,7 +72,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   });
   await passo('tela inicial e menu lateral', async () => {
     await p.getByRole('button', { name: 'Criar', exact: true }).click();
-    await p.getByRole('navigation', { name: 'Navegação' }).waitFor(); await p.waitForTimeout(600);
+    await p.getByRole('navigation', { name: 'Navegação' }).waitFor(); await U.assentar(p);
     await limpa(real);
     await semAviso(); await p.screenshot({ path: path.join(IMG, '02-07-tela-inicial.png') });
     await foto(p.getByRole('navigation', { name: 'Navegação' }), '02-08-menu-lateral.png');
@@ -251,7 +252,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   });
   await passo('importar PQ: importar e ver a grade', async () => {
     await p.getByRole('button', { name: /^Importar 9 linhas$/ }).click();
-    await p.locator('table.grid tbody tr').nth(8).waitFor(); await p.waitForTimeout(600);
+    await p.locator('table.grid tbody tr').nth(8).waitFor(); await U.assentar(p);
     await semAviso(); await p.screenshot({ path: path.join(IMG, '06-05-grade-importada.png') });
   });
   await passo('mapa: dados do Mapa, cartão na aba CapEx e renomear', async () => {
@@ -536,7 +537,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await p.getByRole('button', { name: 'Dados do Mapa' }).click();
     await p.getByRole('button', { name: 'Comparar com a atual' }).first().click();
     await p.getByRole('heading', { name: /Comparar revisões/ }).waitFor();
-    await p.locator('table.t tbody tr').first().waitFor(); await p.waitForTimeout(600);
+    await p.locator('table.t tbody tr').first().waitFor(); await U.assentar(p);
     const kp = (await p.locator('.kpis.card').innerText()).replace(/\s+/g, ' ');
     if (!/Total Rev 0 R\$ 8\.193\.162,87/.test(kp)) throw new Error('kpis: ' + kp);
     if (!/0 novos · 0 removidos · 2 alterados|1 novo · 0 removidos · 2 alterados/.test(kp)) throw new Error('itens: ' + kp);
@@ -905,7 +906,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   await passo('estudo (cap. 16): CapEx adicional, desembolso, receita e OpEx', async () => {
     await aba('CapEx');
     await campoEnter(p.getByLabel('CapEx adicional'), '1500000');
-    const dsc = p.getByLabel('Descrição do adicional'); await dsc.fill('Licenças ambientais e terreno'); await dsc.press('Tab'); await p.waitForTimeout(600);
+    const dsc = p.getByLabel('Descrição do adicional'); await dsc.fill('Licenças ambientais e terreno'); await dsc.press('Tab'); await U.assentar(p);
     await kpiOk('CapEx', /R\$ 9,7 mi/);
     await foto(secao('Mapas de Preços do projeto'), '16-01-capex-mapas-e-adicional.png');
     await foto(secao('Cronograma de desembolso'), '16-02-desembolso.png');
@@ -919,7 +920,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
   // ---- Capítulo 17 — Resultados
   await passo('estudo (cap. 17): indicadores, fluxo de caixa e fluxo ano a ano', async () => {
     await kpiOk('TIR', /23,5%/); await kpiOk('Payback', /ano 6/); await kpiOk('Índice de lucratividade', /1,23/); await kpiOk('Custo do ciclo de vida', /R\$ 374 mi/);
-    await aba('Resultados'); await p.getByRole('heading', { name: 'Fluxo ano a ano' }).waitFor(); await p.waitForTimeout(600);
+    await aba('Resultados'); await p.getByRole('heading', { name: 'Fluxo ano a ano' }).waitFor(); await U.assentar(p);
     await noTopo();
     await comTela(1440, 1100, async () => { await noTopo(); await p.waitForTimeout(300); await fotoUniao([p.locator('.estudo-chips'), p.locator('.estudo-kpis')], '17-01-indicadores.png'); });
     await foto(secao('Fluxo de caixa do projeto'), '17-02-fluxo-de-caixa.png');
@@ -966,7 +967,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await foto(secao('Paradas de manutenção'), '19-04-paradas-resultados.png');
     await aba('CapEx');
     const rein2 = secao('Reinvestimentos ao longo da vida');
-    await rein2.locator('tr', { hasText: 'Parada geral' }).getByRole('button', { name: 'Excluir' }).click(); await p.waitForTimeout(600);
+    await rein2.locator('tr', { hasText: 'Parada geral' }).getByRole('button', { name: 'Excluir' }).click(); await U.assentar(p);
     await rein2.locator('tr', { hasText: 'Troca do britador primário' }).getByRole('button', { name: 'Excluir' }).click(); await p.waitForTimeout(800);
     await kpiOk('VPL', /R\$ 10,7 mi/);
   });
@@ -983,13 +984,13 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await aba('CapEx'); await campoEnter(p.getByLabel('CapEx adicional'), '1500000');
     const dsc = p.getByLabel('Descrição do adicional'); await dsc.fill('Licenças ambientais e terreno'); await dsc.press('Tab'); await p.waitForTimeout(500);
     await aba('OpEx');
-    await p.getByLabel('Usar Frota e equipamentos').uncheck(); await p.waitForTimeout(600);
+    await p.getByLabel('Usar Frota e equipamentos').uncheck(); await U.assentar(p);
     await inserirOpex([['Descrição', 'Carregamento terceirizado'], ['Unid', 'ano'], ['Quantidade', '1'], ['Preço', '4200000']]);
     await p.waitForTimeout(500);
     await foto(secao('Orçamentos de OpEx do projeto'), '16-04-opex-sem-frota.png');
     await aba('Receitas');
     await inserirOpex([['Produto', 'Brita graduada'], ['Fixo / Variável', 'variavel'], ['Unid', 't'], ['Quantidade', '1200000'], ['Preço', '20'], ['Dedução', '9,25']]);
-    await p.waitForTimeout(600);
+    await U.assentar(p);
   });
   await passo('estudo (cap. 18): vincular ao cronograma e comparar as alternativas', async () => {
     await p.getByRole('button', { name: 'Voltar ao Modelo de Negócio do projeto' }).click();
@@ -1028,7 +1029,14 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await novoProjetoFicticio('Despoeiramento'); await estudoFicticio('Despoeiramento básico', 5000000, 600000);
   });
   const linhaRk = nome => p.locator('.ct-rk tbody tr', { hasText: nome });
-  const orcamento = async (ano, v) => { const i = p.getByLabel(`Orçamento ${ano} (R$ mi)`); await i.fill(v); await i.press('Enter'); await p.waitForTimeout(600); };
+  const orcamento = async (ano, v) => {
+    const i = p.getByLabel(`Orçamento ${ano} (R$ mi)`); await i.fill(v); await i.press('Enter');
+    // o campo só mostra o valor formatado (ex.: "12,0") depois que a gravação volta: espera isso, e depois a tela assentar
+    const alvo = Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    for (let k = 0; k < 100 && await i.inputValue() !== alvo; k++) await p.waitForTimeout(100);
+    if (await i.inputValue() !== alvo) throw new Error(`orçamento ${ano}: o campo ficou em ${await i.inputValue()} em vez de ${alvo}`);
+    await U.assentar(p);
+  };
   await passo('carteira (cap. 20): ranking por IL com R$ 12 mi em 2027 e R$ 8 mi em 2028', async () => {
     await irMenu('Carteira de Investimentos'); await p.getByRole('heading', { name: 'Carteira de Investimentos' }).waitFor();
     await p.locator('.ct-rk tbody tr:not(.total)').first().waitFor();
@@ -1069,7 +1077,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await p.locator('.ct-rk thead th[title="TIR à taxa única de 12,0%"]').waitFor();
     await linhaRk('Alternativa base').getByText('7,9', { exact: true }).first().waitFor();
     await comTela(1700, 1500, async () => { await noTopo(); await p.waitForTimeout(400); await foto(p.locator('.ct-rk').first(), '20-04-taxa-unica.png'); });
-    await p.getByLabel('Taxa de comparação').selectOption('cada'); await p.waitForTimeout(600);
+    await p.getByLabel('Taxa de comparação').selectOption('cada'); await U.assentar(p);
   });
 
   // ---- Capítulo 21 — Exportar e apresentar (Excel do estudo e da carteira)
@@ -1114,7 +1122,7 @@ const EMAIL_EXEMPLO = 'maria.silva@exemplo.com.br';
     await limpa3(); await p.waitForTimeout(300);
     await foto(p.locator('div.card', { has: p.getByText('Projetos que esta pessoa poderá acessar', { exact: true }) }).first(), '03-04-acesso-no-convite.png');
     await p.getByRole('button', { name: 'Convidar' }).click();
-    await p.getByText('convite pendente').nth(1).waitFor(); await p.waitForTimeout(600);
+    await p.getByText('convite pendente').nth(1).waitFor(); await U.assentar(p);
     await limpa3(); await foto(p.locator('div.card', { has: p.locator('table.t') }).last(), '03-05-equipe-com-acesso.png');
   });
   await passo('acesso por projeto (cap. 3): Gerenciar acesso', async () => {

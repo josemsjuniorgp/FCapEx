@@ -6,7 +6,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1700, height: 1000 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 900)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
 
   // ---- Cronograma
@@ -179,7 +179,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
   await passo('mudar o Cronograma (Fundações de 100 para 300 dias) muda a Rev 1 mas não a Rev 0 emitida', async () => {
     await U.aba(p, 'Cronograma');
     await linhaC('3.1').locator('td.in-c input[aria-label="Duração em dias"]').fill('300');
-    await linhaC('3.1').locator('td.in-c input[aria-label="Duração em dias"]').press('Enter'); await p.waitForTimeout(600);
+    await linhaC('3.1').locator('td.in-c input[aria-label="Duração em dias"]').press('Enter'); await U.assentar(p);
     await p.goto(urlPx); await lerCabAposCarregar();
     confere('Rev 1: linha 1 acompanha o Cronograma novo (meio = 150 dias)', await valor('Escalation (R$)', 0), esperado(totais[0], '2026-01-01', dia('2027-03-01', 150)));
     await p.goto(urlPx + '?rev=0'); await lerCabAposCarregar();

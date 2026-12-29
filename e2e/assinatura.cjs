@@ -56,6 +56,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
   const reabrir = async () => { await dialogo().getByRole('button', { name: 'Fechar' }).click(); await abrir(); };
   const ass = campo => psql(`select ${campo} from public.assinaturas where empresa_nome = '${empresa}' order by criado_em desc limit 1`);
   const planoFim = () => psql(`select plano_fim from public.empresas where nome = '${empresa}'`);
+  const planoFimDaEmpresa = () => psql(`select plano_fim from public.empresas where nome = '${empresa}'`);
   const pedidosDaAss = () => psql(`select count(*) from public.pedidos where assinatura_id = '${ass('id')}'`);
   let contaCobranca = 0;
   // o Mercado Pago cobra uma mensalidade: cria o pagamento e a cobrança no MP de mentira e manda os dois avisos
@@ -244,6 +245,32 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     await bloco().getByText('Assinatura ativa').waitFor();
   });
 
+  await passo('"Atualizar situação": o painel pergunta ao Mercado Pago na hora, sem depender do aviso automático', async () => {
+    const antesPedidos = pedidosDaAss(), antesPlanoFim = planoFimDaEmpresa();
+    // o aviso nunca chega: só o Mercado Pago de mentira muda
+    await post('/_teste/assinatura', { id: mpId(), status: 'paused' });
+    await reabrir();
+    await bloco().getByText('Assinatura ativa').waitFor();   // o painel ainda não sabe
+    await bloco().getByRole('button', { name: 'Atualizar situação' }).click();
+    await p.getByText('Situação atualizada: assinatura pausada.').waitFor();
+    await bloco().getByText('Assinatura pausada').waitFor();
+    if (ass('status') !== 'pausada') throw new Error('deveria estar pausada: ' + ass('status'));
+    await post('/_teste/assinatura', { id: mpId(), status: 'authorized' });
+    await bloco().getByRole('button', { name: 'Atualizar situação' }).click();
+    await p.getByText('Situação atualizada: assinatura ativa.').waitFor();
+    await bloco().getByText('Assinatura ativa').waitFor();
+    if (ass('status') !== 'ativa') throw new Error('deveria estar ativa: ' + ass('status'));
+    // o Mercado Pago ainda mostra "pendente" (resposta atrasada): aqui já passou dessa etapa, nada muda
+    await post('/_teste/assinatura', { id: mpId(), status: 'pending' });
+    await bloco().getByRole('button', { name: 'Atualizar situação' }).click();
+    await p.getByText(/Nada foi alterado/).waitFor();
+    if (ass('status') !== 'ativa') throw new Error('pendente atrasado não pode desativar: ' + ass('status'));
+    await post('/_teste/assinatura', { id: mpId(), status: 'authorized' });
+    await p.screenshot({ path: `${S}/shots/assinatura-6b-atualizar-situacao.png` });
+    // não renovou plano nem pediu nota por este caminho: a quantidade de pedidos e o fim do plano não mudaram
+    if (pedidosDaAss() !== antesPedidos) throw new Error('atualizar a situação não pode criar nem mudar pedidos');
+    if (planoFimDaEmpresa() !== antesPlanoFim) throw new Error('atualizar a situação não pode mexer no plano');
+  });
   await passo('cancelar: "Voltar" não cancela; "Confirmar" cancela no Mercado Pago, registra a auditoria e libera criar outra', async () => {
     await bloco().getByRole('button', { name: 'Cancelar renovação' }).click();
     const c = dialogo().getByRole('group', { name: 'Confirmar cancelamento da renovação' });
@@ -303,6 +330,8 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     if (!tok) throw new Error('não consegui criar a conta de cliente do teste');
     if ((await chama(tok, { assinatura_id: id, acao: 'cancelar' })).status !== 403) throw new Error('cliente deveria levar 403 ao cancelar');
     if ((await chama(tok, { assinatura_id: id, acao: 'link' })).status !== 403) throw new Error('cliente deveria levar 403 ao pedir link');
+    if ((await chama(tok, { assinatura_id: id, acao: 'atualizar' })).status !== 403) throw new Error('cliente deveria levar 403 ao atualizar a situação');
+    if ((await chama(ANON, { assinatura_id: id, acao: 'atualizar' })).status !== 401) throw new Error('sem login deveria dar 401 ao atualizar a situação');
     const rpc = (nome, corpo) => fetch(`${API}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: `Bearer ${tok}` }, body: JSON.stringify(corpo) });
     const emp = psql(`select id from public.empresas where nome = '${empresa}'`);
     if ((await rpc('criar_renovacao', { emp, p_plano: 'empresa', p_meses: 1, p_padrao: 5, p_premium: 5, p_valor_centavos: 100, p_pagador_email: 'x@y.com' })).ok) throw new Error('cliente não deveria criar assinatura');

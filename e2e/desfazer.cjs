@@ -5,7 +5,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 700)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   const linhas = p.locator('table.grid tbody tr');
   const desfazer = p.getByRole('button', { name: 'Desfazer', exact: true }), refazer = p.getByRole('button', { name: 'Refazer', exact: true });
@@ -60,9 +60,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.locator('.tools').screenshot({ path: `${S}/shots/51-desfazer.png` });
     await desfazer.click(); await esperarLinhas(3);
     await desfazer.click(); await p.getByText('Desfeito: Quantidade da linha').waitFor(); if (await qtdDe(linhas.nth(1)) !== '7,00') throw new Error('qtd ' + await qtdDe(linhas.nth(1)));
-    await desfazer.click(); await p.waitForTimeout(600); if (await qtdDe(linhas.nth(1)) !== '2,00') throw new Error('qtd ' + await qtdDe(linhas.nth(1)));
+    await desfazer.click(); await U.assentar(p); if (await qtdDe(linhas.nth(1)) !== '2,00') throw new Error('qtd ' + await qtdDe(linhas.nth(1)));
     if (!(await desfazer.isDisabled())) throw new Error('não deveria desfazer mais de 3 ações');
-    for (let k = 0; k < 3; k++) { await refazer.click(); await p.waitForTimeout(600); }
+    for (let k = 0; k < 3; k++) { await refazer.click(); await U.assentar(p); }
     if (await qtdDe(linhas.nth(1)) !== '9,00') throw new Error('refazer qtd ' + await qtdDe(linhas.nth(1)));
     await esperarLinhas(4);
     if (!(await refazer.isDisabled())) throw new Error('refazer deveria parar na última ação');

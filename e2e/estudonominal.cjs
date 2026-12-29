@@ -6,7 +6,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1700, height: 1000 }, deviceScaleFactor: 2 })).newPage();
-  p.setDefaultTimeout(15000); p.on('pageerror', e => console.log('pageerror', e.message));
+  p.setDefaultTimeout(15000); U.monitorar(p); p.on('pageerror', e => console.log('pageerror', e.message));
   const passo = async (n, fn) => { try { await fn(); console.log('✔', n); } catch (e) { console.log('✘', n, '-', e.message.split('\n').slice(0, 3).join(' | ')); console.log((await p.locator('body').innerText().catch(() => '')).slice(0, 900)); await p.screenshot({ path: `${S}/shots/erro.png` }); process.exit(1); } };
   const novaTaxa = p.getByRole('region', { name: 'Nova taxa de escalation' });
   let cab;
@@ -65,7 +65,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await p.getByRole('button', { name: 'Criar estudo' }).click();
     await p.locator('.px-cab', { hasText: 'Alternativa nominal' }).waitFor();
     await p.getByRole('tab', { name: 'CapEx' }).click();
-    await p.getByLabel('Usar PX-NOM-01').check(); await p.waitForTimeout(600);
+    await p.getByLabel('Usar PX-NOM-01').check(); await U.assentar(p);
     confere('CapEx real', brl(await p.locator('.estudo-total-capex b').innerText()), g0);
     if (await p.getByTestId('capex-escalacao').count()) throw new Error('regime real não deve mostrar escalation no CapEx');
   });

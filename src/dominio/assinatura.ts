@@ -44,6 +44,8 @@ export function situacaoDaAssinatura(a: Pick<AssinaturaDoPainel, 'status' | 'lin
 export const podeGerarLinkAssinatura = (a: Pick<AssinaturaDoPainel, 'status' | 'link_assinatura'>) => a.status === 'aguardando' && !a.link_assinatura;
 /** Pode cancelar (qualquer assinatura que não esteja cancelada). */
 export const podeCancelarAssinatura = (a: Pick<AssinaturaDoPainel, 'status'>) => a.status !== 'cancelada';
+/** Pode perguntar a situação ao Mercado Pago na hora: a assinatura já existe lá (tem link) e não está cancelada. */
+export const podeAtualizarSituacao = (a: Pick<AssinaturaDoPainel, 'status' | 'link_assinatura'>) => a.status !== 'cancelada' && !!a.link_assinatura;
 /** Em andamento: ocupa o lugar da única assinatura da empresa. */
 export const assinaturaEmAndamento = (a: Pick<AssinaturaDoPainel, 'status'>) => a.status !== 'cancelada';
 

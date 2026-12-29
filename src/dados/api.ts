@@ -1130,7 +1130,7 @@ export async function resolverPendenciaDaAssinatura(id: string): Promise<void> {
   if (r.error && funcaoAusente(r.error.message, 'resolver_pendencia_assinatura')) throw new Error(MSG_SEM_ASSINATURA);
   ok(r);
 }
-async function funcaoDeAssinatura(corpo: Record<string, unknown>): Promise<{ link?: string; resultado?: string }> {
+async function funcaoDeAssinatura(corpo: Record<string, unknown>): Promise<{ link?: string; resultado?: string; mensagem?: string }> {
   try { return await funcaoDeCobranca('assinatura', corpo); }
   catch (e) { throw e instanceof Error && e.message === MSG_SEM_COBRANCA ? new Error(MSG_SEM_ASSINATURA) : e; }
 }
@@ -1142,3 +1142,12 @@ export async function gerarLinkDaAssinatura(id: string): Promise<string> {
 }
 /** Cancela a renovação no Mercado Pago: não há novas cobranças (o plano já pago vale até o fim do período). */
 export const cancelarAssinatura = async (id: string) => { await funcaoDeAssinatura({ assinatura_id: id, acao: 'cancelar' }); };
+/** Consulta o Mercado Pago na hora e registra a situação da renovação (o aviso automático dele pode não chegar). Devolve a frase pronta para mostrar. */
+export async function atualizarSituacaoDaAssinatura(id: string): Promise<string> {
+  try { return (await funcaoDeAssinatura({ assinatura_id: id, acao: 'atualizar' })).mensagem ?? 'Situação atualizada.'; }
+  catch (e) {
+    // servidor ainda na versão antiga (sem a ação "atualizar")
+    if (e instanceof Error && /Ação inválida/i.test(e.message)) throw new Error('A atualização da situação ainda não está disponível no servidor.');
+    throw e;
+  }
+}

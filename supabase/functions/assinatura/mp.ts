@@ -49,3 +49,42 @@ export function motivoCurto(v: unknown, limite = 300): string {
 export function jaCanceladaNoMercadoPago(status: number, texto: string): boolean {
   return status === 400 && /cancell?ed preapproval/i.test(texto);
 }
+
+// ---- "Atualizar situação": consulta a assinatura no Mercado Pago na hora (o aviso automático dele pode não chegar).
+// O mesmo leitor do webhook (cobranca-webhook/assinatura.ts): uma cópia, porque cada função é publicada separada. O teste confere que as duas dão o mesmo resultado.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const idDeAssinaturaValido = (s: string) => /^[0-9a-zA-Z]{8,64}$/.test(s);
+
+export interface AssinaturaMp {
+  id?: string; status?: string; external_reference?: string | null; next_payment_date?: string | null;
+  auto_recurring?: { transaction_amount?: number; currency_id?: string; frequency?: number; frequency_type?: string } | null;
+}
+export interface RegistroAssinatura { assinatura: string | null; mp_id: string; status: string; valor_centavos: number | null; proxima: string | null }
+
+/** Assinatura consultada na API → argumentos de registrar_assinatura_mp. Nulo = não serve (sem identificador, sem situação ou em outra moeda). */
+export function registroDaAssinatura(a: AssinaturaMp): RegistroAssinatura | null {
+  if (!a.id || !a.status) return null;
+  if (a.auto_recurring?.currency_id && a.auto_recurring.currency_id !== 'BRL') return null;
+  const ref = String(a.external_reference ?? '');
+  const valor = a.auto_recurring?.transaction_amount;
+  const proxima = a.next_payment_date && !Number.isNaN(Date.parse(a.next_payment_date)) ? new Date(a.next_payment_date).toISOString() : null;
+  return {
+    assinatura: UUID.test(ref) ? ref.toLowerCase() : null,
+    mp_id: String(a.id),
+    status: String(a.status).slice(0, 40),
+    valor_centavos: typeof valor === 'number' && Number.isFinite(valor) && valor > 0 ? Math.round(valor * 100) : null,
+    proxima,
+  };
+}
+
+/** Frase para o operador: o que o Mercado Pago respondeu e o que mudou aqui. */
+export function resumoDaAtualizacao(resultado: string, statusAqui?: string): string {
+  switch (resultado) {
+    case 'atualizada': return `Situação atualizada: ${({ aguardando: 'aguardando o cartão do cliente', ativa: 'assinatura ativa', pausada: 'assinatura pausada', cancelada: 'assinatura cancelada' } as Record<string, string>)[statusAqui ?? ''] ?? 'situação registrada'}.`;
+    case 'ja_cancelada': return 'Esta renovação já estava cancelada.';
+    case 'fora_de_ordem': return 'O Mercado Pago ainda mostra a assinatura como pendente; aqui ela já passou dessa etapa. Nada foi alterado.';
+    case 'assinatura_de_outra': return 'O Mercado Pago devolveu outra assinatura que não é desta renovação. Nada foi alterado.';
+    case 'situacao_sem_tratamento': return 'O Mercado Pago devolveu uma situação que o sistema não trata. Nada foi alterado.';
+    default: return 'Não consegui atualizar a situação.';
+  }
+}
