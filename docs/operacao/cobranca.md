@@ -169,7 +169,7 @@ A tela mostra um **aviso claro** (quantos links, quando o cartão é cobrado, qu
 Hoje os segredos do Mercado Pago são os de TESTE. Para cobrar de verdade:
 
 1. **Mercado Pago > Suas integrações > a aplicação do FCapEx:** ative as **credenciais de produção** (siga a tela; a conta de vendedor precisa estar ativa) e copie o **Access Token de produção**.
-2. **Webhooks > Configurar notificações > URL modo produção:** `https://fpqhmdszcejrspezvvtb.supabase.co/functions/v1/cobranca-webhook`, evento **Pagamentos**. Salve e revele a **chave secreta** (assinatura). Não misture credenciais de teste e de produção.
+2. **Webhooks > Configurar notificações > URL modo produção:** `https://hpfgedihdftlosjyftkk.supabase.co/functions/v1/cobranca-webhook`, evento **Pagamentos**. Salve e revele a **chave secreta** (assinatura). Não misture credenciais de teste e de produção.
 3. **Supabase > Edge Functions > Secrets:** troque `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` pelos de produção. Nunca cole os valores em chat, e-mail ou código.
 4. **Cobrança real pequena:** no painel, gere uma cobrança de R$ 5,00 a R$ 10,00 numa empresa de teste (o operador pode ajustar o valor), pague com cartão ou Pix e confira: cobrança "Paga", contrato aplicado, um único pagamento. Depois devolva o valor pelo botão **Devolver pagamento** do painel (fase D4) ou pelo painel do Mercado Pago (o aviso de devolução chega ao FCapEx e deixa uma pendência para o operador).
 5. **Só então** decida ligar o autoatendimento (`update public.plataforma_config set valor = 'ligado' where chave = 'autoatendimento_cobranca';`).

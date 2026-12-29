@@ -26,7 +26,7 @@ Função `avisos-plano` (`supabase/functions/avisos-plano`), uma chamada por dia
 ```sql
 select cron.schedule('avisos-plano-diario', '0 11 * * *', $$
   select net.http_post(
-    url := 'https://fpqhmdszcejrspezvvtb.supabase.co/functions/v1/avisos-plano',
+    url := 'https://hpfgedihdftlosjyftkk.supabase.co/functions/v1/avisos-plano',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'SENHA'),
     body := '{}'::jsonb) $$);
 ```
@@ -50,7 +50,7 @@ Função `excluir-vencidos` (`supabase/functions/excluir-vencidos`), uma chamada
 ```sql
 select cron.schedule('excluir-vencidos-diario', '30 11 * * *', $$
   select net.http_post(
-    url := 'https://fpqhmdszcejrspezvvtb.supabase.co/functions/v1/excluir-vencidos',
+    url := 'https://hpfgedihdftlosjyftkk.supabase.co/functions/v1/excluir-vencidos',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'SENHA'),
     body := '{}'::jsonb) $$);
 ```

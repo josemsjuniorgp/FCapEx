@@ -36,8 +36,8 @@ describe('cabeçalhos de segurança (vercel.json)', () => {
   it('CSP: o navegador só fala com o próprio site, o Supabase do projeto e o Sentry', () => {
     const alvos = diretivas['connect-src'];
     expect(alvos).toContain("'self'");
-    expect(alvos).toContain('https://fpqhmdszcejrspezvvtb.supabase.co');
-    expect(alvos).toContain('wss://fpqhmdszcejrspezvvtb.supabase.co');
+    expect(alvos).toContain('https://hpfgedihdftlosjyftkk.supabase.co');
+    expect(alvos).toContain('wss://hpfgedihdftlosjyftkk.supabase.co');
     expect(alvos.filter(a => a !== "'self'" && !/supabase\.co$|sentry\.io$/.test(a))).toEqual([]);
   });
   it('mantém a regra de reescrita do aplicativo de página única', () => {
