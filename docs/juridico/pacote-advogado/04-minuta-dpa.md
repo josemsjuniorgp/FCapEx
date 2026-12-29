@@ -84,7 +84,7 @@ A NTEC se compromete a:
 
 ### 9. Transferência internacional
 
-9.1. O Conteúdo do Cliente é armazenado em servidores nos **Estados Unidos** (Supabase, região Leste, Ohio) e tratado por suboperadores que também operam no exterior (Anexo III).
+9.1. O Conteúdo do Cliente é armazenado em servidores no **Brasil** (Supabase, região de São Paulo) e tratado por suboperadores que operam no exterior (Anexo III).
 
 9.2. A NTEC realiza essa transferência com base em **[mecanismo a confirmar]** (LGPD, art. 33 e Resolução CD/ANPD nº 19/2024: cláusulas-padrão contratuais ou outro mecanismo previsto na regulamentação), e se compromete a manter o mecanismo válido enquanto durar o Serviço.
 
@@ -171,7 +171,7 @@ Descrição conforme o que está implementado hoje. [**NOTA AO ADVOGADO:** não 
 
 | Suboperador | Função | Local | Dados do Conteúdo do Cliente? |
 |---|---|---|---|
-| **Supabase** | Banco de dados, autenticação e armazenamento de arquivos | Estados Unidos (Leste, Ohio) | Sim (todo o conteúdo e arquivos) |
+| **Supabase** | Banco de dados, autenticação e armazenamento de arquivos | Brasil (São Paulo) | Sim (todo o conteúdo e arquivos) |
 | **Vercel** | Hospedagem do site e entrega das páginas | [confirmar região] | Não guarda o conteúdo; entrega o aplicativo |
 | **Resend** | Envio de e-mails do sistema (convites, avisos) | [confirmar] | Apenas e-mail do destinatário e nome da empresa nos avisos |
 | **Sentry** | Monitoramento de erros | [confirmar] | **[Confirmar se está ativo em produção.]** Se ativo: informações técnicas da falha, sem e-mail e sem o conteúdo dos projetos |

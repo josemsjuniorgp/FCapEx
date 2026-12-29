@@ -6,7 +6,7 @@
 
 - **Quem opera:** NTEC Educação e Treinamentos Ltda (CNPJ 50.959.187/0001-23), Divinópolis/MG.
 - **Aplicativo:** site e sistema na internet (React), hospedados na **Vercel**.
-- **Banco, login e arquivos:** **Supabase**, projeto na região **Leste dos EUA (Ohio)**. Plano atual: gratuito (sem backup diário garantido; decisão de migrar para o plano Pro, com opção de banco em São Paulo, pendente).
+- **Banco, login e arquivos:** **Supabase**, projeto na região **São Paulo (Brasil)**, plano Pro. O banco foi migrado em 29/12/2026 do projeto antigo, que ficava na região Leste dos EUA (Ohio, plano gratuito); o projeto antigo fica pausado por cerca de 7 dias e depois é excluído.
 - **E-mails do sistema:** **Resend** (confirmação de cadastro, convites, avisos de plano, chamados, contato).
 - **Pagamentos:** **Mercado Pago** (Checkout Pro; cartão, Pix e boleto). O FCapEx **não** recebe nem guarda dados de cartão.
 - **Monitoramento de erros:** **Sentry** só é ligado se existir a configuração no ambiente; **não confirmado** se está ativo em produção.
@@ -65,7 +65,7 @@
 
 ## 7. Transferência internacional
 
-Os dados ficam em servidores nos **Estados Unidos** e alguns fornecedores operam no exterior. A Política diz que são exigidas "cláusulas contratuais e medidas de segurança adequadas". **Não está confirmado** que os contratos com Supabase, Vercel, Resend e Sentry incorporam as cláusulas-padrão da ANPD (Res. CD/ANPD nº 19/2024). É a pendência jurídica mais importante para a revisão.
+O banco de dados, o login e os arquivos ficam em servidores no **Brasil (São Paulo)**, mas alguns fornecedores (hospedagem do site, e-mails, monitoramento de erros) operam no exterior. A Política diz que são exigidas "cláusulas contratuais e medidas de segurança adequadas". **Não está confirmado** que os contratos com Supabase, Vercel, Resend e Sentry incorporam as cláusulas-padrão da ANPD (Res. CD/ANPD nº 19/2024). É a pendência jurídica mais importante para a revisão.
 
 ## 8. Limitações conhecidas de segurança e operação
 

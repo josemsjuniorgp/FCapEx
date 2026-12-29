@@ -86,7 +86,7 @@ e rode `npm run build`.
 |---|---|
 | Site | https://www.fcapex.com.br (Vercel; `fcapex.com.br` redireciona para o `www`) |
 | Domínio | Registro.br, com DNS administrado pela Vercel |
-| Banco, login e arquivos | Supabase, projeto `FCapEx` (ref `fpqhmdszcejrspezvvtb`, região us-east-2) |
+| Banco, login e arquivos | Supabase, projeto `FCapEx-SP` (ref `hpfgedihdftlosjyftkk`, região sa-east-1, São Paulo) |
 | E-mails do sistema | Resend via SMTP, remetente `nao-responda@fcapex.com.br`, limite de 100/hora no Supabase |
 | Modelos de e-mail | `supabase/templates/` (aplicados pela API de configuração de autenticação) |
 | Função de servidor | `supabase/functions/convidar` (convite por e-mail) |

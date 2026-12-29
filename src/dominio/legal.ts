@@ -4,7 +4,7 @@
  * Ao mudar o texto (de qualquer forma que altere direitos ou deveres), troque `VERSAO_TERMOS` e `RESUMO_MUDANCAS`:
  * quem aceitou outra versão vê a tela de novo aceite no próximo acesso e só continua depois de aceitar.
  */
-export const VERSAO_TERMOS = '2026-12-28';
+export const VERSAO_TERMOS = '2026-12-29';
 export const PENDENTE = '[a preencher]';
 
 export const RESPONSAVEL = {
@@ -19,6 +19,7 @@ export const RESPONSAVEL = {
 
 /** O que mudou nesta versão, em poucas linhas (aparece na tela de novo aceite). Troque junto com `VERSAO_TERMOS`. */
 export const RESUMO_MUDANCAS = [
+  'Os seus dados passam a ficar guardados em servidores no Brasil (São Paulo). Alguns prestadores, como o envio de e-mails e a hospedagem do site, ainda operam no exterior, e a Política de Privacidade explica as garantias.',
   'O plano Individual passa a ser só para pessoa física, com 4 usuários (um por papel) e renovação automática no cartão a cada 12 meses.',
   'Renovação automática no cartão nos planos Individual e Empresa (a cada 12 meses ou todo mês): antes de você cadastrar o cartão, informamos o valor, a periodicidade e a data da primeira cobrança.',
   'Você pode cancelar a renovação automática a qualquer momento; o plano continua até o fim do período já pago.',

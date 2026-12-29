@@ -162,7 +162,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     if (r.status !== 200 || r.corpo?.resultado !== 'aplicado') throw new Error('resposta inesperada: ' + JSON.stringify(r));
     const ped = r.corpo.pedido;
     if (psql(`select status || '|' || renovacao || '|' || valor_centavos || '|' || meses || '|' || coalesce(ciclo, 'sem') || '|' || plano from public.pedidos where id = '${ped}'`) !== 'pago|true|199000|12|sem|individual') throw new Error('pedido da cobrança anual errado');
-    if (psql(`select (plano_fim = '${fim0}'::timestamptz + interval '12 months') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar 12 meses');
+    if (psql(`select (plano_fim = (('${fim0}'::timestamptz at time zone 'America/Sao_Paulo') + interval '12 months') at time zone 'America/Sao_Paulo') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar 12 meses');
     await esperar(async () => (await emissoes()).length === 1);
     await reabrir();
     await bloco().getByText('Assinatura ativa').waitFor();
@@ -209,7 +209,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     const r = await mensalidade(ass('id'), mpId(), { valor: 169.9 });
     if (r.corpo?.resultado !== 'aplicado') throw new Error('resposta inesperada: ' + JSON.stringify(r));
     if (psql(`select status || '|' || valor_centavos || '|' || meses || '|' || plano from public.pedidos where id = '${r.corpo.pedido}'`) !== 'pago|16990|1|individual') throw new Error('pedido da mensalidade errado');
-    if (psql(`select (plano_fim = '${fim0}'::timestamptz + interval '1 month') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar 1 mês');
+    if (psql(`select (plano_fim = (('${fim0}'::timestamptz at time zone 'America/Sao_Paulo') + interval '1 month') at time zone 'America/Sao_Paulo') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar 1 mês');
     await esperar(async () => (await emissoes()).length === 2);
   });
 

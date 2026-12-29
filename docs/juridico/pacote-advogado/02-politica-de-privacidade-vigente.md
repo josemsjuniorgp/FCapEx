@@ -1,4 +1,4 @@
-> Texto vigente do FCapEx extraído da própria página publicada (`src/telas/Legal.tsx`), com os dados da empresa já preenchidos. Texto inalterado desde 18/12/2026 (a página publicada exibe a data da versão dos Termos, 28/12/2026, porque os dois documentos compartilham a mesma data). Não é uma versão final: ainda não passou por revisão de advogado.
+> Texto vigente do FCapEx extraído da própria página publicada (`src/telas/Legal.tsx`), com os dados da empresa já preenchidos. Única alteração desde 18/12/2026: a seção 4 passou a dizer que o banco fica no Brasil (São Paulo), em 29/12/2026 (a página publicada exibe a data da versão dos Termos, 29/12/2026, porque os dois documentos compartilham a mesma data). Não é uma versão final: ainda não passou por revisão de advogado.
 
 # Política de Privacidade
 
@@ -37,13 +37,13 @@ Não vendemos dados pessoais e não usamos o conteúdo dos seus projetos para pu
 
 Usamos prestadores de serviço (operadores) que tratam dados em nosso nome, apenas para o necessário:
 
-- **Supabase** — banco de dados, autenticação e armazenamento de arquivos, em servidores nos Estados Unidos (região Leste, Ohio).
+- **Supabase** — banco de dados, autenticação e armazenamento de arquivos, em servidores no Brasil (região de São Paulo).
 - **Vercel** — hospedagem do site e entrega das páginas.
 - **Resend** — envio dos e-mails do sistema.
 - **Sentry** — monitoramento de erros: recebe informações técnicas da falha (tipo de erro, página, navegador), sem o seu e-mail e sem o conteúdo dos seus projetos.
 - **Provedor de pagamento** — quando houver cobrança, processa os pagamentos; o FCapEx não guarda os dados completos do cartão.
 
-Os seus dados são guardados em servidores fora do Brasil (Estados Unidos), e alguns outros prestadores também operam no exterior. Essas transferências internacionais seguem a LGPD: exigimos garantias de proteção compatíveis, como cláusulas contratuais e medidas de segurança adequadas. Se mudarmos o local de armazenamento, atualizaremos esta Política. Também podemos compartilhar dados quando a lei ou uma ordem de autoridade exigir.
+Os seus dados são guardados em servidores no Brasil (São Paulo), mas alguns prestadores, como a hospedagem do site, o envio de e-mails e o monitoramento de erros, operam no exterior. Essas transferências internacionais seguem a LGPD: exigimos garantias de proteção compatíveis, como cláusulas contratuais e medidas de segurança adequadas. Se mudarmos o local de armazenamento, atualizaremos esta Política. Também podemos compartilhar dados quando a lei ou uma ordem de autoridade exigir.
 
 ## 5. Como protegemos
 

@@ -174,7 +174,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     if (r.status !== 200 || r.corpo?.resultado !== 'aplicado') throw new Error('resposta inesperada: ' + JSON.stringify(r));
     ped1 = r.corpo.pedido;
     if (psql(`select status || '|' || renovacao || '|' || valor_centavos || '|' || meses || '|' || ciclo from public.pedidos where id = '${ped1}'`) !== 'pago|true|500000|1|mensal') throw new Error('pedido da mensalidade errado');
-    if (psql(`select (plano_fim = '${fim0}'::timestamptz + interval '1 month') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar 1 mês: ' + fim0 + ' -> ' + planoFim());
+    if (psql(`select (plano_fim = (('${fim0}'::timestamptz at time zone 'America/Sao_Paulo') + interval '1 month') at time zone 'America/Sao_Paulo') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar 1 mês: ' + fim0 + ' -> ' + planoFim());
     await esperar(async () => (await emissoes()).length === 1);
     const e = (await emissoes())[0].corpo;
     if (e.idExterno !== `fcapex-${ped1}` || e.valorTotal !== 5000 || e.cliente.cpfCnpj !== '11222333000181') throw new Error('nota errada: ' + JSON.stringify(e).slice(0, 300));
@@ -191,7 +191,7 @@ const emissoes = async () => (await (await fetch(`${ENFALSO}/_teste/emissoes`)).
     const antes = planoFim();
     const r = await mensalidade(idAss(), mpId());
     if (r.corpo?.resultado !== 'aplicado') throw new Error('resposta inesperada: ' + JSON.stringify(r));
-    if (psql(`select (plano_fim = '${antes}'::timestamptz + interval '1 month') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar mais 1 mês');
+    if (psql(`select (plano_fim = (('${antes}'::timestamptz at time zone 'America/Sao_Paulo') + interval '1 month') at time zone 'America/Sao_Paulo') from public.empresas where nome = '${empresa}'`) !== 't') throw new Error('o plano deveria somar mais 1 mês');
     await esperar(async () => (await emissoes()).length === 2);
     if (pedidosDaAss() !== '2') throw new Error('deveria haver 2 pedidos da assinatura');
   });

@@ -184,13 +184,13 @@ export function Privacidade() {
       <h2>4. Com quem compartilhamos</h2>
       <p>Usamos prestadores de serviço (operadores) que tratam dados em nosso nome, apenas para o necessário:</p>
       <ul>
-        <li><b>Supabase</b> — banco de dados, autenticação e armazenamento de arquivos, em servidores nos Estados Unidos (região Leste, Ohio).</li>
+        <li><b>Supabase</b> — banco de dados, autenticação e armazenamento de arquivos, em servidores no Brasil (região de São Paulo).</li>
         <li><b>Vercel</b> — hospedagem do site e entrega das páginas.</li>
         <li><b>Resend</b> — envio dos e-mails do sistema.</li>
         <li><b>Sentry</b> — monitoramento de erros: recebe informações técnicas da falha (tipo de erro, página, navegador), sem o seu e-mail e sem o conteúdo dos seus projetos.</li>
         <li><b>Provedor de pagamento</b> — quando houver cobrança, processa os pagamentos; o FCapEx não guarda os dados completos do cartão.</li>
       </ul>
-      <p>Os seus dados são guardados em servidores fora do Brasil (Estados Unidos), e alguns outros prestadores também operam no exterior. Essas transferências internacionais seguem a LGPD:
+      <p>Os seus dados são guardados em servidores no Brasil (São Paulo), mas alguns prestadores, como a hospedagem do site, o envio de e-mails e o monitoramento de erros, operam no exterior. Essas transferências internacionais seguem a LGPD:
         exigimos garantias de proteção compatíveis, como cláusulas contratuais e medidas de segurança adequadas. Se mudarmos o local de armazenamento, atualizaremos esta Política.
         Também podemos compartilhar dados quando a lei ou uma ordem de autoridade exigir.</p>
 
