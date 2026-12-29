@@ -26,6 +26,8 @@ describe('confirmação de e-mail no cadastro', () => {
     expect(traduzErroAuth('Error sending confirmation email')).toContain('Não conseguimos enviar');
     expect(traduzErroAuth('User already registered')).toContain('já tem conta');
     expect(traduzErroAuth('Password should be at least 8 characters.')).toContain('pelo menos 8');
+    expect(traduzErroAuth('Password is known to be weak and easy to guess, please choose a different one.')).toContain('vazamentos de dados');
+    expect(traduzErroAuth('Weak password')).toContain('Escolha outra');
     expect(traduzErroAuth('Unable to validate email address: invalid format')).toContain('E-mail inválido');
     expect(traduzErroAuth('Failed to fetch')).toContain('Sem conexão');
     expect(traduzErroAuth('qualquer outra coisa')).toBeNull();

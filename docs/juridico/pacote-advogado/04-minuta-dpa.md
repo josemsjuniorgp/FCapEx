@@ -165,7 +165,7 @@ Descrição conforme o que está implementado hoje. [**NOTA AO ADVOGADO:** não 
 7. **Registro de auditoria** das ações da equipe da NTEC sobre contas de clientes (quem fez, o quê e quando; o registro não pode ser alterado nem apagado pelos usuários). [**NOTA AO ADVOGADO / DONO:** este item revela que a equipe da NTEC consegue atuar nas contas dos clientes. Isso é verdade e a cláusula de confidencialidade dos Termos (§11) já admite acesso da equipe, mas o produto trata esse acesso como discreto para os clientes. Decidir se o item aparece na versão enviada a clientes.]
 8. **Exclusão controlada**: a exclusão automática por fim de plano só atua após aviso por e-mail, com limite diário de empresas e modo de simulação.
 9. **Pagamentos** processados por provedor de pagamento; o FCapEx não guarda os dados completos do cartão.
-10. **Lacunas conhecidas:** [(a) **cópias de segurança**: sem backup diário garantido no plano atual do provedor; (b) **monitoramento e resposta a incidentes 24 h**: não há; (c) **autenticação em dois fatores**: [confirmar se está disponível]; (d) **proteção contra senhas vazadas**: [confirmar se está ligada]; (e) **testes de invasão independentes**: não realizados].
+10. **Lacunas conhecidas:** [(a) **cópias de segurança**: sem backup diário garantido no plano atual do provedor; (b) **monitoramento e resposta a incidentes 24 h**: não há; (c) **autenticação em dois fatores**: [confirmar se está disponível]; (d) **proteção contra senhas vazadas**: ligada desde 29/12/2026 (não é lacuna; mantida aqui só como registro); (e) **testes de invasão independentes**: não realizados].
 
 ## ANEXO III — Suboperadores
 
@@ -187,5 +187,5 @@ Descrição conforme o que está implementado hoje. [**NOTA AO ADVOGADO:** não 
 4. **Teto de responsabilidade** para dados pessoais (cláusula 14).
 5. **Forma de aceite** (cláusula 16): eletrônico ou assinatura.
 6. **Encarregado**: nome da pessoa designada (cláusula 15.3).
-7. Confirmar Sentry em produção, região da Vercel e do Resend, 2FA e senhas vazadas (Anexos II e III).
+7. Confirmar Sentry em produção, região da Vercel e do Resend e 2FA (Anexos II e III). Senhas vazadas: já ligada (29/12/2026).
 8. Oferecer o DPA a quem? Só ao plano Empresa, ou a qualquer cliente que pedir?

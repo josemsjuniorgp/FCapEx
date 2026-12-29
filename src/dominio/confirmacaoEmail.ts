@@ -32,6 +32,8 @@ export function traduzErroAuth(msg: string): string | null {
   if (/error sending .*email|sending .*email/i.test(msg)) return 'Não conseguimos enviar o e-mail agora. Tente de novo em alguns minutos; se continuar, fale conosco pelo Contato, na página inicial.';
   if (/user already registered/i.test(msg)) return 'Este e-mail já tem conta. Entre ou recupere sua senha.';
   { const m = msg.match(/password should be at least (\d+)/i); if (m) return `A senha precisa ter pelo menos ${m[1]} caracteres.`; }
+  // proteção contra senhas vazadas (Authentication > Email do Supabase): a senha existe em listas públicas de vazamentos
+  if (/weak password|known to be weak|easy to guess|pwned|leaked password/i.test(msg)) return 'Esta senha é fácil de adivinhar ou já apareceu em vazamentos de dados. Escolha outra, de preferência misturando letras, números e símbolos.';
   if (/unable to validate email|invalid email|invalid format/i.test(msg)) return 'E-mail inválido. Confira o endereço.';
   if (/failed to fetch|networkerror|load failed/i.test(msg)) return 'Sem conexão com o servidor. Verifique sua internet e tente de novo.';
   return null;

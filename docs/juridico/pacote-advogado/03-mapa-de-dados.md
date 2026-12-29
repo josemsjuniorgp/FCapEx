@@ -72,4 +72,4 @@ O banco de dados, o login e os arquivos ficam em servidores no **Brasil (São Pa
 - Sem backup diário garantido (plano gratuito do Supabase).
 - Sem monitoramento nem plantão 24 h; suporte em dias úteis.
 - Sem teste de invasão independente.
-- Autenticação em dois fatores e proteção contra senhas vazadas: [confirmar situação no painel do Supabase].
+- Proteção contra senhas vazadas: **ligada** desde 29/12/2026 (o Supabase recusa senhas que constam em listas públicas de vazamentos, ao criar ou trocar a senha). Autenticação em dois fatores: [confirmar situação no painel do Supabase].
