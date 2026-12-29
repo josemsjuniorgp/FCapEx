@@ -1,6 +1,6 @@
 /** Acesso ao banco. Converte entre as colunas do banco (português) e o Item do domínio. */
 import { supabase } from './supabase';
-import { funcaoAusente, MSG_SEM_ASSINATURA, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_DEVOLUCAO, MSG_SEM_EXCLUIDAS, MSG_SEM_NOTA, MSG_SEM_PESSOA_FISICA, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
+import { funcaoAusente, MSG_SEM_ASSINATURA, MSG_SEM_AUDITORIA, MSG_SEM_CHAMADOS, MSG_SEM_COBRANCA, MSG_SEM_CONTRATO, MSG_SEM_DEVOLUCAO, MSG_SEM_EXCLUIDAS, MSG_SEM_NOTA, MSG_SEM_PESSOA_FISICA, MSG_SEM_VENCIDAS, painelDaVersaoAntiga, tabelaAusente } from './painelCompat';
 import type { Bdi, Frete, Item, Parametros, Tributo } from '../dominio/tipos';
 import type { Cpu, CpuInsumo, PrecoDesatualizado, TipoInsumo } from '../dominio/cpu';
 import type { DatasPadrao, Escalation, PontoGasto } from '../dominio/escalation';
@@ -798,10 +798,16 @@ export interface CardEmpresa {
   admin_usado?: number; padrao_usado?: number; premium_usado?: number;
   /** pessoa física e chamados (migração 46; ausentes em banco sem ela) */
   pessoa_fisica?: boolean; chamados_abertos?: number;
+  /** só na aba Vencidas (migração 56): desde quando e há quantos dias o plano terminou, o fim dos 3 meses em somente leitura (só Individual) e os avisos enviados */
+  vencida_desde?: string | null; dias_vencida?: number | null; exclusao_prevista?: string | null; avisos_enviados?: number | null;
 }
 export interface PainelEmpresas {
-  /** empresas ativas e empresas na seção Excluídas (os dois números não dependem da aba aberta) */
+  /** empresas ativas, vencidas e na seção Excluídas (os números não dependem da aba aberta) */
   total_empresas: number; total_excluidas: number; contas: number;
+  /** empresas com o plano terminado que aguardam a decisão (migração 56; ausente em banco sem ela) */
+  total_vencidas?: number;
+  /** true = o banco ainda não recebeu a migração 56: a aba Vencidas não existe e as empresas de plano terminado seguem em Ativas */
+  vencidas_indisponivel?: boolean;
   /** chamados de suporte em aberto (migração 46) */
   chamados_abertos?: number;
   /** por plano, só da seção aberta */
@@ -811,16 +817,25 @@ export interface PainelEmpresas {
   /** true = o banco ainda não recebeu a migração 44: o painel funciona, mas sem a seção Excluídas */
   excluidas_indisponivel?: boolean;
 }
-export async function painelEmpresas(o: { busca?: string; plano?: string; situacao?: 'ativas' | 'excluidas'; limite?: number; deslocamento?: number } = {}): Promise<PainelEmpresas> {
+export type SituacaoPainel = 'ativas' | 'vencidas' | 'excluidas';
+export async function painelEmpresas(o: { busca?: string; plano?: string; situacao?: SituacaoPainel; limite?: number; deslocamento?: number } = {}): Promise<PainelEmpresas> {
   const situacao = o.situacao ?? 'ativas';
   const base = { busca: o.busca ?? '', filtro_plano: o.plano ?? '', limite: o.limite ?? 60, deslocamento: o.deslocamento ?? 0 };
   const r = await supabase.rpc('painel_empresas', { ...base, situacao });
   if (r.error && funcaoAusente(r.error.message, 'painel_empresas')) {
     // banco sem a migração 44: a aba Ativas usa a versão anterior da função; Excluídas ainda não existe
     if (situacao === 'excluidas') throw new Error(MSG_SEM_EXCLUIDAS);
-    return painelDaVersaoAntiga(ok(await supabase.rpc('painel_empresas', base)) as PainelEmpresas);
+    if (situacao === 'vencidas') throw new Error(MSG_SEM_VENCIDAS);
+    return { ...painelDaVersaoAntiga(ok(await supabase.rpc('painel_empresas', base)) as PainelEmpresas), vencidas_indisponivel: true };
   }
-  return ok(r) as PainelEmpresas;
+  const painel = ok(r) as PainelEmpresas;
+  // banco com a migração 44 mas sem a 56: a função antiga trata "vencidas" como Ativas. Nunca mostra essa lista como se fosse Vencidas
+  // (os botões de apagar estariam na lista errada)
+  if (painel.total_vencidas === undefined) {
+    if (situacao === 'vencidas') throw new Error(MSG_SEM_VENCIDAS);
+    return { ...painel, vencidas_indisponivel: true };
+  }
+  return painel;
 }
 /** Abre uma empresa como administrador com acesso total (só para quem opera a plataforma). */
 export async function lerEmpresaDoOperador(id: string): Promise<Empresa | null> {
@@ -849,6 +864,26 @@ export async function apagarEmpresaGratis(id: string) {
   // banco sem a migração 44: a função anterior apagava a empresa; o painel só chama esta função para o plano Grátis
   if (r.error && funcaoAusente(r.error.message, 'excluir_empresa')) { ok(await supabase.rpc('excluir_empresa_inteira', { emp: id })); return; }
   ok(r);
+}
+/**
+ * Apaga DE VEZ uma empresa vencida (plano terminado), com tudo o que é dela. NÃO TEM VOLTA. O servidor só aceita empresa de plano já terminado
+ * e só com o nome exato digitado. Ordem: lista os arquivos da biblioteca, apaga a empresa no banco (se o servidor recusar, nada se perde) e
+ * só então remove os arquivos do armazenamento. As contas de acesso das pessoas não são apagadas (a resposta diz quantas ficaram sem empresa).
+ */
+export interface ResultadoApagarVencida { contas_sem_empresa: number; arquivos_apagados: number; arquivos_com_falha: number }
+export async function apagarEmpresaVencida(id: string, nomeDigitado: string): Promise<ResultadoApagarVencida> {
+  const arquivos = await listarArquivos(id);
+  const r = await supabase.rpc('apagar_empresa_vencida', { emp: id, confirmacao: nomeDigitado });
+  if (r.error && funcaoAusente(r.error.message, 'apagar_empresa_vencida')) throw new Error(MSG_SEM_VENCIDAS);
+  if (r.error) throw new Error(traduzErro(r.error.message.replace(/^APAGAR_NEGADO:\s*/, '')));
+  const feito = ok(r) as { contas_sem_empresa: number };
+  let apagados = 0; let falhas = 0;
+  for (let i = 0; i < arquivos.length; i += 100) {
+    const lote = arquivos.slice(i, i + 100).map(a => a.caminho);
+    const rm = await supabase.storage.from('biblioteca').remove(lote);
+    if (rm.error) falhas += lote.length; else apagados += lote.length;
+  }
+  return { contas_sem_empresa: feito.contas_sem_empresa ?? 0, arquivos_apagados: apagados, arquivos_com_falha: falhas };
 }
 /** Tira a empresa da seção Excluídas; a equipe volta a ter o acesso que tinha. */
 export async function restaurarEmpresa(id: string) {
@@ -939,7 +974,7 @@ export async function resolverChamado(id: string, resolvido: boolean) {
 // ---- visão geral e auditoria do operador (migração 47; só quem opera a plataforma, o servidor barra os demais)
 export interface VisaoGeral {
   contas: { total: number; novas_30d: number };
-  empresas: { ativas: number; excluidas: number; congeladas: number; pessoa_fisica: number; novas_30d: number; por_plano: Record<string, number> };
+  empresas: { ativas: number; vencidas?: number; excluidas: number; congeladas: number; pessoa_fisica: number; novas_30d: number; por_plano: Record<string, number> };
   vagas: { empresas: number; contratadas: number; em_uso: number } | null;
   chamados_abertos: number;
   a_vencer: { total: number; itens: { id: string; nome: string; plano: string; ciclo: string | null; plano_fim: string }[] };

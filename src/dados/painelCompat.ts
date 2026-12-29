@@ -4,6 +4,9 @@
 /** O banco ainda não recebeu a migração 44: a seção Excluídas e a exclusão com restauração não existem. */
 export const MSG_SEM_EXCLUIDAS = 'A seção Excluídas ainda não está ativa no banco de dados (falta aplicar a migração 44 no Supabase).';
 
+/** O banco ainda não recebeu a migração 56: a aba Vencidas e o "Apagar de vez" de empresa vencida não existem. */
+export const MSG_SEM_VENCIDAS = 'A aba Vencidas ainda não está ativa no banco de dados (falta aplicar a migração 56 no Supabase).';
+
 /** O banco ainda não recebeu a migração 45: contrato por tipo de usuário e congelar empresa não existem. */
 export const MSG_SEM_CONTRATO = 'O contrato por tipo de usuário e o congelamento ainda não estão ativos no banco de dados (falta aplicar a migração 45 no Supabase).';
 

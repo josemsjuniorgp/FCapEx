@@ -104,10 +104,11 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
     if (!todos.length || todos.some(x => !/Congelou a empresa/.test(x))) throw new Error('filtro misturou ações: ' + todos.join(' || ').slice(0, 300));
     await p.getByLabel('Tipo de ação').selectOption('');
   });
-  await passo('Visão geral: números, a vencer em 30 dias e encerradas com a exclusão prevista', async () => {
+  await passo('Visão geral: números, a vencer em 30 dias e encerradas com o fim dos 3 meses em somente leitura', async () => {
     psql(`update public.empresas set plano_fim = now() + interval '12 days' where nome = '${empresa}'`);
     await aba('Visão geral').click();
     await p.getByText('Empresas ativas').waitFor();
+    await p.getByText(/Vencidas: \d+/).waitFor();
     await p.getByText(/Planos que vencem nos próximos 30 dias/).waitFor();
     const itens = p.getByRole('listitem').filter({ hasText: empresa });
     await itens.waitFor();
@@ -117,7 +118,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
     psql(`update public.empresas set plano_fim = now() - interval '5 days' where nome = '${empresa}'`);
     await aba('Auditoria').click(); await aba('Visão geral').click();
     const enc = p.getByRole('listitem').filter({ hasText: empresa });
-    await enc.getByText(/exclusão prevista em/).waitFor();
+    await enc.getByText(/3 meses em somente leitura até/).waitFor();
     await semPerfil('visão geral');
   });
   await passo('o registro só aparece para o operador: no banco, usuário logado comum não lê a tabela', async () => {

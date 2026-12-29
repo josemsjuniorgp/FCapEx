@@ -16,7 +16,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 | Individual | Só pessoa física, por projeto | R$ 1.990 por projeto, validade 12 meses, com renovação automática no cartão a cada 12 meses até o cliente cancelar; sem renovação, 3 meses em somente leitura e exclusão |
 | Empresa | Empresas | R$ 350 por usuário padrão e R$ 650 por usuário premium, por mês (administrador não cobrado); no pagamento anual, 10 meses pagos de 12; mínimo de 10 usuários |
 
-**Já em produção:** cadastro e uso, cobrança pelo Mercado Pago (links gerados pela equipe; autoatendimento do cliente construído e desligado), devolução de pagamento pelo painel (prazo de desistência de 7 dias), avisos por e-mail de fim de plano e exclusão automática com avisos, **renovação automática no cartão** (anual ou mensal, criada pela equipe pelo painel, pelo Mercado Pago) e **emissão integrada de nota fiscal de serviço** pelo eNotas (automática depois de cada pagamento aprovado; **nenhuma nota real foi emitida ainda**: a emissão aguarda a orientação do contador sobre CNAE e códigos). **Ainda não existe:** autoatendimento do cliente com os dados da nota (desligado).
+**Já em produção:** cadastro e uso, cobrança pelo Mercado Pago (links gerados pela equipe; autoatendimento do cliente construído e desligado), devolução de pagamento pelo painel (prazo de desistência de 7 dias), avisos por e-mail de fim de plano e exclusão **manual** pelo operador, com avisos (aba "Vencidas" no painel: nada é apagado sozinho), **renovação automática no cartão** (anual ou mensal, criada pela equipe pelo painel, pelo Mercado Pago) e **emissão integrada de nota fiscal de serviço** pelo eNotas (automática depois de cada pagamento aprovado; **nenhuma nota real foi emitida ainda**: a emissão aguarda a orientação do contador sobre CNAE e códigos). **Ainda não existe:** autoatendimento do cliente com os dados da nota (desligado).
 
 ## 2. O que pedimos ao advogado
 
@@ -81,7 +81,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 ## 6. Como o sistema registra e prova as coisas
 
 - **Aceite dos Termos:** versão e data nos metadados da conta; nova tela de aceite se a versão mudar (vale também para convidados).
-- **Avisos por e-mail:** cada envio fica registrado (empresa, tipo, marco, data); a exclusão automática só atua depois de ao menos um aviso enviado.
+- **Avisos por e-mail:** cada envio fica registrado (empresa, tipo, marco, data); nenhuma exclusão por fim de plano é automática: o operador decide empresa por empresa (renovar, mover para Excluídas ou apagar de vez, esta última com o nome da empresa digitado).
 - **Pagamentos:** o aviso do Mercado Pago é conferido por assinatura e consultado na API antes de qualquer efeito; cada pagamento é registrado uma única vez.
 - **Devoluções:** pelo painel, com registro de quem devolveu, valor e se o plano foi encerrado.
 - **Ações da equipe:** registro de auditoria que ninguém altera pelo sistema.

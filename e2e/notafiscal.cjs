@@ -47,10 +47,14 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
   const empresa = `Com Nota ${t}`;
   const card = () => p.locator('article[data-empresa]', { hasText: empresa });
   const dialogo = () => p.getByRole('dialog', { name: `Cobrança · ${empresa}` });
+  /** acha a empresa pela busca: em Ativas e, se o plano dela já terminou, em Vencidas */
   const acharCard = async () => {
     await p.getByRole('heading', { name: 'Painel de empresas' }).waitFor();
-    await p.getByRole('searchbox', { name: 'Buscar empresa' }).fill(empresa);
-    await p.getByText('1 empresa com este filtro').waitFor();
+    for (const aba of ['Ativas', 'Vencidas']) {
+      await p.getByRole('tab', { name: new RegExp('^' + aba) }).click();
+      await p.getByRole('searchbox', { name: 'Buscar empresa' }).fill(empresa);
+      if (await p.getByText('1 empresa com este filtro').waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
+    }
     await card().waitFor();
   };
   const abrir = async () => { await acharCard(); await card().getByRole('button', { name: 'Cobrança', exact: true }).click(); await dialogo().waitFor(); };

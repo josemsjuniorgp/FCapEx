@@ -41,8 +41,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
   const nav = () => p.getByRole('navigation', { name: 'Navegação' });
   const card = () => p.locator('article[data-empresa]', { hasText: empresa });
   /** o banco de testes acumula empresas de outras rodadas: acha a da dona pela busca (que é parte do recurso) */
-  const acharCard = async () => {
+  const acharCard = async (aba = 'Ativas') => {
     await p.getByRole('heading', { name: 'Painel de empresas' }).waitFor();
+    await p.getByRole('tab', { name: new RegExp('^' + aba) }).click();
     await p.getByRole('searchbox', { name: 'Buscar empresa' }).fill(empresa);
     await p.getByText('1 empresa com este filtro').waitFor();      // a busca espera a pessoa parar de digitar
     await card().waitFor();
@@ -151,9 +152,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
   });
 
   await nova();
-  await passo('em um novo login, mesmo tendo saído dentro de uma empresa, a conta cai no painel e o card mostra o plano encerrado', async () => {
+  await passo('em um novo login, mesmo tendo saído dentro de uma empresa, a conta cai no painel e o card (agora na aba Vencidas) mostra o plano encerrado', async () => {
     await entrar(operadora);
-    await acharCard();
+    await acharCard('Vencidas');
     await card().getByText(/Encerrado em/).waitFor();
     await card().locator('.meta').getByText('3 clientes', { exact: true }).waitFor();
   });
@@ -187,15 +188,15 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
   };
 
   await passo('empresa com plano contratado: "Excluir empresa" não apaga, só a move para a aba Excluídas (nada some do banco)', async () => {
-    await card().getByRole('button', { name: 'Excluir empresa' }).click();
+    await card().getByRole('button', { name: 'Mover para Excluídas' }).click();
     await card().locator('.confirm').getByText(/nada é apagado/).waitFor();
     await card().locator('.confirm').getByRole('button', { name: 'Cancelar' }).click();       // cancelar não muda nada
     if (psql(`select excluida_em is null from public.empresas where id = '${idEmpresa}'`) !== 't') throw new Error('cancelar não deveria excluir');
-    await card().getByRole('button', { name: 'Excluir empresa' }).click();
+    await card().getByRole('button', { name: 'Mover para Excluídas' }).click();
     await p.screenshot({ path: `${S}/shots/painel-6-excluir-empresa.png` });
     await card().locator('.confirm').getByRole('button', { name: 'Excluir empresa' }).click();
     await p.getByText(`Empresa "${empresa}" movida para Excluídas.`).waitFor();
-    if (await p.locator('article[data-empresa]', { hasText: empresa }).count()) throw new Error('o card continua em Ativas');
+    await p.locator('article[data-empresa]', { hasText: empresa }).waitFor({ state: 'detached' }).catch(() => { throw new Error('o card continua em Vencidas'); });   // a lista recarrega depois do aviso
     if (psql(`select count(*) from public.empresas where id = '${idEmpresa}' and excluida_em is not null`) !== '1') throw new Error('a empresa não ficou marcada como excluída');
     if (arquivos() !== '1') throw new Error('o arquivo da biblioteca não deveria sair');
     if (psql(`select count(*) from public.clientes where empresa_id = '${idEmpresa}'`) !== '2') throw new Error('os clientes não deveriam sair');
@@ -221,7 +222,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
     await sair();
   });
 
-  await passo('restaurar traz a empresa de volta às Ativas e a dona volta a entrar nela', async () => {
+  await passo('restaurar tira a empresa de Excluídas (como o plano dela terminou, ela volta a Vencidas) e a dona volta a entrar nela', async () => {
     await entrar(operadora);
     await p.getByRole('heading', { name: 'Painel de empresas' }).waitFor();
     await abaExcluidas();
@@ -235,7 +236,7 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
   });
 
   await passo('plano Grátis: aí sim apaga de vez — só com o nome digitado; leva os arquivos da biblioteca; as contas ficam', async () => {
-    psql(`update public.empresas set plano = 'gratis' where id = '${idEmpresa}'`);
+    psql(`update public.empresas set plano = 'gratis', plano_fim = null where id = '${idEmpresa}'`);   // Grátis não tem fim de plano: fica em Ativas
     await entrar(operadora);
     await acharCard();
     await card().getByRole('button', { name: 'Excluir empresa' }).click();

@@ -53,9 +53,9 @@
 | Limpeza de registros de acesso | Apaga registros com mais de 6 meses | — |
 | Limpeza de contatos do site | Apaga pedidos de contato com mais de 30 dias | — |
 | Avisos de plano | Envia e-mails 30/7/1 dia antes do somente leitura e da exclusão; aviso de inatividade do plano Grátis aos 23 dias sem acesso | Só envia; registra o que enviou |
-| Exclusão por fim de plano e por inatividade | Apaga a empresa (e arquivos e contas de acesso de quem ficou sem empresa) do plano **Individual** após 3 meses de somente leitura e do plano **Grátis** após 30 dias sem acesso | Só exclui quem foi avisado por e-mail antes da data; limite de 3 empresas por execução; plano Empresa nunca é excluído automaticamente; irreversível |
+| Exclusão por fim de plano e por inatividade | **Manual**, decidida pelo operador na aba "Vencidas" do painel (plano terminado: renovar, mover para Excluídas ou apagar de vez). Apagar de vez leva a empresa e os arquivos da biblioteca; as contas de acesso (e-mails) das pessoas **não** são apagadas junto | Nada é apagado sozinho; apagar de vez exige digitar o nome da empresa; fica registrado (nome, datas, quantidades; sem dados pessoais) e na auditoria; irreversível. Os avisos por e-mail antes da data seguem automáticos. Um resumo diário por e-mail avisa o responsável quando há empresas aguardando decisão |
 
-*Situação em 23/12/2026:* as rotinas estão agendadas e rodando; a exclusão automática está **ligada** (modo real). Hoje não há empresa do plano Grátis ativa, então nenhum aviso de inatividade foi enviado ainda (o caminho foi conferido, mas **ainda não foi exercitado com um caso real**).
+*Situação em 29/12/2026:* a exclusão automática foi **retirada** a pedido do responsável (nada é apagado sem a confirmação dele); as rotinas de aviso por e-mail seguem agendadas. Como a exclusão deixou de ocorrer nos prazos dos Termos, os dados de empresas com plano terminado podem ficar guardados por **mais tempo** que o descrito na seção 5 dos Termos e na seção 6 da Política, até a decisão do operador: **pedimos que o advogado confirme que essa retenção maior é aceitável** (LGPD, art. 15 e 16) ou indique o prazo máximo. Hoje não há empresa do plano Grátis ativa.
 
 ## 6. Atendimento aos direitos dos titulares
 

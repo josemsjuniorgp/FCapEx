@@ -1037,7 +1037,7 @@ select pg_temp.confere((select m -> 'cambio_por_ano' ->> '2028' = '6' from publi
 select pg_temp.confere((select array_position(colunas, 'camv') = array_position(colunas, 'totesc') - 1 from public.modelos where empresa_id is null and nome = 'Mapa Padrão'), 'o modelo Mapa Padrão tem a coluna Efeito cambial antes do total com escalation');
 reset role;
 
--- 37) Exclusão automática dos dados vencidos (Individual): só com aviso enviado antes da data, e a conferência é refeita ao excluir
+-- 37) Empresas vencidas (migração 56): a lista de vencidas é só do servidor, a empresa vencida NÃO é apagada sozinha
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000040', 'admin@q');   -- administrador da empresa Q (só ela): a conta fica órfã
 -- o orçamentista da empresa P (…31) também entra na Q: a conta dele continua, porque ainda tem a P
@@ -1058,61 +1058,55 @@ reset role;
 insert into storage.objects (bucket_id, name) select 'biblioteca', v || '/arquivo.xlsx' from ids where k='Q';
 insert into storage.objects (bucket_id, name) select 'biblioteca', v || '/outro.xlsx' from ids where k='P';
 
--- sem aviso nenhum: passou da data, mas não entra e a exclusão é recusada
+-- Q com plano em dia: ativa, fora da lista de vencidas
+update public.empresas set plano_fim = now() + interval '30 days' where id = (select v from ids where k='Q');
+select pg_temp.confere((select public.situacao_empresa(e) from public.empresas e where e.id = (select v from ids where k='Q')) = 'ativas', 'plano em dia: a empresa é ativa');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 0, 'plano em dia: fora da lista de vencidas');
+-- plano terminado (há 3 meses e 3 dias): entra na lista, com quantos dias faz e, no Individual, a data do fim do prazo de 3 meses
 update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'sem aviso enviado: não entra na exclusão automática');
-select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'excluir empresa que nunca foi avisada');
--- aviso enviado DEPOIS da data (ou para outra data) não vale
-insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
-  select v, 'exclusao', 1, ((plano_fim + interval '3 months') at time zone 'America/Sao_Paulo')::date, now()
-    from ids, public.empresas e where k='Q' and e.id = v;
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'aviso enviado depois da data: não vale');
-delete from public.avisos_plano where empresa_id = (select v from ids where k='Q');
-insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
-  select v, 'exclusao', 1, ((plano_fim + interval '3 months') at time zone 'America/Sao_Paulo')::date - 10, now() - interval '5 days' from ids, public.empresas e where k='Q' and e.id = v;
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'aviso de outra data: não vale');
-delete from public.avisos_plano where empresa_id = (select v from ids where k='Q');
-
--- aviso enviado antes da data: entra na lista
+select pg_temp.confere((select public.situacao_empresa(e) from public.empresas e where e.id = (select v from ids where k='Q')) = 'vencidas', 'plano terminado: a empresa é vencida');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 1, 'plano terminado: entra na lista de vencidas, mesmo sem aviso nenhum');
+select pg_temp.confere((select dias_vencida from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) >= 90
+  and (select vencida_desde from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = (select (plano_fim at time zone 'America/Sao_Paulo')::date from public.empresas where id = (select v from ids where k='Q')), 'a lista diz há quantos dias o plano terminou e desde quando');
+select pg_temp.confere((select exclusao_prevista from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q'))
+  = (select ((plano_fim + interval '3 months') at time zone 'America/Sao_Paulo')::date from public.empresas where id = (select v from ids where k='Q')), 'Individual: traz o fim do prazo de 3 meses em somente leitura');
+select pg_temp.confere((select avisos_enviados from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 0, 'sem aviso enviado: conta 0');
 insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
   select v, 'exclusao', 1, ((plano_fim + interval '3 months') at time zone 'America/Sao_Paulo')::date, now() - interval '5 days' from ids, public.empresas e where k='Q' and e.id = v;
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 1, 'avisada e vencida: entra na exclusão automática');
-select pg_temp.confere((select avisos_enviados from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 1, 'a lista conta os avisos enviados');
--- ainda dentro do prazo, renovada ou de outro plano: fora
-update public.empresas set plano_fim = now() - interval '2 months' where id = (select v from ids where k='Q');
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'dentro dos 3 meses: não entra');
-update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
+select pg_temp.confere((select avisos_enviados from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 1, 'a lista conta os avisos enviados');
+-- plano Empresa também fica vencido (e não tem fim de prazo de exclusão); sem data de fim, nunca vence
 update public.empresas set plano = 'empresa' where id = (select v from ids where k='Q');
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='Q')) = 0, 'plano Empresa nunca é excluído automaticamente');
-update public.empresas set plano = 'individual' where id = (select v from ids where k='Q');
--- a lista e a exclusão são só do servidor: nem o administrador da empresa chama
+select pg_temp.confere((select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 1
+  and (select exclusao_prevista from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) is null, 'plano Empresa vencido também entra na lista, sem data de exclusão');
+update public.empresas set plano = 'ilimitado', plano_fim = null where id = (select v from ids where k='Q');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 0, 'sem data de fim do plano: nunca vence');
+update public.empresas set plano = 'individual', plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
+-- empresa movida para Excluídas sai da lista (já foi decidida); ao restaurar, volta
+update public.empresas set excluida_em = now() where id = (select v from ids where k='Q');
+select pg_temp.confere((select public.situacao_empresa(e) from public.empresas e where e.id = (select v from ids where k='Q')) = 'excluidas'
+  and (select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 0, 'excluída: sai da lista de vencidas');
+update public.empresas set excluida_em = null where id = (select v from ids where k='Q');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 1, 'restaurada: volta para a lista de vencidas');
+-- renovou: sai da lista na hora
+update public.empresas set plano_fim = now() + interval '12 months' where id = (select v from ids where k='Q');
+select pg_temp.confere((select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='Q')) = 0, 'renovou o plano: sai da lista de vencidas');
+update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
+-- outra empresa: só entra se o plano dela já terminou
+select pg_temp.confere((select count(*) from public.empresas_vencidas_aguardando() where empresa_id = (select v from ids where k='P'))
+  = (select count(*) from public.empresas where id = (select v from ids where k='P') and plano_fim <= now()), 'outra empresa só entra se o plano dela terminou');
+-- a lista é só do servidor: nem o administrador da empresa chama
 select pg_temp.como('00000000-0000-0000-0000-000000000040');
-select pg_temp.deve_falhar('select * from public.empresas_vencidas_para_exclusao()', 'cliente consultar a lista de exclusão automática');
-select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'cliente excluir empresa vencida');
+select pg_temp.deve_falhar('select * from public.empresas_vencidas_aguardando()', 'cliente consultar a lista de vencidas');
+select pg_temp.deve_falhar(format($q$select public.situacao_empresa(e) from public.empresas e where e.id = %L$q$, (select v from ids where k='Q')), 'cliente chamar a situação da empresa');
 select pg_temp.deve_falhar('select * from public.exclusoes_plano', 'cliente ler as exclusões registradas');
 reset role;
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='P')) = 0, 'outra empresa sem aviso fica de fora');
--- renovou depois do aviso: a exclusão é recusada na hora
-update public.empresas set plano_fim = now() + interval '12 months' where id = (select v from ids where k='Q');
-select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'excluir empresa que renovou');
-update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
-
--- exclusão: tudo da empresa some (inclusive Mapa com revisão emitida), a auditoria fica e só contas sem outra empresa são apontadas
-create temp table res_excl (j jsonb);
-insert into res_excl select public.excluir_empresa_vencida((select v from ids where k='Q'), 2);   -- a função de servidor informa 2 arquivos já apagados; 1 ainda restava
-select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='Q')) = 0, 'a empresa foi excluída');
-select pg_temp.confere((select count(*) from public.projetos where empresa_id = (select v from ids where k='Q')) = 0
-  and (select count(*) from public.itens where empresa_id = (select v from ids where k='Q')) = 0
-  and (select count(*) from public.revisoes where px_id = (select v from ids where k='xQ')) = 0, 'projetos, Mapas, revisões emitidas e itens foram junto');
-select pg_temp.confere((select count(*) from public.avisos_plano where empresa_id = (select v from ids where k='Q')) = 0, 'os avisos da empresa também');
-select pg_temp.confere((select j -> 'usuarios_orfaos' from res_excl) = to_jsonb(array['00000000-0000-0000-0000-000000000040']::text[]), 'só a conta sem outra empresa fica órfã');
-select pg_temp.confere((select (j ->> 'arquivos_restantes')::int from res_excl) = 1, 'informa os arquivos da biblioteca que a função de servidor deve apagar');
-select pg_temp.confere((select count(*) from public.exclusoes_plano where empresa_id = (select v from ids where k='Q')
-   and empresa_nome = 'Empresa Q' and projetos = 1 and mapas = 1 and usuarios = 2 and arquivos = 3 and avisos_enviados = 1) = 1, 'a exclusão ficou registrada com as quantidades');
-select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='P')) = 1
-  and (select count(*) from public.itens where revisao_id = (select v from ids where k='rP')) > 0, 'a outra empresa não foi tocada');
-select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='Q')), 'excluir a mesma empresa duas vezes');
-delete from storage.objects where bucket_id = 'biblioteca';
+-- NADA É APAGADO SOZINHO: as funções da exclusão automática não existem mais, e a empresa vencida segue inteira
+select pg_temp.confere(to_regprocedure('public.excluir_empresa_vencida(uuid, integer)') is null
+  and to_regprocedure('public.empresas_vencidas_para_exclusao()') is null, 'as funções da exclusão automática foram removidas');
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='Q')) = 1
+  and (select count(*) from public.projetos where empresa_id = (select v from ids where k='Q')) = 1
+  and (select count(*) from storage.objects where bucket_id = 'biblioteca' and name like (select v from ids where k='Q') || '/%') = 1, 'a empresa vencida segue inteira (dados e arquivos)');
+-- a empresa Q fica vencida e com os dados, para o teste de "Apagar de vez" (bloco 47b, depois que o operador existe)
 
 -- 38) Registro de acessos (Marco Civil, art. 15): fechado a clientes; o servidor grava; 6 meses e depois a limpeza apaga
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
@@ -1144,7 +1138,7 @@ select pg_temp.confere((select count(*) from public.contatos_comerciais where em
 delete from public.contatos_comerciais where email in ('novo@exemplo.com.br', 'antigo@exemplo.com.br');
 reset role;
 
--- 40) Plano Grátis inativo: aviso aos 23 dias sem acesso, exclusão só depois da data avisada; qualquer acesso cancela e recomeça
+-- 40) Plano Grátis inativo: aviso aos 23 dias sem acesso (a exclusão deixou de ser automática); qualquer acesso reinicia a contagem
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000050', 'gratis-r@exemplo'),
   ('00000000-0000-0000-0000-000000000051', 'gratis-s@exemplo');
@@ -1168,39 +1162,28 @@ select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes
 select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')
    and tipo = 'inatividade' and dias = 7 and dias_sem_acesso = 24 and dias_restantes = 7 and emails = array['gratis-s@exemplo']) = 1,
    '24 dias sem acesso: aviso pendente com 7 dias de folga, para o administrador');
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id in ((select v from ids where k='R'), (select v from ids where k='S'))) = 0, 'sem aviso enviado: não entra na exclusão');
 -- aviso enviado: some da lista de pendentes; ainda não pode excluir
 insert into public.avisos_plano (empresa_id, tipo, dias, referencia)
   select v, 'inatividade', 7, (public.ultimo_acesso_empresa(v) at time zone 'America/Sao_Paulo')::date from ids where k='S';
 select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')) = 0, 'avisada: não repete o aviso');
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S')) = 0, 'avisada há pouco: ainda não pode ser excluída');
-select pg_temp.deve_falhar(format($q$select public.excluir_empresa_vencida(%L)$q$, (select v from ids where k='S')), 'excluir antes da data avisada');
 -- 40 dias sem acesso, aviso enviado há 3 dias: precisa de 7 dias de aviso, então ainda não
 update auth.users set last_sign_in_at = now() - interval '40 days' where id = '00000000-0000-0000-0000-000000000051';
 update public.empresas set criado_em = now() - interval '60 days' where id = (select v from ids where k='S');
 delete from public.avisos_plano where empresa_id = (select v from ids where k='S');
 insert into public.avisos_plano (empresa_id, tipo, dias, referencia, enviado_em)
   select v, 'inatividade', 7, (public.ultimo_acesso_empresa(v) at time zone 'America/Sao_Paulo')::date, now() - interval '3 days' from ids where k='S';
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S')) = 0, 'aviso de 3 dias atrás: falta completar os 7 dias de folga');
 -- acessar de novo cancela: registro de acesso recente muda o último acesso, e o aviso antigo deixa de valer
 insert into public.registros_acesso (usuario_id, ip) values ('00000000-0000-0000-0000-000000000051', '200.1.2.9');
 select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')) = 0, 'acesso recente: sem aviso');
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S')) = 0, 'acesso recente: sai da lista de exclusão');
 delete from public.registros_acesso where usuario_id = '00000000-0000-0000-0000-000000000051';
 -- sessão renovada também conta como acesso
 insert into auth.sessions (user_id, created_at, refreshed_at) values ('00000000-0000-0000-0000-000000000051', now() - interval '40 days', (now() - interval '1 day') at time zone 'UTC');
 select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = (select v from ids where k='S')) = 0, 'sessão renovada ontem: conta como acesso');
 delete from auth.sessions where user_id = '00000000-0000-0000-0000-000000000051';
 -- aviso enviado há 8 dias e 40 dias sem acesso: entra e é excluída
-update public.avisos_plano set enviado_em = now() - interval '8 days' where empresa_id = (select v from ids where k='S');
-select pg_temp.confere((select count(*) from public.empresas_vencidas_para_exclusao() where empresa_id = (select v from ids where k='S') and motivo = 'inatividade' and plano = 'gratis') = 1, 'avisada há 8 dias e 40 dias sem acesso: entra na exclusão');
 insert into public.empresas (id, nome, plano) values ('00000000-0000-0000-0000-0000000000f1', 'Empresa ilimitada', 'ilimitado');
 select pg_temp.confere((select count(*) from public.avisos_inatividade_pendentes() where empresa_id = '00000000-0000-0000-0000-0000000000f1') = 0, 'plano ilimitado nunca entra');
 delete from public.empresas where id = '00000000-0000-0000-0000-0000000000f1';
-create temp table res_gratis as select public.excluir_empresa_vencida((select v from ids where k='S')) as j;
-select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='S')) = 0, 'a empresa Grátis inativa foi excluída');
-select pg_temp.confere((select j -> 'usuarios_orfaos' from res_gratis) = to_jsonb(array['00000000-0000-0000-0000-000000000051']::text[]), 'a conta que ficou sem empresa será apagada pela função de servidor');
-select pg_temp.confere((select count(*) from public.exclusoes_plano where empresa_nome = 'Empresa Grátis S' and plano = 'gratis' and plano_fim is null and avisos_enviados = 1) = 1, 'ficou registrada como plano Grátis');
 select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='R')) = 1, 'a outra empresa Grátis não foi tocada');
 
 -- 41) Endurecimento (migração 20261214112002): visitantes não executam as funções auxiliares; usuários logados sim; search_path fixo
@@ -1261,11 +1244,12 @@ select pg_temp.confere((select count(*) from pg_proc p join pg_namespace n on n.
          'proximo_px_previsto', 'projeto_do_px', 'projeto_da_revisao', 'empresa_somente_leitura')
      and has_function_privilege('authenticated', p.oid, 'execute')) = 23, 'usuário logado continua executando as 23 funções que o app e as políticas usam');
 select pg_temp.confere(not has_function_privilege('authenticated', 'public.conta_por_email(text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.excluir_empresa_vencida(uuid, integer)', 'execute')
+  and not has_function_privilege('authenticated', 'public.empresas_vencidas_aguardando()', 'execute')
+  and not has_function_privilege('authenticated', 'public.situacao_empresa(public.empresas)', 'execute')
   and not has_function_privilege('authenticated', 'public.avisos_plano_pendentes()', 'execute')
   and not has_function_privilege('authenticated', 'public.limites_da_empresa(uuid)', 'execute'), 'funções só do servidor continuam fechadas para usuário logado');
 select pg_temp.confere(has_function_privilege('service_role', 'public.avisos_plano_pendentes()', 'execute')
-  and has_function_privilege('service_role', 'public.excluir_empresa_vencida(uuid, integer)', 'execute')
+  and has_function_privilege('service_role', 'public.empresas_vencidas_aguardando()', 'execute')
   and has_function_privilege('service_role', 'public.pode_ver_projeto(uuid)', 'execute'), 'o servidor (service_role) continua executando');
 -- função nova (como as próximas migrações vão criar): sem acesso para visitante e PUBLIC; usuário logado e servidor executam
 create function public.zz_funcao_nova() returns int language sql as $$ select 1 $$;
@@ -1367,13 +1351,13 @@ reset role;
 select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='A')) = 1, 'a empresa A continua existindo');
 -- o operador lê o painel: totais, uma página, plano, uso e responsável
 select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
-select pg_temp.confere((public.painel_empresas() ->> 'total_empresas')::int = (select count(*) from public.empresas), 'painel: total de empresas');
-select pg_temp.confere((public.painel_empresas() ->> 'total')::int = (select count(*) from public.empresas), 'painel: sem filtro, total = todas');
+select pg_temp.confere((public.painel_empresas() ->> 'total_empresas')::int + (public.painel_empresas() ->> 'total_vencidas')::int + (public.painel_empresas() ->> 'total_excluidas')::int = (select count(*) from public.empresas), 'painel: ativas + vencidas + excluídas = todas as empresas');
+select pg_temp.confere((public.painel_empresas() ->> 'total')::int = (public.painel_empresas() ->> 'total_empresas')::int, 'painel: sem filtro, a lista é a aba Ativas');
 select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) = 1, 'painel: a empresa A está nos cards');
 select pg_temp.confere((select (x ->> 'projetos')::int from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) >= 1, 'painel: conta os projetos da empresa A');
 select pg_temp.confere((select x ->> 'responsavel' from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) = 'alice@a', 'painel: responsável = quem criou a empresa');
 select pg_temp.confere((select x ->> 'plano_nome' from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='A')) is not null, 'painel: traz o nome do plano');
-select pg_temp.confere((public.painel_empresas() -> 'por_plano') is not null and (select sum(value::int) from jsonb_each_text(public.painel_empresas() -> 'por_plano')) = (select count(*) from public.empresas), 'painel: por_plano soma todas as empresas');
+select pg_temp.confere((public.painel_empresas() -> 'por_plano') is not null and (select sum(value::int) from jsonb_each_text(public.painel_empresas() -> 'por_plano')) = (public.painel_empresas() ->> 'total_empresas')::int, 'painel: por_plano soma as empresas da aba aberta');
 -- busca por nome (sem curinga) e por e-mail do responsável, filtro de plano, paginação
 select pg_temp.confere((public.painel_empresas(busca => 'alice@a') ->> 'total')::int >= 1, 'painel: busca pelo e-mail do responsável');
 select pg_temp.confere((public.painel_empresas(busca => '%') ->> 'total')::int = 0, 'painel: % não vira curinga');
@@ -1439,7 +1423,7 @@ select pg_temp.confere((select count(*) from public.clientes where empresa_id = 
 select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='EQ')) = 0, 'painel: excluída fora de Ativas');
 select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas(situacao => 'excluidas') -> 'itens') x where x ->> 'id' = (select v::text from ids where k='EQ') and x ->> 'excluida_em' is not null) = 1, 'painel: excluída aparece em Excluídas, com a data');
 select pg_temp.confere((public.painel_empresas() ->> 'total_excluidas')::int = 1, 'painel: conta as excluídas');
-select pg_temp.confere((public.painel_empresas() ->> 'total_empresas')::int = (select count(*) from public.empresas where excluida_em is null), 'painel: total de ativas não conta as excluídas');
+select pg_temp.confere((public.painel_empresas() ->> 'total_empresas')::int = (select count(*) from public.empresas where excluida_em is null and not coalesce(plano_fim <= now(), false)), 'painel: total de ativas não conta as excluídas nem as vencidas');
 select pg_temp.confere((public.painel_empresas(situacao => 'excluidas') ->> 'total')::int = 1 and (public.painel_empresas(situacao => 'excluidas', busca => 'equipeq@q') ->> 'total')::int = 1, 'painel: Excluídas lista e busca pelo e-mail da equipe');
 select pg_temp.confere((select (x ->> 'clientes')::int from jsonb_array_elements(public.painel_empresas(situacao => 'excluidas') -> 'itens') x limit 1) = 1, 'painel: a empresa excluída mantém a contagem de clientes');
 -- as rotinas automáticas ignoram empresa excluída (aviso por e-mail e exclusão por vencimento)
@@ -1467,6 +1451,76 @@ select pg_temp.confere((select count(*) from auth.users where email = 'equipeq@q
 -- limpeza da empresa Q (feita pelo dono do banco; o painel nunca apaga empresa paga)
 delete from public.empresas where id = (select v from ids where k='EQ');
 select pg_temp.confere((select count(*) from public.empresas where id in ((select v from ids where k='A'))) = 1, 'outras empresas continuam existindo');
+
+-- 47b) Empresas vencidas no painel e "Apagar de vez" (migração 56): só o operador; só empresa de plano terminado; só com o nome digitado
+reset role;
+insert into ids select 'VENC1', id from public.empresas e where public.situacao_empresa(e) = 'vencidas' order by plano_fim, id limit 1;
+select pg_temp.confere((select count(*) from ids where k = 'VENC1') = 1, 'há empresa vencida para o teste');
+insert into storage.objects (bucket_id, name) select 'biblioteca', v || '/extra.xlsx' from ids where k='Q';
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas(situacao => 'vencidas') -> 'itens') x where x ->> 'id' = (select v::text from ids where k='Q')) = 1, 'painel: a empresa de plano terminado está na aba Vencidas');
+select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='Q')) = 0, 'painel: e não está mais em Ativas');
+select pg_temp.confere((public.painel_empresas() ->> 'total_vencidas')::int = (public.painel_empresas(situacao => 'vencidas') ->> 'total')::int
+  and (public.painel_empresas() ->> 'total_vencidas')::int >= 1, 'painel: conta as vencidas');
+select pg_temp.confere((select (x ->> 'dias_vencida')::int >= 90 and x ->> 'vencida_desde' is not null and (x ->> 'avisos_enviados')::int = 1 and x ->> 'exclusao_prevista' is not null
+   from jsonb_array_elements(public.painel_empresas(situacao => 'vencidas') -> 'itens') x where x ->> 'id' = (select v::text from ids where k='Q')), 'painel: o card traz há quantos dias venceu, os avisos enviados e o fim do prazo');
+select pg_temp.confere((public.painel_empresas(situacao => 'vencidas') -> 'itens' -> 0 ->> 'id')::uuid = (select v from ids where k = 'VENC1'), 'painel: a que venceu há mais tempo vem primeiro');
+select pg_temp.confere((public.painel_empresas(situacao => 'vencidas', busca => 'admin@q') ->> 'total')::int = 1, 'painel: busca em Vencidas pelo e-mail da equipe');
+select pg_temp.confere((public.painel_visao_geral() -> 'empresas' ->> 'vencidas')::int = (public.painel_empresas() ->> 'total_vencidas')::int
+  and (public.painel_visao_geral() -> 'empresas' ->> 'ativas')::int = (public.painel_empresas() ->> 'total_empresas')::int, 'visão geral: ativas e vencidas batem com o painel');
+-- renovar o contrato (nova data de fim) é o jeito de "restaurar": a empresa volta para Ativas na hora
+select public.definir_contrato_empresa((select v from ids where k='Q'), 'individual', null, now() - interval '1 year', now() + interval '1 year', 1, null, null);
+select pg_temp.confere((select count(*) from jsonb_array_elements(public.painel_empresas() -> 'itens') x where x ->> 'id' = (select v::text from ids where k='Q')) = 1
+  and (select count(*) from jsonb_array_elements(public.painel_empresas(situacao => 'vencidas') -> 'itens') x where x ->> 'id' = (select v::text from ids where k='Q')) = 0, 'renovar o contrato: a empresa volta para Ativas e sai de Vencidas');
+select pg_temp.deve_falhar(format($q$select public.apagar_empresa_vencida(%L, 'Empresa Q')$q$, (select v from ids where k='Q')), 'apagar de vez empresa com plano em dia');
+reset role;
+update public.empresas set plano_fim = now() - interval '3 months 3 days' where id = (select v from ids where k='Q');
+-- a equipe de uma empresa vencida não apaga arquivos da biblioteca; o operador sim
+select pg_temp.como('00000000-0000-0000-0000-000000000040');
+delete from storage.objects where bucket_id = 'biblioteca' and name = (select v || '/extra.xlsx' from ids where k='Q');
+reset role;
+select pg_temp.confere((select count(*) from storage.objects where bucket_id = 'biblioteca' and name = (select v || '/extra.xlsx' from ids where k='Q')) = 1, 'empresa vencida: a equipe não apaga arquivo da biblioteca');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+delete from storage.objects where bucket_id = 'biblioteca' and name = (select v || '/extra.xlsx' from ids where k='Q');
+reset role;
+select pg_temp.confere((select count(*) from storage.objects where bucket_id = 'biblioteca' and name = (select v || '/extra.xlsx' from ids where k='Q')) = 0, 'empresa vencida: o operador apaga arquivo da biblioteca');
+-- cliente (nem o administrador da empresa) apaga de vez
+select pg_temp.como('00000000-0000-0000-0000-000000000040');
+select pg_temp.deve_falhar(format($q$select public.apagar_empresa_vencida(%L, 'Empresa Q')$q$, (select v from ids where k='Q')), 'cliente apagar de vez a própria empresa vencida');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.apagar_empresa_vencida(%L, 'outro nome')$q$, (select v from ids where k='Q')), 'apagar de vez com o nome errado');
+select pg_temp.deve_falhar(format($q$select public.apagar_empresa_vencida(%L, '')$q$, (select v from ids where k='Q')), 'apagar de vez sem digitar o nome');
+select pg_temp.deve_falhar(format($q$select public.apagar_empresa_vencida(%L, 'Empresa Q')$q$, gen_random_uuid()), 'apagar de vez empresa que não existe');
+reset role;
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='Q')) = 1, 'nenhuma recusa apagou a empresa');
+-- o operador confirma com o nome exato (espaços nas pontas não contam): apaga tudo em cascata e deixa o registro
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+create temp table res_apagar (j jsonb);
+insert into res_apagar select public.apagar_empresa_vencida((select v from ids where k='Q'), '  Empresa Q ');
+reset role;
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='Q')) = 0, 'apagar de vez: a empresa foi apagada');
+select pg_temp.confere((select count(*) from public.projetos where empresa_id = (select v from ids where k='Q')) = 0
+  and (select count(*) from public.itens where empresa_id = (select v from ids where k='Q')) = 0
+  and (select count(*) from public.revisoes where px_id = (select v from ids where k='xQ')) = 0, 'projetos, Mapas, revisões emitidas e itens foram junto');
+select pg_temp.confere((select count(*) from public.avisos_plano where empresa_id = (select v from ids where k='Q')) = 0, 'os avisos da empresa também');
+select pg_temp.confere((select (j ->> 'contas_sem_empresa')::int from res_apagar) = 1, 'só a conta sem outra empresa é apontada como sem empresa');
+select pg_temp.confere((select count(*) from auth.users where email = 'admin@q') = 1, 'as contas de acesso não são apagadas');
+select pg_temp.confere((select (j ->> 'arquivos_restantes')::int from res_apagar) = 1, 'informa os arquivos que o navegador do operador ainda deve apagar');
+select pg_temp.confere((select count(*) from public.exclusoes_plano where empresa_id = (select v from ids where k='Q')
+   and empresa_nome = 'Empresa Q' and plano = 'individual' and projetos = 1 and mapas = 1 and usuarios = 2 and arquivos = 1 and avisos_enviados = 1
+   and exclusao_prevista = (now() at time zone 'America/Sao_Paulo')::date) = 1, 'a exclusão ficou registrada com as quantidades');
+select pg_temp.confere((select count(*) from public.auditoria_operador where acao = 'apagar_empresa' and empresa_nome = 'Empresa Q'
+   and operador_email = 'mestre@x') = 1, 'a auditoria registra quem apagou');
+select pg_temp.confere((select count(*) from public.empresas where id = (select v from ids where k='P')) = 1
+  and (select count(*) from public.itens where revisao_id = (select v from ids where k='rP')) > 0, 'a outra empresa não foi tocada');
+select pg_temp.como('00000000-0000-0000-0000-0000000000fa');
+select pg_temp.deve_falhar(format($q$select public.apagar_empresa_vencida(%L, 'Empresa Q')$q$, (select v from ids where k='Q')), 'apagar de vez a mesma empresa duas vezes');
+reset role;
+delete from storage.objects where bucket_id = 'biblioteca';
+-- privilégios: visitante não executa; usuário logado sim (o servidor é quem decide: só operador passa)
+select pg_temp.confere(not has_function_privilege('anon', 'public.apagar_empresa_vencida(uuid,text)', 'execute')
+  and has_function_privilege('authenticated', 'public.apagar_empresa_vencida(uuid,text)', 'execute'), 'apagar_empresa_vencida: visitante não executa; usuário logado sim');
 
 -- 48) Contrato da empresa, usuários padrão e premium, congelar e avisos por ciclo (migração 20261218000045)
 reset role;

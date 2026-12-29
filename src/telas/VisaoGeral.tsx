@@ -34,6 +34,7 @@ export function VisaoGeral({ abrirEmpresa }: { abrirEmpresa: (empresaId: string)
         {planos.map(([p, n]) => <span key={p} className="pill p-info">{NOME_PLANO[p] ?? p}: {n}</span>)}
         <span className="pill p-warn"><i />Congeladas: {d.empresas.congeladas}</span>
         <span className="pill p-info">Pessoa física: {d.empresas.pessoa_fisica}</span>
+        {d.empresas.vencidas !== undefined && <span className="pill p-warn"><i />Vencidas: {d.empresas.vencidas}</span>}
         <span className="pill p-err"><i />Excluídas: {d.empresas.excluidas}</span>
       </div>
 
@@ -84,7 +85,7 @@ export function VisaoGeral({ abrirEmpresa }: { abrirEmpresa: (empresaId: string)
               <li key={e.id} className="row" style={{ padding: '4px 0', gap: 8 }}>
                 <b style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{e.nome}</b>
                 <span className="pill p-info">{NOME_PLANO[e.plano] ?? e.plano}</span>
-                <span className="note">encerrou em {dia(e.plano_fim)}{e.exclusao_prevista ? ` · exclusão prevista em ${dia(e.exclusao_prevista)}` : ''}</span>
+                <span className="note">encerrou em {dia(e.plano_fim)}{e.exclusao_prevista ? ` · 3 meses em somente leitura até ${dia(e.exclusao_prevista)}` : ''}</span>
                 <button className="btn small" onClick={() => abrirEmpresa(e.id)}>Abrir empresa</button>
               </li>
             ))}
