@@ -1045,7 +1045,7 @@ export async function devolverPedido(pedidoId: string, encerrarPlano: boolean): 
   catch (e) { throw e instanceof Error && e.message === MSG_SEM_COBRANCA ? new Error(MSG_SEM_DEVOLUCAO) : e; }
 }
 
-// ---- nota fiscal (migração 52 + funções "nota-fiscal" e "nota-webhook"; só o operador)
+// ---- nota fiscal (migração 52 + função "nota-fiscal"; só o operador)
 /** Grava os dados de quem recebe a nota fiscal da cobrança (o banco confere CPF/CNPJ, e-mail e endereço). */
 export async function definirCompradorDoPedido(pedidoId: string, c: ReturnType<typeof compradorParaEnvio>): Promise<void> {
   const r = await supabase.rpc('definir_comprador_pedido', { p_pedido: pedidoId, p_comprador: c });

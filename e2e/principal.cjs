@@ -171,8 +171,19 @@ const S = process.argv[2];
     await p.getByRole('button', { name: 'Emitir Rev 0' }).click();
     await p.locator('.px-cab', { hasText: 'PX-0001' }).filter({ hasText: 'Rev 1' }).waitFor();
     const preco = p.locator('table.grid tbody tr').nth(1).locator('td.in-c .cur input');
-    await preco.fill('1500'); await preco.press('Enter');
-    await p.waitForTimeout(600);
+    // a tela recarrega os itens da revisão nova logo depois de emitir e, nesse recarregamento, apaga o que estiver digitado:
+    // espera assentar e, se o servidor não receber a gravação, digita de novo (o que se espera é a gravação, não um tempo fixo)
+    await p.waitForLoadState('networkidle').catch(() => {});
+    let gravou = false;
+    for (let t = 0; t < 4 && !gravou; t++) {
+      await preco.fill('1500');
+      const [resp] = await Promise.all([
+        p.waitForResponse(r => r.request().method() === 'PATCH' && /\/rest\/v1\/itens\?/.test(r.url()) && r.ok(), { timeout: 3000 }).catch(() => null),
+        preco.press('Enter'),
+      ]);
+      gravou = !!resp;
+    }
+    if (!gravou) throw new Error('o preço digitado não chegou ao servidor depois de 4 tentativas');
     await p.getByRole('button', { name: 'Dados do Mapa' }).click();
     await p.getByRole('button', { name: 'Comparar com a atual' }).first().click();
     await p.getByText('Comparar revisões · PX-0001').waitFor();

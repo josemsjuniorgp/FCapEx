@@ -15,8 +15,8 @@ export const MSG_SEM_AUDITORIA = 'A auditoria e a visão geral ainda não estão
 export const MSG_SEM_COBRANCA = 'A cobrança ainda não está ativa (falta aplicar a migração 49 no Supabase e publicar as funções "cobranca-link" e "cobranca-webhook").';
 /** A função "cobranca-estorno" ou a migração 51 ainda não estão no ar: o botão de devolver não funciona. */
 export const MSG_SEM_DEVOLUCAO = 'A devolução pelo painel ainda não está ativa (falta aplicar a migração 51 no Supabase e publicar a função "cobranca-estorno").';
-/** A migração 52 ou as funções "nota-fiscal" e "nota-webhook" ainda não estão no ar: a nota fiscal não funciona. */
-export const MSG_SEM_NOTA = 'A nota fiscal ainda não está ativa (falta aplicar a migração 52 no Supabase e publicar as funções "nota-fiscal" e "nota-webhook").';
+/** A migração 52 ou a função "nota-fiscal" ainda não estão no ar: a nota fiscal não funciona. */
+export const MSG_SEM_NOTA = 'A nota fiscal ainda não está ativa (falta aplicar a migração 52 no Supabase e publicar a função "nota-fiscal").';
 export const MSG_SEM_ASSINATURA = 'A renovação no cartão ainda não está ativa (falta aplicar a migração 54 no Supabase e publicar a função "assinatura").';
 export const MSG_SEM_PESSOA_FISICA = 'O marcador de pessoa física ainda não está ativo no banco de dados (falta aplicar a migração 46 no Supabase).';
 

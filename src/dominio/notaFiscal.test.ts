@@ -5,10 +5,8 @@ import {
 } from './notaFiscal';
 // as regras do eNotas moram nas funções de servidor, mas não dependem de Deno: dá para testar aqui
 import { dataBr, IBGE_UF, ID_PRODUTO, lerConfig, lerVenda, linkSeguro as linkEmissao, montarVenda, iguaisSemPressa as iguaisEmissao, motivoCurto as motivoEmissao, type ConfigNota } from '../../supabase/functions/nota-fiscal/nota';
-import { iguaisSemPressa, linkSeguro, motivoCurto, pedidoDoIdExterno, situacaoDoAviso } from '../../supabase/functions/nota-webhook/aviso';
 import migracao52 from '../../supabase/migrations/20261222000052_nota_fiscal.sql?raw';
 import funcaoEmissao from '../../supabase/functions/nota-fiscal/index.ts?raw';
-import funcaoAviso from '../../supabase/functions/nota-webhook/index.ts?raw';
 import funcaoPagamento from '../../supabase/functions/cobranca-webhook/index.ts?raw';
 
 const PEDIDO = '3f2b8a4e-1c5d-4e6f-8a9b-0c1d2e3f4a5b';
@@ -196,51 +194,21 @@ describe('leitura da resposta de GET /vendas/{id} (nunca afirma "autorizada" sem
   });
 });
 
-describe('aviso (webhook) do eNotas', () => {
-  it('só trata os quatro estados finais', () => {
-    expect(situacaoDoAviso('Autorizada')).toBe('autorizada');
-    expect(situacaoDoAviso('Negada')).toBe('negada');
-    expect(situacaoDoAviso('Cancelada')).toBe('cancelada');
-    expect(situacaoDoAviso('CancelamentoNegado')).toBe('cancelamento_negado');
-    expect(situacaoDoAviso('EmProcessoDeAutorizacao')).toBeNull();
-    expect(situacaoDoAviso(undefined)).toBeNull();
+describe('auxiliares da função de emissão', () => {
+  it('compara o token sem pressa', () => {
+    expect(iguaisEmissao('segredo', 'segredo')).toBe(true);
+    expect(iguaisEmissao('segredo', 'segredO')).toBe(false);
+    expect(iguaisEmissao('segredo', 'segredo2')).toBe(false);
+    expect(iguaisEmissao('', 'segredo')).toBe(false);
   });
-  it('reconhece só o idExterno criado por nós', () => {
-    expect(pedidoDoIdExterno(`fcapex-${PEDIDO}`)).toEqual({ pedido: PEDIDO, ambiente: 'producao' });
-    expect(pedidoDoIdExterno(`fcapex-hml-${PEDIDO.toUpperCase()}`)).toEqual({ pedido: PEDIDO, ambiente: 'homologacao' });
-    expect(pedidoDoIdExterno(`outro-${PEDIDO}`)).toBeNull();
-    expect(pedidoDoIdExterno(`fcapex-${PEDIDO}; drop table pedidos`)).toBeNull();
-    expect(pedidoDoIdExterno(null)).toBeNull();
-  });
-  it('só guarda links http(s) e sempre em https', () => {
-    expect(linkSeguro('http://api.notagateway.com.br/file/abc/pdf')).toBe('https://api.notagateway.com.br/file/abc/pdf');
-    expect(linkSeguro('https://x.com/a')).toBe('https://x.com/a');
-    expect(linkSeguro('javascript:alert(1)')).toBeNull();
-    expect(linkSeguro('data:text/html,<b>')).toBeNull();
-    expect(linkSeguro('https://x.com/a b')).toBeNull();
-    expect(linkSeguro(undefined)).toBeNull();
-  });
-  it('compara o token sem pressa e as duas cópias dos auxiliares se comportam igual', () => {
-    for (const f of [iguaisSemPressa, iguaisEmissao]) {
-      expect(f('segredo', 'segredo')).toBe(true);
-      expect(f('segredo', 'segredO')).toBe(false);
-      expect(f('segredo', 'segredo2')).toBe(false);
-      expect(f('', 'segredo')).toBe(false);
-    }
-    for (const f of [motivoCurto, motivoEmissao]) {
-      expect(f('  linha 1\n\n linha 2  ')).toBe('linha 1 linha 2');
-      expect(f('x'.repeat(500)).length).toBe(300);
-      expect(f(null)).toBe('');
-    }
+  it('resume o motivo em uma linha de até 300 caracteres', () => {
+    expect(motivoEmissao('  linha 1\n\n linha 2  ')).toBe('linha 1 linha 2');
+    expect(motivoEmissao('x'.repeat(500)).length).toBe(300);
+    expect(motivoEmissao(null)).toBe('');
   });
 });
 
 describe('o que não pode regredir nas funções e no banco', () => {
-  it('a função de aviso exige o token e fica sem JWT só porque confere o x-token', () => {
-    expect(funcaoAviso).toMatch(/x-token/);
-    expect(funcaoAviso).toMatch(/iguaisSemPressa\(req\.headers\.get\('x-token'\)/);
-    expect(funcaoAviso).toMatch(/Verify JWT" DESLIGADO/);
-  });
   it('a função de emissão só deixa o servidor emitir; cancelar é do operador', () => {
     expect(funcaoEmissao).toMatch(/if \(acao === 'cancelar' && interno\) return resposta\(403/);
     expect(funcaoEmissao).toMatch(/eh_operador/);

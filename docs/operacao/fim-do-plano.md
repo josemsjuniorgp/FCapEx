@@ -55,7 +55,7 @@ select cron.schedule('excluir-vencidos-diario', '30 11 * * *', $$
     body := '{}'::jsonb) $$);
 ```
 3. Ver o que seria excluído, sem apagar: `select * from public.empresas_vencidas_para_exclusao();` (SQL Editor) ou a resposta da função (`select * from net._http_response order by id desc limit 5;`).
-4. Só depois de conferir a lista, e com **backup recente**, ligar `EXCLUSAO_AUTOMATICA = ligada`.
+4. Só depois de conferir a lista, e com **backup recente** (o Supabase Pro faz backup diário; confira em Database > Backups, no painel), ligar `EXCLUSAO_AUTOMATICA = ligada`.
 5. Histórico: `select * from public.exclusoes_plano order by excluida_em desc;`.
 
 ## Conta Grátis inativa (30 dias sem acesso)

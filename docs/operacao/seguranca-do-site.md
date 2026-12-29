@@ -32,7 +32,7 @@ Se a troca de endereço do Supabase acontecer (outro projeto ou domínio própri
 | `sitemap.xml` | Lista só as páginas públicas (`/`, `/termos`, `/privacidade`) | Se criar uma página pública nova, acrescente aqui |
 | `.well-known/security.txt` | Como alguém relata uma vulnerabilidade (contato por `contato@fcapex.com.br` ou pelo formulário do site) | **Renovar o campo `Expires` todo ano** (máximo de 1 ano à frente, regra da RFC 9116) |
 
-O teste `seguranca_site.test.ts` falha quando faltam menos de 30 dias para o `Expires`, para lembrar da renovação antes de vencer. Hoje vence em 01/12/2027.
+O teste `seguranca_site.test.ts` falha quando faltam menos de 30 dias para o `Expires`, para lembrar da renovação antes de vencer. Hoje vence em 28/12/2027 (renovado em 29/12/2026).
 
 ## 3. Permissões das tabelas do banco (migração `20261215000039`)
 

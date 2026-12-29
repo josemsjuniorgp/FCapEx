@@ -106,7 +106,7 @@ Sem `ENOTAS_API_KEY` e `ENOTAS_AMBIENTE=producao`, a função responde "Nota fis
 
 1. **Código:** é tolerante. Sem a migração 52 o bloco da nota nem aparece; sem as funções, os botões dizem "A nota fiscal ainda não está ativa…".
 2. **Banco:** a migração 52 (`20261222000052_nota_fiscal.sql`) já está aplicada; esta adaptação **não tem migração nova**.
-3. **Funções:** publicar a nova versão de `nota-fiscal` (com **Verify JWT LIGADO**). A `nota-webhook` (Gateway) fica sem uso com o Emissor e pode ser removida depois.
+3. **Funções:** publicar a nova versão de `nota-fiscal` (com **Verify JWT LIGADO**). A `nota-webhook` (Gateway) deixou de existir no código (removida em 29/12/2026) e não precisa ser publicada.
 4. **Segredos:** cadastrar os `ENOTAS_*` acima, você mesmo no painel do Supabase.
 5. **Teste real (R$ 1,00):** gere uma cobrança de R$ 1,00 com dados de comprador e pague; confira "aguardando a prefeitura", clique **Atualizar** até a nota ficar **Autorizada** com PDF, e cancele a nota. Nessa hora o assistente fecha os pontos abaixo.
 

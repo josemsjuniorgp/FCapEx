@@ -411,7 +411,6 @@ ENOTAS_API_BASE = "http://host.docker.internal:54398/api"
 ENOTAS_AMBIENTE = "producao"
 ENOTAS_PRODUTO_EXTRA = "{\"codigoTributacaoMunicipal\":{\"valor\":\"001\",\"descricao\":\"Teste\"}}"
 ENOTAS_ISS_ALIQUOTA = "2"
-ENOTAS_WEBHOOK_TOKEN = "token-de-teste-do-webhook-de-notas"
 
 [analytics]
 enabled = false
@@ -466,6 +465,3 @@ content_path = "./supabase/templates/troca_email.html"
 [functions.cobranca-webhook]
 verify_jwt = false
 
-# O eNotas não manda token do Supabase: o aviso da nota é protegido pelo cabeçalho x-token, conferido dentro da função
-[functions.nota-webhook]
-verify_jwt = false

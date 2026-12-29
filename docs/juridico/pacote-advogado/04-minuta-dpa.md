@@ -104,7 +104,7 @@ A NTEC se compromete a:
 
 11.2. Ao fim do contrato, a NTEC **exclui** o Conteúdo do Cliente conforme os Termos (§5): projetos, Mapas, estudos, arquivos da Biblioteca e as contas de acesso das pessoas que não pertençam a outra empresa, com os avisos previstos naquela cláusula. A exclusão é definitiva.
 
-11.3. **Cópias de segurança.** [Descrever o período de rotação **depois** que houver backup real. Hoje a Política diz que, "se existirem cópias de segurança da infraestrutura, elas deixam de existir no fim do ciclo de rotação do provedor". O projeto está no plano gratuito do Supabase, que não inclui backups diários; a decisão pelo plano Pro está pendente.]
+11.3. **Cópias de segurança.** [Descrever o período de rotação com a orientação do advogado. Desde 29/12/2026 o projeto está no plano Pro do Supabase, com backup diário automático e acesso aos últimos 7 dias; dados apagados podem permanecer nas cópias por esse período. Hoje a Política diz apenas que, "se existirem cópias de segurança da infraestrutura, elas deixam de existir no fim do ciclo de rotação do provedor".]
 
 11.4. A NTEC pode guardar o que a lei exigir (por exemplo, registros de acesso por 6 meses e dados fiscais pelo prazo legal), apenas pelo tempo necessário e sem usar para outra finalidade.
 
@@ -165,7 +165,7 @@ Descrição conforme o que está implementado hoje. [**NOTA AO ADVOGADO:** não 
 7. **Registro de auditoria** das ações da equipe da NTEC sobre contas de clientes (quem fez, o quê e quando; o registro não pode ser alterado nem apagado pelos usuários). [**NOTA AO ADVOGADO / DONO:** este item revela que a equipe da NTEC consegue atuar nas contas dos clientes. Isso é verdade e a cláusula de confidencialidade dos Termos (§11) já admite acesso da equipe, mas o produto trata esse acesso como discreto para os clientes. Decidir se o item aparece na versão enviada a clientes.]
 8. **Exclusão controlada**: a exclusão automática por fim de plano só atua após aviso por e-mail, com limite diário de empresas e modo de simulação.
 9. **Pagamentos** processados por provedor de pagamento; o FCapEx não guarda os dados completos do cartão.
-10. **Lacunas conhecidas:** [(a) **cópias de segurança**: sem backup diário garantido no plano atual do provedor; (b) **monitoramento e resposta a incidentes 24 h**: não há; (c) **autenticação em dois fatores**: [confirmar se está disponível]; (d) **proteção contra senhas vazadas**: ligada desde 29/12/2026 (não é lacuna; mantida aqui só como registro); (e) **testes de invasão independentes**: não realizados].
+10. **Lacunas conhecidas:** [(a) **cópias de segurança**: backup diário automático do provedor (plano Pro, últimos 7 dias), sem cópia própria fora do provedor [confirmar]; (b) **monitoramento e resposta a incidentes 24 h**: não há; (c) **autenticação em dois fatores**: [confirmar se está disponível]; (d) **proteção contra senhas vazadas**: ligada desde 29/12/2026 (não é lacuna; mantida aqui só como registro); (e) **testes de invasão independentes**: não realizados].
 
 ## ANEXO III — Suboperadores
 
@@ -183,7 +183,7 @@ Descrição conforme o que está implementado hoje. [**NOTA AO ADVOGADO:** não 
 
 1. **Mecanismo de transferência internacional** e confirmação nos contratos dos fornecedores (cláusula 9). *Sem isso a minuta não deve ser enviada.*
 2. **Prazo de aviso de incidente** que a NTEC consegue cumprir (cláusula 10).
-3. **Backups** e período de rotação (cláusula 11.3): depende do plano Pro do Supabase.
+3. **Backups** e período de rotação (cláusula 11.3): o plano Pro (backup diário, 7 dias) já está ativo; falta a redação.
 4. **Teto de responsabilidade** para dados pessoais (cláusula 14).
 5. **Forma de aceite** (cláusula 16): eletrônico ou assinatura.
 6. **Encarregado**: nome da pessoa designada (cláusula 15.3).

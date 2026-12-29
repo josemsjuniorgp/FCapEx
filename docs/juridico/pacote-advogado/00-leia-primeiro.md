@@ -45,7 +45,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 1. **Transferência internacional.** O banco, o login e os arquivos ficam no Brasil (Supabase, São Paulo, desde 29/12/2026; antes ficavam nos EUA, em Ohio), mas fornecedores como a hospedagem do site, o envio de e-mails e o monitoramento de erros operam no exterior. Qual mecanismo cobre a transferência (cláusulas-padrão da ANPD, Res. CD/ANPD nº 19/2024, ou outro)? Basta o DPA público de cada fornecedor (Vercel, Resend, Sentry e o Supabase, para o que ele ainda trate fora do Brasil) ou precisamos de instrumento próprio? *(DPA cláusula 9; mapa §7)*
 2. **Consumidor × empresa.** O plano Individual pode ser comprado por pessoa física. Os Termos dão **7 dias de desistência** (CDC, art. 49) e dizem que, **depois disso, não há reembolso** do período contratado, salvo falha do serviço ou obrigação legal. Para pessoa física, a cláusula é válida? E a regra de que o **Excel só é liberado depois dos 7 dias** para quem compra como pessoa física, para que a desistência não ocorra depois do download? *(Termos §4)*
 3. **Exclusão irreversível de dados.** O sistema exclui, sem como recuperar, (a) o plano Individual 3 meses após o fim, e (b) o plano Grátis sem acesso por 30 dias, sempre com aviso por e-mail 30/7/1 dia antes (Grátis: 7 dias antes). O aviso por e-mail ao endereço cadastrado, mais um lembrete diário no sistema, é suficiente? O prazo e a base legal (LGPD, art. 15 e 16) estão adequados? *(Termos §5; mapa §5)*
-4. **Backups.** Hoje não há backup garantido e os textos **não prometem** backup. Com o plano Pro do Supabase haverá backup diário. Que redação usar, e o que é preciso dizer sobre o período de rotação? *(DPA 11.3)*
+4. **Backups.** Desde 29/12/2026 o projeto está no plano Pro do Supabase, com backup diário automático (últimos 7 dias). Os textos públicos ainda **não prometem** backup (a Política só diz "se existirem cópias…"). Que redação usar, e o que é preciso dizer sobre o período de rotação (cerca de 7 dias)? *(DPA 11.3)*
 5. **Aviso de incidente.** Termos §13 diz "sem demora" aos administradores. A minuta sugere 48 horas. É um prazo adequado para uma operação sem plantão 24 h? *(DPA cláusula 10)*
 
 **Média:**
@@ -75,7 +75,7 @@ Sistema na internet (SaaS) para engenharia de custos: monta **Mapas de Preços**
 - Registro de acesso por 6 meses; pedidos de contato do site por 30 dias: **feito**.
 - Reembolso depois dos 7 dias: não há, salvo falha do serviço ou obrigação legal: **aplicado ao texto**.
 - Conta Grátis sem acesso por 30 dias é excluída, com aviso 7 dias antes: **aplicado e rodando**.
-- Backups: promessa **retirada** do texto até haver backup real.
+- Backups: o plano Pro tem backup diário (7 dias), mas a promessa segue **fora** do texto público até o advogado orientar a redação.
 - Encarregado: pessoa designada pela NTEC (nome pendente).
 
 ## 6. Como o sistema registra e prova as coisas

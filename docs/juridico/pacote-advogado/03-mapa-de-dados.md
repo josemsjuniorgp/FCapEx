@@ -38,7 +38,7 @@
 | 11 | **Registro de auditoria da equipe da NTEC sobre contas de clientes**: e-mail de quem agiu, ação, empresa, detalhes | Banco | Segurança e prestação de contas | **Sem prazo definido**; ninguém consegue alterar nem apagar pelo sistema | **LACUNA:** a Política não descreve este registro. Cobre só o que é feito pelo painel interno; acessos diretos ao banco (pelo painel do Supabase) **não** geram esse registro. |
 | 12 | **E-mails enviados** (convites, avisos, confirmações, chamados) | Resend | Execução de contrato | Segundo a política do Resend [confirmar] | |
 | 13 | **Registros técnicos** de infraestrutura (e de erros, se o Sentry estiver ativo) | Supabase, Vercel, Sentry | Segurança e correção de falhas (legítimo interesse) | Segundo a política de cada fornecedor [confirmar] | A Política diz que o Sentry não recebe e-mail nem conteúdo. |
-| 14 | **Cópias de segurança** | Supabase | — | **Não há backup garantido hoje** | A promessa de backups foi **retirada** dos textos até haver backup real. |
+| 14 | **Cópias de segurança** | Supabase | — | Backup diário automático do provedor (plano Pro, desde 29/12/2026); ficam acessíveis os últimos 7 dias | A restauração é do projeto inteiro (não por empresa) e a cópia não inclui os arquivos do armazenamento (Biblioteca). A Política vigente continua **sem prometer** backup (diz só "se existirem cópias…"); a redação final é pergunta ao advogado (DPA 11.3). |
 
 ## 4. Como a equipe da NTEC acessa os dados
 
@@ -69,7 +69,7 @@ O banco de dados, o login e os arquivos ficam em servidores no **Brasil (São Pa
 
 ## 8. Limitações conhecidas de segurança e operação
 
-- Sem backup diário garantido (plano gratuito do Supabase).
+- Backup: diário e automático do Supabase (plano Pro desde 29/12/2026), últimos 7 dias; restaura o projeto inteiro e não inclui os arquivos do armazenamento. Cópia própria fora do Supabase: [confirmar com o dono].
 - Sem monitoramento nem plantão 24 h; suporte em dias úteis.
 - Sem teste de invasão independente.
 - Proteção contra senhas vazadas: **ligada** desde 29/12/2026 (o Supabase recusa senhas que constam em listas públicas de vazamentos, ao criar ou trocar a senha). Autenticação em dois fatores: [confirmar situação no painel do Supabase].
