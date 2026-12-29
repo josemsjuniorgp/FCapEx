@@ -22,9 +22,11 @@ Atualizado em 25/11/2026. O protótipo original (HTML único) está em `prototip
 | E-mail recebido | `contato@` e `privacidade@fcapex.com.br` encaminham para a caixa do dono via ImprovMX (plano grátis; aliases no painel deles). O DNS do domínio fica na **Vercel** (o Registro.br só aponta `ns1/ns2.vercel-dns.com`); MX (`mx1`/`mx2.improvmx.com`, prioridades 10/20) e SPF (`v=spf1 include:spf.improvmx.com ~all`) no `@`. Testado em 2026-12-14. Não mexer nos servidores DNS no Registro.br. |
 | Código | GitHub `josemsjuniorgp/FCapEx`, branch `claude/busy-goodall-ivq6aj` (branch padrão do repositório) |
 
-**Publicar:** push no GitHub atualiza o site. Migrações (`supabase/migrations/`) e a função
-(`supabase/functions/convidar`) são aplicadas no Supabase à parte. Quando uma migração **remove**
+**Publicar:** push no GitHub atualiza o site. Migrações (`supabase/migrations/`) e as funções de servidor
+(`supabase/functions/*`) são aplicadas no Supabase à parte (no projeto `FCapEx-SP`): as migrações, o dono no SQL Editor; as funções, só com a autorização dele a cada deploy. Quando uma migração **remove**
 algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o site, depois remove).
+
+**Migração para São Paulo (concluída em 29/12/2026).** O site, o login, as 11 funções de servidor (sem a `nota-webhook`, sem uso) e os 4 agendamentos (pg_cron) rodam no projeto `FCapEx-SP`; os dados foram copiados e conferidos (contagens e somas idênticas). Lições: a CSP do `vercel.json` precisa listar o endereço do projeto (`connect-src`, https e wss), e as variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` da Vercel são do tipo Config (não Secret). Em aberto: (a) ligar a proteção contra senhas vazadas em Authentication (o avisador do Supabase ainda marca desligada); (b) testar o webhook de produção do Mercado Pago apontando para o projeto novo (`/functions/v1/cobranca-webhook`); (c) conferir se algum segredo opcional de Ohio (remetentes, `ENOTAS_PRODUTO_EXTRA`…) precisa ser recriado; (d) `EXCLUSAO_AUTOMATICA` segue desligada (a exclusão só simula); (e) os 6 arquivos de teste da Biblioteca de Ohio não foram copiados; (f) o projeto antigo (Ohio) fica pausado cerca de 7 dias e só é apagado a pedido do dono; (g) avisar o advogado da mudança de região.
 
 **Segurança do site (revisão de 15/12/2026; guia em `docs/operacao/seguranca-do-site.md`):**
 - `vercel.json` manda CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` e `Permissions-Policy`. A CSP só deixa o site falar com ele mesmo, com o Supabase do projeto e com o Sentry:
@@ -67,11 +69,11 @@ algo que o site atual usa, aplicar em duas fases (primeiro acrescenta, publica o
 - **Conferência da rotina de inatividade (23/12/2026, só leitura):** migração 38 aplicada; `pg_cron` ativo (avisos 11:00 UTC, exclusão 11:30 UTC, limpezas 06:15/06:25), todas as execuções recentes `succeeded`; função `avisos-plano` v14 publicada com o ramo de inatividade; `excluir-vencidos` em modo REAL (limite 3/dia). Não existe empresa Grátis ativa, então nenhum aviso de inatividade saiu ainda (`avisos_plano` vazia): o caminho está pronto mas NÃO foi exercitado com caso real, e não dá para ler o valor do segredo `AVISOS_INATIVIDADE` pela API.
 - **Novo aceite dos Termos:** `AceiteTermos` (`src/telas/AceiteTermos.tsx`) aparece depois do login (e depois de criar a senha do convite) quando `user_metadata.termos_versao` ≠ `VERSAO_TERMOS`: mostra `RESUMO_MUDANCAS`, exige o aceite e grava `metadadosAceite()` via `auth.updateUser`. Roteiro e2e `aceite`. O histórico de aceites não é guardado (só o último, na conta); se for preciso prova de cada aceite, criar tabela `aceites_termos`.
 - **Migração `20261214112002_seguranca_funcoes_anon_search_path.sql`:** endurecimento aplicado primeiro direto na produção (revoga `anon` das funções auxiliares e fixa `search_path`); trazida ao repositório em 15/12 com o SQL exato lido de `supabase_migrations.schema_migrations`. Ordena entre a 29 e a 30. Teste: bloco 41 de `rls.test.sql`. Não reaplicar em produção (já registrada). Capítulo 21 do manual: confirmado que o relatório em PDF do estudo ainda não existe (`Estudo.tsx`: "Relatório em PDF: próxima etapa").
-- **Registro de acessos (Marco Civil, art. 15):** migração `20261215000036_registros_acesso.sql` (tabela fechada a clientes, `limpar_registros_acesso()` apaga > 6 meses), função `registrar-acesso` (Verify JWT LIGADO; lê o IP nos cabeçalhos e grava com a chave de serviço), chamada por `Sessao.tsx` uma vez por sessão do navegador. Operação (publicar a função e agendar a limpeza): `docs/operacao/registro-de-acessos.md`. Em produção ainda NÃO está publicado.
+- **Registro de acessos (Marco Civil, art. 15):** migração `20261215000036_registros_acesso.sql` (tabela fechada a clientes, `limpar_registros_acesso()` apaga > 6 meses), função `registrar-acesso` (Verify JWT LIGADO; lê o IP nos cabeçalhos e grava com a chave de serviço), chamada por `Sessao.tsx` uma vez por sessão do navegador. Operação (publicar a função e agendar a limpeza): `docs/operacao/registro-de-acessos.md`. Em produção (projeto `FCapEx-SP`) a função está publicada e grava os acessos (conferido em 29/12/2026); a limpeza roda no agendamento `limpar-registros-acesso` (06:15 UTC).
 - **Monitoramento de erros** (`src/app/monitoramento.ts`): Sentry, só liga com `VITE_SENTRY_DSN` (chunk separado, carregado sob demanda).
   Coleta de usuário, cookies, cabeçalhos, corpos e parâmetros desligada; trilha de cliques desligada; `limparEvento` é a segunda camada.
   `VITE_AMBIENTE` nomeia o ambiente (producao/homologacao). `ErroGeral` mostra uma tela amigável se uma tela quebrar.
-- Falta (depende de contas): Supabase Pro e banco em São Paulo, Vercel Pro, `app.fcapex.com.br`, projeto de testes, conta no Sentry.
+- Falta (depende de contas): Vercel Pro, `app.fcapex.com.br`, projeto de testes, conta no Sentry. (Supabase Pro e banco em São Paulo: feito em 29/12/2026.)
 
 ### Fase 3A do plano comercial: planos e limites (sem cobrança ainda)
 - **Banco** (`20261206000024_planos_e_limites.sql`): `empresas.plano` (`gratis` | `individual` | `empresa` | `ilimitado`; empresa nova nasce `gratis`,
@@ -356,8 +358,8 @@ https://claude.ai/artifact/JYN8UwLNZzY9P8GDnkZHjr
 - Decidido: público-alvo; planos Grátis (1 projeto, 30 linhas por Mapa, 1 usuário), Individual (R$ 1.990 por projeto desde 28/12/2026 — antes R$ 1.490; só pessoa física; 12 meses, 4 usuários, 1 por papel; renovação automática no cartão (mensal R$ 169,90); sem renovação: 3 meses somente leitura e depois apaga, com avisos por
   e-mail 30/7/1 dias e opção de baixar em Excel) e Empresa (preço atual, decidido em 21/12/2026: usuário padrão R$ 350/mês e premium R$ 650/mês, contrato a partir de 10 usuários;
   mensal ou anual = 10 meses pelo preço de 12; antes eram R$ 400/R$ 350 por faixa).
-- Próximo passo: Fase 1 (Supabase Pro + banco em São Paulo, Vercel Pro, app.fcapex.com.br, homologação, monitoramento,
-  Termos/Privacidade). Custo estimado ~US$ 55/mês. Falta saber se os dados atuais de produção são reais ou testes.
+- Próximo passo: Fase 1 (Vercel Pro, app.fcapex.com.br, homologação, monitoramento,
+  Termos/Privacidade; o Supabase Pro com banco em São Paulo já foi feito em 29/12/2026). Custo estimado ~US$ 55/mês. Falta saber se os dados atuais de produção são reais ou testes.
 
 ### Escalation (reajuste de preços no tempo) — primeira versão e melhorias futuras
 Primeira versão (decidida em 11/12/2026): taxas % ao ano por categoria (tabela `escalations`, igual a BDI e CPU: padrão da empresa + cópia por projeto),
@@ -392,8 +394,7 @@ Todas as telas e leituras são **tolerantes a banco sem essas migrações** (a o
   paradas seguem no fim do ano. Roteiro `e2e/descontodata.cjs`; testes em `viabilidade.test.ts`, `cronograma.test.ts`, `estudoDados.test.ts`, `exportarCarteira.test.ts`.
 
 ## Pendências
-1. **Supabase Pro + mudar o banco para São Paulo** antes do primeiro cliente real (backup diário, sem pausa
-   por inatividade, LGPD/latência). No grátis não cabe um segundo projeto.
+1. ~~Supabase Pro + mudar o banco para São Paulo~~ — **FEITO em 29/12/2026** (projeto `FCapEx-SP`, plano Pro; backup diário, sem pausa por inatividade). Itens que sobraram da migração: ver o bloco "Migração para São Paulo" na seção Produção.
 2. Ajustar alíquotas de II, IPI e ICMS (hoje 0%) conforme o uso.
 3. ~~Importação de `.xls` antigo~~ — RETIRADA em 28/12/2026 por decisão do responsável: a importação fica só em `.xlsx` (o sistema já avisa "salve como .xlsx"; manual, capítulo 6). Não reabrir sem pedido.
 4. **Termos de Uso: renovação automática — texto escrito (28/12/2026), falta o advogado revisar** (pergunta 18 do pacote do advogado) e o responsável aprovar a publicação. Falta ainda conferir preços dos Termos/FAQ com o advogado e confirmar, no teste real do Mercado Pago, se o cliente também consegue cancelar pela conta dele no Mercado Pago (hoje o texto só promete cancelar por pedido à equipe).
