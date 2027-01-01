@@ -108,16 +108,18 @@ Sem `ENOTAS_API_KEY` e `ENOTAS_AMBIENTE=producao`, a função responde "Nota fis
 2. **Banco:** a migração 52 (`20261222000052_nota_fiscal.sql`) já está aplicada; esta adaptação **não tem migração nova**.
 3. **Funções:** publicar a nova versão de `nota-fiscal` (com **Verify JWT LIGADO**). A `nota-webhook` (Gateway) deixou de existir no código (removida em 29/12/2026) e não precisa ser publicada.
 4. **Segredos:** cadastrar os `ENOTAS_*` acima, você mesmo no painel do Supabase.
-5. **Teste real (R$ 1,00):** gere uma cobrança de R$ 1,00 com dados de comprador e pague; confira "aguardando a prefeitura", clique **Atualizar** até a nota ficar **Autorizada** com PDF, e cancele a nota. Nessa hora o assistente fecha os pontos abaixo.
+5. **Teste real (R$ 1,00):** gere uma cobrança de R$ 1,00 com dados de comprador e pague; confira "aguardando a prefeitura", clique **Atualizar** até a nota ficar **Autorizada** com PDF, e cancele a nota (feito em 01/01/2027; veja o que o teste mostrou logo abaixo).
 
-### Pontos a confirmar no primeiro teste real
+### O que o primeiro teste real mostrou (01/01/2027)
 
-O swagger não documenta, e a leitura foi escrita para **não errar para o lado perigoso** (nunca marca "autorizada" sem número):
+Venda de R$ 1,00 paga por Pix, com dados do comprador: a nota saiu **autorizada pela prefeitura** (número, código de verificação e XML) e foi **cancelada** em seguida pelo **Devolver pagamento** (o eNotas aceitou o cancelamento na hora).
 
-- o significado dos números de `nfe.situacao` (tabela `SITUACOES_NFE` em `supabase/functions/nota-fiscal/nota.ts`, hoje vazia);
-- onde o eNotas devolve o número, o código de verificação, o PDF e o XML (a leitura procura em `nfe.prefeitura` e em `nfe`);
-- se a prefeitura exige o código IBGE da cidade do comprador (o swagger não o marca como obrigatório; hoje só o estado vai com código) e se o produto precisa dos códigos de tributação;
-- se o cancelamento responde na hora ou só depois (hoje a nota vira "cancelada" quando o eNotas responde "ok").
+- **Erro 500 "StringConverter cannot convert from System.Int64":** causado por `produto.tipoNFe`. O produto da venda só aceita nome, `idExterno`, `valorTotal`, `diasGarantia` e `tags`; o campo deixou de ser enviado.
+- **Significado dos números de `nfe.situacao`:** não é preciso. A leitura usa o número da prefeitura (autorizada) e o motivo (negada); a tabela `SITUACOES_NFE` fica vazia.
+- **PDF:** o eNotas não devolveu o link do PDF em um nome de campo conhecido (manda o PDF por e-mail ao comprador). A leitura aceita qualquer campo com "pdf" ou "danfe" (e "xml") no nome, desde que o valor seja um link seguro.
+- **Código IBGE da cidade do comprador:** não foi preciso; o eNotas aceitou só com o estado.
+- **Cancelamento:** responde na hora; a nota vira "cancelada" aqui quando o eNotas responde "ok". Confira no painel do eNotas se a prefeitura também registrou o cancelamento.
+- **Para o contador:** conferir no XML/PDF da nota o item de serviço, o CNAE e a alíquota de ISS; só se ele pedir, cadastrar os códigos de tributação em `ENOTAS_PRODUTO_EXTRA`.
 
 ### Limites conhecidos
 

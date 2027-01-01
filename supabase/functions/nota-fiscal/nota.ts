@@ -130,14 +130,26 @@ export function linkSeguro(v: unknown): string | null {
   return s.replace(/^http:\/\//i, 'https://');
 }
 
+/** Procura, entre os campos do objeto, um link seguro cujo NOME combine com o padrão (ex.: /pdf|danfe/i). O swagger não diz em que campo o eNotas devolve o PDF
+ *  (no primeiro teste real a nota saiu autorizada com número, código e XML, mas sem o PDF): por isso, além dos nomes conhecidos, vale qualquer campo "…pdf…". */
+function linkPorNome(o: Record<string, unknown> | null, padrao: RegExp): string | null {
+  if (!o) return null;
+  for (const [k, v] of Object.entries(o)) {
+    if (padrao.test(k) && typeof v === 'string') { const l = linkSeguro(v); if (l) return l; }
+  }
+  return null;
+}
+
 export function lerVenda(j: unknown, tabela: Record<number, SituacaoLida> = SITUACOES_NFE): NotaLida {
   const venda = obj(j);
   const nfe = obj(venda?.nfe);
   const pref = obj(nfe?.prefeitura);
   const numero = primeiro(pref, ['numero', 'numeroNfse', 'numeroNota', 'numeroNFe']) ?? primeiro(nfe, ['numero']);
   const codigo = primeiro(pref, ['codigoVerificacao', 'codigo']);
-  const pdf = linkSeguro(primeiro(pref, ['linkPdf', 'linkDanfe', 'pdf']) ?? primeiro(nfe, ['linkPdf', 'pdf']));
-  const xml = linkSeguro(primeiro(pref, ['linkXml', 'xml']) ?? primeiro(nfe, ['linkXml', 'xml']));
+  const pdf = linkSeguro(primeiro(pref, ['linkPdf', 'linkDanfe', 'pdf']) ?? primeiro(nfe, ['linkPdf', 'pdf']))
+    ?? linkPorNome(pref, /pdf|danfe/i) ?? linkPorNome(nfe, /pdf|danfe/i);
+  const xml = linkSeguro(primeiro(pref, ['linkXml', 'xml']) ?? primeiro(nfe, ['linkXml', 'xml']))
+    ?? linkPorNome(pref, /xml/i) ?? linkPorNome(nfe, /xml/i);
   const motivo = texto(nfe?.motivoSituacao);
   const bruta = typeof nfe?.situacao === 'number' ? nfe.situacao : null;
   const daTabela = bruta !== null ? tabela[bruta] : undefined;

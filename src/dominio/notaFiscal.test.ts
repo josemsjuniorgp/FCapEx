@@ -179,6 +179,12 @@ describe('leitura da resposta de GET /vendas/{id} (nunca afirma "autorizada" sem
     const l = lerVenda(venda({ situacao: 2, id: 'n1', prefeitura: { numero: 1234, codigoVerificacao: 'ABC-123', linkPdf: 'http://x.com/n.pdf', linkXml: 'javascript:alert(1)' }, motivoSituacao: null }));
     expect(l).toMatchObject({ status: 'autorizada', numero: '1234', codigo: 'ABC-123', pdf: 'https://x.com/n.pdf', xml: null });
   });
+  it('acha o PDF e o XML mesmo com nomes de campo que não conhecemos (qualquer campo "pdf"/"danfe"/"xml" com link seguro)', () => {
+    const l = lerVenda(venda({ situacao: 2, id: 'n1', prefeitura: { numero: 55, linkDownloadPDF: 'https://eno.tas/x.pdf' }, linkArquivoXML: 'https://eno.tas/x.xml' }));
+    expect(l).toMatchObject({ status: 'autorizada', numero: '55', pdf: 'https://eno.tas/x.pdf', xml: 'https://eno.tas/x.xml' });
+    const perigoso = lerVenda(venda({ situacao: 2, id: 'n1', prefeitura: { numero: 55, urlPdf: 'javascript:alert(1)', arquivoXml: 'data:text/xml,x', pdfBase64: 'JVBERi0x' } }));
+    expect(perigoso).toMatchObject({ pdf: null, xml: null });
+  });
   it('sem número e com motivo: negada, com o motivo curto', () => {
     const l = lerVenda(venda({ situacao: 4, id: 'n1', prefeitura: null, motivoSituacao: '  CNPJ do\ntomador inválido ' }));
     expect(l).toMatchObject({ status: 'negada', motivo: 'CNPJ do tomador inválido' });
