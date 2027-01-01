@@ -20,8 +20,8 @@ export interface ConfigNota {
 
 const LIMITE_DESCRICAO = 400;
 const PREFIXO_PADRAO = 'Licenciamento de uso do software FCapEx';
-/** TipoNFe do swagger: 0 = NFS-e (serviço). O FCapEx só emite nota de serviço. */
-export const TIPO_NFE_SERVICO = 0;
+// O produto da venda do eNotas Emissor só aceita nome, idExterno, valorTotal, diasGarantia e tags (exemplo do POST /vendas, 01/01/2027): NÃO mandar "tipoNFe"
+// (o eNotas recusou o pedido com 500 "StringConverter cannot convert from System.Int64"). Que a nota é de serviço vem do cadastro do produto/empresa no eNotas.
 export const ID_PRODUTO = 'fcapex-licenca';   // o produto (serviço) da venda no eNotas: um só, reaproveitado em todas as notas
 
 /** Lê os segredos ENOTAS_*. Devolve o que falta (nomes) ou a configuração pronta. */
@@ -93,7 +93,7 @@ export function montarVenda(p: PedidoParaNota, c: ConfigNota, agora = new Date()
     },
     data: hoje,
     vencimento: hoje,
-    produto: { nome: c.prefixoDescricao.slice(0, 120), idExterno: ID_PRODUTO, valorTotal: reais, tipoNFe: TIPO_NFE_SERVICO, ...c.produtoExtra },
+    produto: { nome: c.prefixoDescricao.slice(0, 120), idExterno: ID_PRODUTO, valorTotal: reais, ...c.produtoExtra },
     valorTotal: reais,
     quandoEmitirNFe: 0,          // 0 = na venda
     enviarNFeCliente: true,      // o eNotas manda o PDF para o e-mail do comprador

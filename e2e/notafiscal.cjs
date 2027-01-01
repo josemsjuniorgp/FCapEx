@@ -144,7 +144,7 @@ const modoEnotas = m => fetch(`${ENFALSO}/_teste/modo`, { method: 'POST', header
     const c = e[0].corpo;
     if (c.idExterno !== `fcapex-${ped1}` || c.valorTotal !== 50000 || c.quandoEmitirNFe !== 0 || c.enviarNFeCliente !== true || !/^\d\d\/\d\d\/\d{4}$/.test(c.data)) throw new Error('corpo da venda errado: ' + JSON.stringify({ v: c.valorTotal, q: c.quandoEmitirNFe, e: c.enviarNFeCliente, d: c.data, i: c.idExterno }));
     if (c.cliente.cpfCnpj !== '11222333000181' || c.cliente.endereco.cidade !== 'Belo Horizonte' || c.cliente.endereco.codigoIbgeUf !== 31 || c.cliente.endereco.uf !== 'MG') throw new Error('cliente errado: ' + JSON.stringify(c.cliente));
-    if (c.aliquotaIss !== 2 || c.produto.tipoNFe !== 0 || c.produto.codigoTributacaoMunicipal?.valor !== '001' || c.produto.valorTotal !== 50000 || !c.discriminacao.includes('FCapEx')) throw new Error('serviço errado: ' + JSON.stringify({ a: c.aliquotaIss, p: c.produto, d: c.discriminacao }));
+    if (c.aliquotaIss !== 2 || c.produto.tipoNFe !== undefined || c.produto.codigoTributacaoMunicipal?.valor !== '001' || c.produto.valorTotal !== 50000 || !c.discriminacao.includes('FCapEx')) throw new Error('serviço errado: ' + JSON.stringify({ a: c.aliquotaIss, p: c.produto, d: c.discriminacao }));
     if (nota('nfe_id', ped1) !== e[0].vendaId || nota('ambiente', ped1) !== 'producao') throw new Error('o código da venda no eNotas deveria ficar guardado');
     await reabrir();
     await grupoNota().getByText('Nota fiscal: aguardando a prefeitura').waitFor();

@@ -98,7 +98,7 @@ Depois de cada pagamento aprovado o sistema envia a venda ao **eNotas Emissor** 
 | `ENOTAS_PRODUTO_EXTRA` | Opcional: JSON com campos a mais do **produto** (o serviço) da venda, como `codigoTributacaoMunicipal` (`{valor, descricao}`), `codigoTributacaoNacional` (`{code, description}`) e `aliquotaIss`. Alternativa: cadastrar o produto no eNotas com o código externo `fcapex-licenca`. **Os códigos vêm do contador.** |
 | `ENOTAS_API_BASE` | Opcional. Só para testes; o padrão é `https://app.enotas.com.br/api`. |
 
-O tipo da nota é fixo: **0 = NFS-e (serviço)**. O item da lista de serviços (LC 116), o código de tributação do município/nacional e a alíquota ficam no **produto** (cadastro no eNotas ou `ENOTAS_PRODUTO_EXTRA`); o CNAE e o regime, no cadastro da empresa no eNotas.
+A venda **não envia o tipo da nota**: o produto da venda do eNotas Emissor só aceita nome, código externo, valor, dias de garantia e tags (o campo `tipoNFe` fazia o eNotas recusar com erro 500 "StringConverter cannot convert from System.Int64"). Que a nota é de serviço (NFS-e) vem do cadastro da empresa e do produto no eNotas. O item da lista de serviços (LC 116), o código de tributação do município/nacional e a alíquota ficam no **produto** (cadastro no eNotas ou `ENOTAS_PRODUTO_EXTRA`); o CNAE e o regime, no cadastro da empresa no eNotas.
 
 Sem `ENOTAS_API_KEY` e `ENOTAS_AMBIENTE=producao`, a função responde "Nota fiscal ainda não configurada" e nada é enviado.
 

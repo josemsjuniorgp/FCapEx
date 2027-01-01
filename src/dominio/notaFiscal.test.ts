@@ -133,7 +133,8 @@ describe('configuração e corpo da venda (eNotas Emissor)', () => {
     expect(c).toMatchObject({ idExterno: `fcapex-${PEDIDO}`, valorTotal: 53500, quandoEmitirNFe: 0, enviarNFeCliente: true, meioPagamento: 0, data: '05/01/2027', vencimento: '05/01/2027', aliquotaIss: 2 });
     expect(c.cliente).toMatchObject({ nome: 'Construtora Exemplo Ltda', cpfCnpj: '11222333000181', email: 'financeiro@exemplo.com.br' });
     expect(c.cliente.endereco).toMatchObject({ pais: 'Brasil', uf: 'MG', codigoIbgeUf: 31, cidade: 'Belo Horizonte', cep: '30130160', numero: '1014', complemento: '7º andar' });
-    expect(c.produto).toEqual({ nome: 'Licenciamento de uso do software FCapEx', idExterno: ID_PRODUTO, valorTotal: 53500, tipoNFe: 0 });
+    expect(c.produto).toEqual({ nome: 'Licenciamento de uso do software FCapEx', idExterno: ID_PRODUTO, valorTotal: 53500 });
+    expect(c.produto).not.toHaveProperty('tipoNFe');   // o produto da venda não tem esse campo: o eNotas recusa com 500 "StringConverter cannot convert from System.Int64"
     expect(c.discriminacao).toBe('Licenciamento de uso do software FCapEx — Plano Empresa anual');
   });
   it('sem alíquota configurada ela não vai no corpo; sem complemento também não', () => {
@@ -152,7 +153,7 @@ describe('configuração e corpo da venda (eNotas Emissor)', () => {
     const c = montarVenda(pedido, cfg({ ENOTAS_PRODUTO_EXTRA: '{"codigoTributacaoNacional":{"code":"01.05.01","description":"Licenciamento"},"aliquotaIss":2}' }), AGORA) as Record<string, any>;
     expect(c.produto.codigoTributacaoNacional).toEqual({ code: '01.05.01', description: 'Licenciamento' });
     expect(c.produto.aliquotaIss).toBe(2);
-    expect(c.produto.tipoNFe).toBe(0);
+    expect(c.produto.tipoNFe).toBeUndefined();
     expect(c.produto.valorTotal).toBe(53500);
   });
   it('limita o tamanho da descrição', () => {
