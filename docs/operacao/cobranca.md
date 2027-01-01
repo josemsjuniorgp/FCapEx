@@ -118,7 +118,7 @@ Venda de R$ 1,00 paga por Pix, com dados do comprador: a nota saiu **autorizada 
 - **Significado dos números de `nfe.situacao`:** não é preciso. A leitura usa o número da prefeitura (autorizada) e o motivo (negada); a tabela `SITUACOES_NFE` fica vazia.
 - **PDF:** o eNotas não devolveu o link do PDF em um nome de campo conhecido (manda o PDF por e-mail ao comprador). A leitura aceita qualquer campo com "pdf" ou "danfe" (e "xml") no nome, desde que o valor seja um link seguro.
 - **Código IBGE da cidade do comprador:** não foi preciso; o eNotas aceitou só com o estado.
-- **Cancelamento:** responde na hora; a nota vira "cancelada" aqui quando o eNotas responde "ok". Confira no painel do eNotas se a prefeitura também registrou o cancelamento.
+- **Cancelamento:** responde na hora; a nota vira "cancelada" aqui quando o eNotas responde "ok". Conferido pelo responsável em 01/01/2027: a nota de teste consta como cancelada no painel do eNotas.
 - **Para o contador:** conferir no XML/PDF da nota o item de serviço, o CNAE e a alíquota de ISS; só se ele pedir, cadastrar os códigos de tributação em `ENOTAS_PRODUTO_EXTRA`.
 
 ### Limites conhecidos
