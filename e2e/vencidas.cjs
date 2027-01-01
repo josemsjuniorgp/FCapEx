@@ -181,7 +181,8 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173', SENHA = 'senha-teste-
     await p.screenshot({ path: `${S}/shots/vencidas-3-nome-digitado.png` });
     await conf.getByRole('button', { name: 'Apagar de vez' }).click();
     await p.getByText(`Empresa "${empresa}" apagada de vez.`).waitFor();
-    if (await card().count()) throw new Error('o card da empresa apagada continua na tela');
+    // o aviso aparece um instante antes de a lista atualizar: espera o card sair em vez de contar na hora
+    await card().first().waitFor({ state: 'detached' }).catch(() => { throw new Error('o card da empresa apagada continua na tela'); });
     if (psql(`select count(*) from public.empresas where id = '${idEmpresa}'`) !== '0') throw new Error('a empresa continua no banco');
     if (psql(`select count(*) from public.projetos where empresa_id = '${idEmpresa}'`) !== '0') throw new Error('os projetos continuam no banco');
     if (arquivos() !== '0') throw new Error('o arquivo da biblioteca continua no armazenamento');

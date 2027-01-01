@@ -37,7 +37,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await novaTaxa.getByRole('button', { name: 'Criar taxa' }).click(); await p.getByText('Civil 5% criada.').waitFor(); await p.waitForTimeout(800);
   });
 
-  await passo('Mapa: R$ 1.000.000 com Civil 5%, data-base 01/01/2026 e gasto 01/01/2028', async () => {
+  // As datas acompanham o ano de hoje: o estudo novo começa em (ano de hoje + 1), então o gasto tem de cair 2 anos depois da data-base, no 2º ano do estudo.
+  const ANO = new Date().getFullYear(), DIAS_2_ANOS = (Date.UTC(ANO + 2, 0, 1) - Date.UTC(ANO, 0, 1)) / 86400000;
+  await passo(`Mapa: R$ 1.000.000 com Civil 5%, data-base 01/01/${ANO} e gasto 01/01/${ANO + 2}`, async () => {
     await U.capex(p); await p.getByRole('button', { name: 'Novo Mapa de Preços' }).click();
     await p.getByPlaceholder('Ex.: A1-1000-G-PB-0001').fill('PX-DSC-01'); await p.getByPlaceholder('Ex.: Estimativa classe 3').fill('Desconto');
     await p.getByRole('button', { name: 'Criar Mapa' }).click(); await p.locator('.px-cab', { hasText: 'PX-DSC-01' }).waitFor();
@@ -45,9 +47,9 @@ const S = process.argv[2], SITE = 'http://127.0.0.1:5173';
     await escrever('Descrição', 'Obra civil'); await escrever('Quantidade', '1'); await escrever('Preço unit.', '1000000');
     for (const [h, v] of [['Tipo de Trabalho', 'F'], ['Natureza', 'N'], ['Moeda', 'BRL']]) { await celula(h).locator('select').selectOption(v); await p.waitForTimeout(250); }
     await celula('Taxa de escalation').locator('select').selectOption({ label: 'Civil 5% (5,00% a.a.)' }); await p.waitForTimeout(300);
-    await data('Data-base do preço', '2026-01-01'); await data('Data do gasto', '2028-01-01');
+    await data('Data-base do preço', `${ANO}-01-01`); await data('Data do gasto', `${ANO + 2}-01-01`);
     g0 = await valor('Total geral (R$)'); esc0 = await valor('Escalation (R$)');
-    confere('escalation do Mapa', esc0, g0 * (Math.pow(1.05, 730 / 365.25) - 1));
+    confere('escalation do Mapa', esc0, g0 * (Math.pow(1.05, DIAS_2_ANOS / 365.25) - 1));
   });
 
 
